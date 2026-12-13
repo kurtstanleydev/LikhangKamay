@@ -74,29 +74,7 @@ class PolicyService
 
     private function tableExists(string $table): bool
     {
-        if (isset($this->tableExistsMemo[$table])) {
-            return true;
-        }
-
-        $cacheKey = "policy_service_table_exists_{$table}";
-        if ($this->rescueSavepointSafe(fn () => Cache::get($cacheKey) === true, false)) {
-            $this->tableExistsMemo[$table] = true;
-            return true;
-        }
-
-        $exists = rescue(
-            fn () => DB::transactionLevel() > 0
-                ? DB::transaction(fn () => Schema::hasTable($table))
-                : Schema::hasTable($table),
-            false,
-            report: false
-        );
-        if ($exists) {
-            $this->tableExistsMemo[$table] = true;
-            $this->rescueSavepointSafe(fn () => Cache::put($cacheKey, true, self::CACHE_TTL_SECONDS));
-        }
-
-        return $exists;
+        return \App\Support\SchemaCapabilities::hasTable($table);
     }
 
     public function getActivePolicy(string $type): ?PlatformPolicy

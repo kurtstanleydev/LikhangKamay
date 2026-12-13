@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support;
 
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -15,10 +16,14 @@ use Illuminate\Support\Facades\Schema;
 class SchemaCapabilities
 {
     private const CACHE_KEY = 'app_schema_capabilities_v1';
+    private const COLUMNS_CACHE_KEY = 'app_schema_columns_v1';
     private const CACHE_TTL = 86400;
 
     /** @var array<string, bool>|null */
     private ?array $map = null;
+
+    /** @var array<string, array<int, string>>|null */
+    private ?array $columnsMap = null;
 
     private bool $dirty = false;
 
@@ -48,6 +53,56 @@ class SchemaCapabilities
         return true;
     }
 
+    /**
+     * @return array<int, string>
+     */
+    public static function getColumnListing(string $table, ?string $connection = null): array
+    {
+        return self::instance()->columnListing($table, $connection);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function columnListing(string $table, ?string $connection = null): array
+    {
+        $connKey = $connection ?? (string) config('database.default', 'default');
+        $key = "{$connKey}:{$table}";
+
+        if ($this->columnsMap === null) {
+            if ($this->isMocked()) {
+                $this->columnsMap = [];
+            } else {
+                $cached = rescue(fn () => Cache::get(self::COLUMNS_CACHE_KEY), null, report: false);
+                $this->columnsMap = is_array($cached) ? $cached : [];
+            }
+        }
+
+        if (array_key_exists($key, $this->columnsMap) && !empty($this->columnsMap[$key])) {
+            return $this->columnsMap[$key];
+        }
+
+        $columns = rescue(
+            fn () => $this->runSavepointSafe(
+                fn () => $connection
+                    ? Schema::connection($connection)->getColumnListing($table)
+                    : Schema::getColumnListing($table)
+            ),
+            [],
+            report: false
+        );
+
+        if (is_array($columns) && !empty($columns)) {
+            $this->columnsMap[$key] = array_values($columns);
+            if (!$this->isMocked()) {
+                rescue(fn () => Cache::put(self::COLUMNS_CACHE_KEY, $this->columnsMap, self::CACHE_TTL), null, report: false);
+            }
+            return $this->columnsMap[$key];
+        }
+
+        return [];
+    }
+
     public function checkTable(string $table, ?string $connection = null): bool
     {
         $connKey = $connection ?? (string) config('database.default', 'default');
@@ -59,9 +114,11 @@ class SchemaCapabilities
         }
 
         $exists = (bool) rescue(
-            fn () => $connection
-                ? Schema::connection($connection)->hasTable($table)
-                : Schema::hasTable($table),
+            fn () => $this->runSavepointSafe(
+                fn () => $connection
+                    ? Schema::connection($connection)->hasTable($table)
+                    : Schema::hasTable($table)
+            ),
             false,
             report: false
         );
@@ -83,9 +140,11 @@ class SchemaCapabilities
         }
 
         $exists = (bool) rescue(
-            fn () => $connection
-                ? Schema::connection($connection)->hasColumn($table, $column)
-                : Schema::hasColumn($table, $column),
+            fn () => $this->runSavepointSafe(
+                fn () => $connection
+                    ? Schema::connection($connection)->hasColumn($table, $column)
+                    : Schema::hasColumn($table, $column)
+            ),
             false,
             report: false
         );
@@ -99,8 +158,17 @@ class SchemaCapabilities
     public function flush(): void
     {
         $this->map = null;
+        $this->columnsMap = null;
         $this->dirty = false;
         rescue(fn () => Cache::forget(self::CACHE_KEY), null, report: false);
+        rescue(fn () => Cache::forget(self::COLUMNS_CACHE_KEY), null, report: false);
+    }
+
+    private function runSavepointSafe(callable $callback): mixed
+    {
+        return DB::transactionLevel() > 0
+            ? DB::transaction($callback)
+            : $callback();
     }
 
     private function isMocked(): bool

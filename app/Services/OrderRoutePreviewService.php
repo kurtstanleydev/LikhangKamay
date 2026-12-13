@@ -235,7 +235,7 @@ class OrderRoutePreviewService
                 $lng = (float) $result['lng'];
 
                 // Persist verified coordinates to seller and default address to avoid future lookups
-                if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'latitude')) {
+                if (\App\Support\SchemaCapabilities::hasColumn('users', 'latitude')) {
                     $seller->updateQuietly([
                         'latitude' => $lat,
                         'longitude' => $lng,

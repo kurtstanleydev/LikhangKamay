@@ -14,11 +14,7 @@ class Supply extends Model
 
     public static function supportsSoftDeletes(): bool
     {
-        if (static::$hasDeletedAtColumn === null) {
-            static::$hasDeletedAtColumn = rescue(fn() => \Illuminate\Support\Facades\Schema::hasColumn('supplies', 'deleted_at'), false);
-        }
-
-        return (bool) static::$hasDeletedAtColumn;
+        return \App\Support\SchemaCapabilities::hasColumn('supplies', 'deleted_at');
     }
 
     public static function bootSoftDeletes()

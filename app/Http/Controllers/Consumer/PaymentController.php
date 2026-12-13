@@ -439,7 +439,8 @@ class PaymentController extends Controller
 
     private function resolveOrderDashboardRoute(Order $order): string
     {
-        $hasB2B = rescue(fn() => Schema::hasTable('order_items') && Schema::hasColumn('order_items', 'is_b2b_supply'), false);
+        $hasB2B = \App\Support\SchemaCapabilities::hasTable('order_items')
+            && \App\Support\SchemaCapabilities::hasColumn('order_items', 'is_b2b_supply');
         if (!$hasB2B) {
             return 'my-orders.index';
         }

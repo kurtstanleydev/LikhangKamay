@@ -658,19 +658,24 @@ class ArtisanSetupController extends Controller
         $selfieDescriptor = $faceService->normalizeDescriptor($user->face_descriptor);
         $faceVerificationLocked = $this->isLockedApprovedField($user, 'face_verification');
 
+        $hasSelfieCol = \App\Support\SchemaCapabilities::hasColumn('users', 'kyc_selfie_path');
+        $hasLivenessCol = \App\Support\SchemaCapabilities::hasColumn('users', 'kyc_liveness_verified_at');
+        $hasFaceCheckCol = \App\Support\SchemaCapabilities::hasColumn('users', 'requires_checkout_face_check');
+        $hasFaceDescriptorCol = \App\Support\SchemaCapabilities::hasColumn('users', 'face_descriptor');
+
         if (!$faceVerificationLocked && $request->filled('selfie_data_url')) {
             $selfiePath = $faceService->storeSelfieDataUrl((string) $request->input('selfie_data_url'), "u{$user->id}");
             if ($selfiePath) {
-                if (rescue(fn() => Schema::hasColumn('users', 'kyc_selfie_path'), false) && $user->kyc_selfie_path) {
+                if ($hasSelfieCol && $user->kyc_selfie_path) {
                     Storage::disk('public')->delete($user->kyc_selfie_path);
                 }
-                if (rescue(fn() => Schema::hasColumn('users', 'kyc_selfie_path'), false)) {
+                if ($hasSelfieCol) {
                     $updates['kyc_selfie_path'] = $selfiePath;
                 }
-                if (rescue(fn() => Schema::hasColumn('users', 'kyc_liveness_verified_at'), false)) {
+                if ($hasLivenessCol) {
                     $updates['kyc_liveness_verified_at'] = now();
                 }
-                if (rescue(fn() => Schema::hasColumn('users', 'requires_checkout_face_check'), false)) {
+                if ($hasFaceCheckCol) {
                     $updates['requires_checkout_face_check'] = false;
                 }
             }
@@ -680,7 +685,7 @@ class ArtisanSetupController extends Controller
             $incomingDesc = $faceService->normalizeDescriptor($request->input('face_descriptor'));
             if ($incomingDesc) {
                 $selfieDescriptor = $incomingDesc;
-                if (rescue(fn() => Schema::hasColumn('users', 'face_descriptor'), false)) {
+                if ($hasFaceDescriptorCol) {
                     $updates['face_descriptor'] = $incomingDesc;
                 }
             }

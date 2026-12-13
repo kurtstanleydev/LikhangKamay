@@ -230,9 +230,7 @@ class ReviewController extends Controller
 
     private function reviewDisputesHasColumn(string $column): bool
     {
-        static $cache = [];
-
-        return $cache[$column] ??= rescue(fn() => Schema::hasColumn('review_disputes', $column), false);
+        return \App\Support\SchemaCapabilities::hasColumn('review_disputes', $column);
     }
 
     public function togglePin(int $id)

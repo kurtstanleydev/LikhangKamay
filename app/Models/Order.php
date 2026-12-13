@@ -257,18 +257,13 @@ class Order extends Model
      */
     public static function filterSchemaCompatibleAttributes(array $attributes): array
     {
-        if (static::$cachedOrderColumns === null) {
-            static::$cachedOrderColumns = rescue(
-                fn () => \Illuminate\Support\Facades\Schema::getColumnListing('orders'),
-                []
-            );
-        }
+        $columns = \App\Support\SchemaCapabilities::getColumnListing('orders');
 
-        if (empty(static::$cachedOrderColumns)) {
+        if (empty($columns)) {
             return $attributes;
         }
 
-        return array_intersect_key($attributes, array_flip(static::$cachedOrderColumns));
+        return array_intersect_key($attributes, array_flip($columns));
     }
 
     public function getResolvedShippingFeeAmount(): float

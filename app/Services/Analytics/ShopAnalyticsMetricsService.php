@@ -30,49 +30,42 @@ class ShopAnalyticsMetricsService
     public function getFinancialMetrics(int $sellerId): array
     {
         $now = Carbon::now();
-        $startOfThisMonth = $now->copy()->startOfMonth();
-        $startOfLastMonth = $now->copy()->subMonth()->startOfMonth();
-        $endOfLastMonth = $now->copy()->subMonth()->endOfMonth();
+        $currStart = $now->copy()->startOfMonth()->startOfDay()->toDateTimeString();
+        $currEnd = $now->copy()->endOfDay()->toDateTimeString();
+        $prevStart = $now->copy()->subMonth()->startOfMonth()->startOfDay()->toDateTimeString();
+        $prevEnd = $now->copy()->subMonth()->endOfMonth()->endOfDay()->toDateTimeString();
         $netItemExpr = $this->netItemRevenueExpression();
 
-        $getMetrics = function ($start, $end) use ($sellerId, $netItemExpr) {
-            $ordersCount = (int) Order::where('artisan_id', $sellerId)
-                ->where(function ($q) {
-                    $q->where('is_test', false)->orWhereNull('is_test');
-                })
-                ->where('status', 'Completed')
-                ->whereBetween('created_at', [
-                    $start->copy()->startOfDay(),
-                    $end->copy()->endOfDay(),
-                ])
-                ->count();
+        $row = Order::query()
+            ->from('orders')
+            ->leftJoin('order_items', 'order_items.order_id', '=', 'orders.id')
+            ->where('orders.artisan_id', $sellerId)
+            ->where(function ($q) {
+                $q->where('orders.is_test', \App\Casts\PostgresCompatibleBoolean::dbVal(false))
+                    ->orWhereNull('orders.is_test');
+            })
+            ->where('orders.status', 'Completed')
+            ->whereBetween('orders.created_at', [$prevStart, $currEnd])
+            ->selectRaw(
+                "COUNT(DISTINCT CASE WHEN orders.created_at BETWEEN ? AND ? THEN orders.id END) as curr_orders, "
+                . "COALESCE(SUM(CASE WHEN orders.created_at BETWEEN ? AND ? AND order_items.id IS NOT NULL THEN ({$netItemExpr}) ELSE 0 END), 0) as curr_revenue, "
+                . "COALESCE(SUM(CASE WHEN orders.created_at BETWEEN ? AND ? AND order_items.id IS NOT NULL THEN (COALESCE(order_items.cost, 0) * COALESCE(order_items.quantity, 0)) ELSE 0 END), 0) as curr_cost, "
+                . "COUNT(DISTINCT CASE WHEN orders.created_at BETWEEN ? AND ? THEN orders.id END) as prev_orders, "
+                . "COALESCE(SUM(CASE WHEN orders.created_at BETWEEN ? AND ? AND order_items.id IS NOT NULL THEN ({$netItemExpr}) ELSE 0 END), 0) as prev_revenue, "
+                . "COALESCE(SUM(CASE WHEN orders.created_at BETWEEN ? AND ? AND order_items.id IS NOT NULL THEN (COALESCE(order_items.cost, 0) * COALESCE(order_items.quantity, 0)) ELSE 0 END), 0) as prev_cost",
+                [
+                    $currStart, $currEnd,
+                    $currStart, $currEnd,
+                    $currStart, $currEnd,
+                    $prevStart, $prevEnd,
+                    $prevStart, $prevEnd,
+                    $prevStart, $prevEnd,
+                ]
+            )
+            ->first();
 
-            $revenue = round((float) OrderItem::query()
-                ->join('orders', 'order_items.order_id', '=', 'orders.id')
-                ->where('orders.artisan_id', $sellerId)
-                ->where(function ($sq) {
-                    $sq->where('orders.is_test', false)->orWhereNull('orders.is_test');
-                })
-                ->where('orders.status', 'Completed')
-                ->whereBetween('orders.created_at', [
-                    $start->copy()->startOfDay(),
-                    $end->copy()->endOfDay(),
-                ])
-                ->selectRaw("COALESCE(SUM({$netItemExpr}), 0) as total_revenue")
-                ->value('total_revenue'), 2);
-
-            $cost = (float) OrderItem::whereHas('order', function ($q) use ($sellerId, $start, $end) {
-                $q->where('artisan_id', $sellerId)
-                    ->where(function ($sq) {
-                        $sq->where('is_test', false)->orWhereNull('is_test');
-                    })
-                    ->where('status', 'Completed')
-                    ->whereBetween('created_at', [
-                        $start->copy()->startOfDay(),
-                        $end->copy()->endOfDay(),
-                    ]);
-            })->sum(DB::raw('cost * quantity'));
-
+        $buildPeriod = static function (int $ordersCount, float $revenue, float $cost): array {
+            $revenue = round($revenue, 2);
             $profit = $revenue - $cost;
 
             return [
@@ -85,8 +78,16 @@ class ShopAnalyticsMetricsService
             ];
         };
 
-        $current = $getMetrics($startOfThisMonth, $now);
-        $previous = $getMetrics($startOfLastMonth, $endOfLastMonth);
+        $current = $buildPeriod(
+            (int) ($row?->curr_orders ?? 0),
+            (float) ($row?->curr_revenue ?? 0),
+            (float) ($row?->curr_cost ?? 0)
+        );
+        $previous = $buildPeriod(
+            (int) ($row?->prev_orders ?? 0),
+            (float) ($row?->prev_revenue ?? 0),
+            (float) ($row?->prev_cost ?? 0)
+        );
 
         return [
             'current' => $current,

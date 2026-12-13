@@ -25,7 +25,7 @@ class UpdateEmployeeRequest extends FormRequest
         }
 
         $id = (int) $this->route('id');
-        $supportsEmployeeLoginLinks = rescue(fn() => Schema::hasColumn('users', 'employee_id'), false);
+        $supportsEmployeeLoginLinks = \App\Support\SchemaCapabilities::hasColumn('users', 'employee_id');
 
         $employeeQuery = Employee::query()
             ->where('user_id', $this->sellerOwnerId())
@@ -47,7 +47,7 @@ class UpdateEmployeeRequest extends FormRequest
         }
 
         $employee = $this->getEmployee();
-        $supportsEmployeeLoginLinks = rescue(fn() => Schema::hasColumn('users', 'employee_id'), false);
+        $supportsEmployeeLoginLinks = \App\Support\SchemaCapabilities::hasColumn('users', 'employee_id');
         $this->cachedLinkedLogin = $supportsEmployeeLoginLinks ? $employee->loginAccount : null;
         $this->resolvedLinkedLogin = true;
 

@@ -126,13 +126,13 @@ class BuyerInitiateDispute
                     'policy_version' => $evaluation['policy_version'] ?? null,
                 ];
 
-                if (Schema::hasColumn('disputes', 'damage_reason_code')) {
+                if (\App\Support\SchemaCapabilities::hasColumn('disputes', 'damage_reason_code')) {
                     $disputeAttributes['damage_reason_code'] = $evaluation['damage_reason_code'] ?? null;
                 }
-                if (Schema::hasColumn('disputes', 'criteria_checklist')) {
+                if (\App\Support\SchemaCapabilities::hasColumn('disputes', 'criteria_checklist')) {
                     $disputeAttributes['criteria_checklist'] = $evaluation['criteria_checklist'] ?? null;
                 }
-                if (Schema::hasColumn('disputes', 'photo_angles')) {
+                if (\App\Support\SchemaCapabilities::hasColumn('disputes', 'photo_angles')) {
                     $disputeAttributes['photo_angles'] = !empty($photoAngles) ? $photoAngles : null;
                 }
 

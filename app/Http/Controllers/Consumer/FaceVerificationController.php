@@ -39,21 +39,22 @@ class FaceVerificationController extends Controller
             ]);
         }
 
-        if (rescue(fn() => Schema::hasColumn('users', 'kyc_selfie_path'), false) && $user->kyc_selfie_path) {
+        $hasSelfieCol = \App\Support\SchemaCapabilities::hasColumn('users', 'kyc_selfie_path');
+        if ($hasSelfieCol && $user->kyc_selfie_path) {
             Storage::disk('public')->delete($user->kyc_selfie_path);
         }
 
         $updates = [];
-        if (rescue(fn() => Schema::hasColumn('users', 'kyc_selfie_path'), false)) {
+        if ($hasSelfieCol) {
             $updates['kyc_selfie_path'] = $selfiePath;
         }
-        if (rescue(fn() => Schema::hasColumn('users', 'kyc_liveness_verified_at'), false)) {
+        if (\App\Support\SchemaCapabilities::hasColumn('users', 'kyc_liveness_verified_at')) {
             $updates['kyc_liveness_verified_at'] = now();
         }
-        if (rescue(fn() => Schema::hasColumn('users', 'requires_checkout_face_check'), false)) {
+        if (\App\Support\SchemaCapabilities::hasColumn('users', 'requires_checkout_face_check')) {
             $updates['requires_checkout_face_check'] = false;
         }
-        if (rescue(fn() => Schema::hasColumn('users', 'face_descriptor'), false)) {
+        if (\App\Support\SchemaCapabilities::hasColumn('users', 'face_descriptor')) {
             $updates['face_descriptor'] = $descriptor ?? $user->face_descriptor;
         }
 

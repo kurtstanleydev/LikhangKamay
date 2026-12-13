@@ -29,6 +29,32 @@ class ImportProductsCsv
         $productLimit = $seller->getActiveProductLimit();
 
         DB::transaction(function () use ($data, $seller, $skuIdx, $nameIdx, $categoryIdx, $priceIdx, $costPriceIdx, $stockIdx, $leadTimeIdx, $statusIdx, &$count, &$draftedForMissingMedia, &$skippedForLimit, &$activeProductCount, $productLimit) {
+            // Batch-preload existing products & supplies for all CSV SKUs in 2 queries instead of 3N queries
+            $incomingSkus = [];
+            foreach ($data as $row) {
+                $sku = $row[$skuIdx] ?? null;
+                if (!empty($sku)) {
+                    $incomingSkus[] = $sku;
+                }
+            }
+            $incomingSkus = array_values(array_unique($incomingSkus));
+
+            $existingProductsBySku = !empty($incomingSkus)
+                ? Product::where('user_id', $seller->id)
+                    ->whereIn('sku', $incomingSkus)
+                    ->get()
+                    ->keyBy('sku')
+                : collect();
+
+            $existingProductIds = $existingProductsBySku->pluck('id')->all();
+            $supportsSupplyProductId = Supply::supportsProductIdColumn();
+            $existingSuppliesByProductId = ($supportsSupplyProductId && !empty($existingProductIds))
+                ? Supply::where('user_id', $seller->id)
+                    ->whereIn('product_id', $existingProductIds)
+                    ->get()
+                    ->keyBy('product_id')
+                : collect();
+
             foreach ($data as $row) {
                 $sku = $row[$skuIdx] ?? null;
                 $name = $row[$nameIdx] ?? null;
@@ -41,23 +67,21 @@ class ImportProductsCsv
 
                 if (empty($sku) || empty($name)) continue;
 
-                $existingProduct = Product::where('user_id', $seller->id)->where('sku', $sku)->first();
+                $existingProduct = $existingProductsBySku->get($sku);
                 $originalStatus = $existingProduct ? $existingProduct->status : 'Draft';
-                $trackAsSupply = $existingProduct ? (bool)$existingProduct->track_as_supply : true;
+                $trackAsSupply = $existingProduct ? (bool) $existingProduct->track_as_supply : true;
 
-                $product = Product::updateOrCreate(
-                    ['user_id' => $seller->id, 'sku' => $sku],
-                    [
-                        'name' => $name,
-                        'category' => $category,
-                        'price' => $price,
-                        'cost_price' => $costPrice,
-                        'stock' => $stock,
-                        'lead_time' => $leadTime,
-                        'status' => $status,
-                        'track_as_supply' => $trackAsSupply,
-                    ]
-                );
+                $product = $existingProduct ?? new Product(['user_id' => $seller->id, 'sku' => $sku]);
+                $product->fill([
+                    'name' => $name,
+                    'category' => $category,
+                    'price' => $price,
+                    'cost_price' => $costPrice,
+                    'stock' => $stock,
+                    'lead_time' => $leadTime,
+                    'status' => $status,
+                    'track_as_supply' => $trackAsSupply,
+                ]);
 
                 $finalStatus = $status;
                 if ($status === 'Active') {
@@ -79,12 +103,14 @@ class ImportProductsCsv
                     }
                 }
 
-                if ($product->status !== $finalStatus) {
-                    $product->update(['status' => $finalStatus]);
-                }
+                $product->status = $finalStatus;
+                $product->save();
+                $existingProductsBySku->put($sku, $product);
 
                 if ($product->track_as_supply) {
-                    $supply = $this->findSupplyForProduct($product, $seller->id);
+                    $supply = $supportsSupplyProductId
+                        ? $existingSuppliesByProductId->get($product->id)
+                        : $this->findSupplyForProduct($product, $seller->id);
                     if (!$supply) {
                         $supply = new Supply($this->supplyLookupAttributes($product, $seller->id));
                     }
@@ -100,6 +126,9 @@ class ImportProductsCsv
                         'notes' => 'Auto-generated from Product SKU: ' . $product->sku,
                     ]));
                     $supply->save();
+                    if ($supportsSupplyProductId) {
+                        $existingSuppliesByProductId->put($product->id, $supply);
+                    }
                 }
 
                 $count++;

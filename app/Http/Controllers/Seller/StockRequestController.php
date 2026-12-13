@@ -27,7 +27,7 @@ class StockRequestController extends Controller
         Gate::authorize('viewAny', StockRequest::class);
         $userId = $this->sellerOwnerId();
 
-        $hasRevisionsTable = rescue(fn () => \Illuminate\Support\Facades\Schema::hasTable('revision_requests'), false);
+        $hasRevisionsTable = \App\Support\SchemaCapabilities::hasTable('revision_requests');
         $requests = StockRequest::with($hasRevisionsTable ? ['supply', 'requester:id,name', 'activeRevision.reviewer'] : ['supply', 'requester:id,name'])
             ->where('user_id', $userId)
             ->latest()

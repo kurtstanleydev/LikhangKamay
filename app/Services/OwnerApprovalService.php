@@ -774,7 +774,7 @@ class OwnerApprovalService
      */
     public function supportsOwnerApprovals(): bool
     {
-        return rescue(fn () => Schema::hasTable('owner_approvals'), false);
+        return \App\Support\SchemaCapabilities::hasTable('owner_approvals');
     }
 
     /**
@@ -890,7 +890,7 @@ class OwnerApprovalService
         }
 
         try {
-            $hasRevisionsTable = rescue(fn () => Schema::hasTable('revision_requests'), false);
+            $hasRevisionsTable = \App\Support\SchemaCapabilities::hasTable('revision_requests');
             $query = OwnerApproval::query()
                 ->with($hasRevisionsTable
                     ? ['requester:id,name,email,role,staff_role_preset_key', 'reviewer:id,name,email,role', 'activeRevision.reviewer']

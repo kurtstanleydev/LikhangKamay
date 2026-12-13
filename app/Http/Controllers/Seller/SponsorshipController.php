@@ -43,7 +43,7 @@ class SponsorshipController extends Controller
         });
 
         // Get recent requests
-        $hasRevisionsTable = rescue(fn () => \Illuminate\Support\Facades\Schema::hasTable('revision_requests'), false);
+        $hasRevisionsTable = \App\Support\SchemaCapabilities::hasTable('revision_requests');
         $requests = $user->sponsorshipRequests()
             ->with($hasRevisionsTable ? ['product:id,name,slug,cover_photo_path', 'activeRevision.reviewer'] : ['product:id,name,slug,cover_photo_path'])
             ->latest()

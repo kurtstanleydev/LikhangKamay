@@ -335,7 +335,7 @@ class VoucherService
         }
         $checkoutItems = $this->enrichCartItems($checkoutItems);
 
-        if (!rescue(fn () => Schema::hasTable('vouchers'), false)) {
+        if (!\App\Support\SchemaCapabilities::hasTable('vouchers')) {
             return ['shops' => []];
         }
 
@@ -628,7 +628,7 @@ class VoucherService
      */
     public function revertRedemptionsForOrder(Order $order): void
     {
-        if (!rescue(fn () => Schema::hasTable('voucher_redemptions'), false)) {
+        if (!\App\Support\SchemaCapabilities::hasTable('voucher_redemptions')) {
             return;
         }
 
@@ -667,7 +667,7 @@ class VoucherService
      */
     public function getSellerVoucherDashboardData(User $seller): array
     {
-        if (!rescue(fn () => Schema::hasTable('vouchers'), false)) {
+        if (!\App\Support\SchemaCapabilities::hasTable('vouchers')) {
             return [
                 'vouchers' => [],
                 'voucherStats' => [

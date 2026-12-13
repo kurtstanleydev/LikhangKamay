@@ -224,7 +224,7 @@ class HRController extends Controller
         abort_unless(HRWorkflowHelper::canEditHrRecords($actor), 403, 'Read-only people access cannot change employee status.');
         abort_unless($actor->canManageStaffAccounts(), 403, 'Only the shop owner or a user with staff management access can suspend employees.');
 
-        $supportsEmployeeLoginLinks = rescue(fn() => Schema::hasColumn('users', 'employee_id'), false);
+        $supportsEmployeeLoginLinks = \App\Support\SchemaCapabilities::hasColumn('users', 'employee_id');
         $employeeQuery = Employee::query()
             ->where('user_id', $this->sellerOwnerId())
             ->where('id', $id);

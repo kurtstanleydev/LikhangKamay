@@ -26,7 +26,7 @@ class TerminateEmployeeAction
     {
         abort_unless(HRWorkflowHelper::canEditHrRecords($actor), 403, 'Read-only people access can only view records.');
 
-        $supportsEmployeeLoginLinks = rescue(fn() => Schema::hasColumn('users', 'employee_id'), false);
+        $supportsEmployeeLoginLinks = \App\Support\SchemaCapabilities::hasColumn('users', 'employee_id');
         $employeeQuery = Employee::query()
             ->where('user_id', $seller->id)
             ->where('id', $employeeId);

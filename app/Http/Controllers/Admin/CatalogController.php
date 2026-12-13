@@ -34,7 +34,7 @@ class CatalogController extends Controller
         $shopFilter = $request->input('shop_id');
         $search = $request->input('search');
 
-        $hasRevisionsTable = rescue(fn () => \Illuminate\Support\Facades\Schema::hasTable('revision_requests'), false);
+        $hasRevisionsTable = \App\Support\SchemaCapabilities::hasTable('revision_requests');
 
         $productQuery = Product::with($hasRevisionsTable
                 ? ['user:id,name,shop_name,email,avatar,premium_tier', 'latestResubmission', 'activeRevision.reviewer']

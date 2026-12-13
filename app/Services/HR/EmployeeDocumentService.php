@@ -39,7 +39,7 @@ class EmployeeDocumentService
             return true;
         }
 
-        $exists = (bool) rescue(fn () => Schema::hasTable('employee_documents'), false);
+        $exists = \App\Support\SchemaCapabilities::hasTable('employee_documents');
 
         if ($exists) {
             Cache::put(self::SCHEMA_CACHE_KEY, true, 86400);
@@ -51,6 +51,7 @@ class EmployeeDocumentService
     public static function forgetSchemaCache(): void
     {
         Cache::forget(self::SCHEMA_CACHE_KEY);
+        \App\Support\SchemaCapabilities::instance()->flush();
     }
 
     public static function privateDisk(): string

@@ -233,9 +233,7 @@ class AuditLogAggregationService
 
     public static function tableExists(string $table): bool
     {
-        return \Illuminate\Support\Facades\Cache::remember("schema_table_exists_{$table}", 86400, function () use ($table) {
-            return rescue(fn() => Schema::hasTable($table), false);
-        });
+        return \App\Support\SchemaCapabilities::hasTable($table);
     }
 
     private function staffAccessTitle(string $event): string

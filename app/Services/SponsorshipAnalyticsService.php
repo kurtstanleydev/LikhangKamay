@@ -283,12 +283,12 @@ class SponsorshipAnalyticsService
 
     private function hasSponsorshipEventsTable(): bool
     {
-        return rescue(fn() => Schema::hasTable('sponsorship_events'), false);
+        return \App\Support\SchemaCapabilities::hasTable('sponsorship_events');
     }
 
     private function hasSponsoredOrderSnapshotSupport(): bool
     {
-        return rescue(fn() => Schema::hasTable('order_items')
-            && Schema::hasColumn('order_items', 'was_sponsored'), false);
+        return \App\Support\SchemaCapabilities::hasTable('order_items')
+            && \App\Support\SchemaCapabilities::hasColumn('order_items', 'was_sponsored');
     }
 }

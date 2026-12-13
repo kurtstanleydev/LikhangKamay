@@ -95,6 +95,18 @@ class BOMDeductionService
             }
         }
 
+        // Preload supplies that already have an active restock request to avoid per-item EXISTS queries in loop
+        $activeRequestSupplyIds = array_flip(
+            StockRequest::whereIn('supply_id', $supplyIds)
+                ->whereIn('status', [
+                    StockRequest::STATUS_PENDING,
+                    StockRequest::STATUS_ACCOUNTING_APPROVED,
+                    StockRequest::STATUS_ORDERED,
+                ])
+                ->pluck('supply_id')
+                ->all()
+        );
+
         // Perform deductions
         foreach ($deductions as $supplyId => $data) {
             /** @var Supply $supply */
@@ -112,15 +124,7 @@ class BOMDeductionService
 
             // Low-Stock Threshold Alert: Auto-generate draft StockRequest if at or below min_stock
             if ($supply->quantity <= $supply->min_stock) {
-                $hasActiveRequest = StockRequest::where('supply_id', $supply->id)
-                    ->whereIn('status', [
-                        StockRequest::STATUS_PENDING,
-                        StockRequest::STATUS_ACCOUNTING_APPROVED,
-                        StockRequest::STATUS_ORDERED,
-                    ])
-                    ->exists();
-
-                if (!$hasActiveRequest) {
+                if (!isset($activeRequestSupplyIds[$supply->id])) {
                     $suggestedQty = max(1, ($supply->max_stock ?? ($supply->min_stock * 2)) - $supply->quantity);
                     StockRequest::create([
                         'user_id' => $supply->user_id,
@@ -130,6 +134,7 @@ class BOMDeductionService
                         'total_cost' => round($suggestedQty * (float) ($supply->unit_cost ?? 0), 2),
                         'status' => StockRequest::STATUS_PENDING,
                     ]);
+                    $activeRequestSupplyIds[$supply->id] = true;
                 }
             }
 

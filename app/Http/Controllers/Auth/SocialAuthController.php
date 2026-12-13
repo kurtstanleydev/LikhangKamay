@@ -134,8 +134,8 @@ class SocialAuthController extends Controller
             if (
                 in_array($existingUser->role, ['user', 'buyer'], true)
                 && !$existingUser->is_test
-                && rescue(fn() => Schema::hasColumn('users', 'kyc_liveness_verified_at'), false)
-                && rescue(fn() => Schema::hasColumn('users', 'requires_checkout_face_check'), false)
+                && \App\Support\SchemaCapabilities::hasColumn('users', 'kyc_liveness_verified_at')
+                && \App\Support\SchemaCapabilities::hasColumn('users', 'requires_checkout_face_check')
                 && $existingUser->kyc_liveness_verified_at === null
                 && !$existingUser->requires_checkout_face_check
             ) {
@@ -281,16 +281,16 @@ class SocialAuthController extends Controller
         );
 
         $biometricAttributes = [];
-        if (rescue(fn() => Schema::hasColumn('users', 'kyc_selfie_path'), false) && $kycSelfiePath !== null) {
+        if (\App\Support\SchemaCapabilities::hasColumn('users', 'kyc_selfie_path') && $kycSelfiePath !== null) {
             $biometricAttributes['kyc_selfie_path'] = $kycSelfiePath;
         }
-        if (rescue(fn() => Schema::hasColumn('users', 'kyc_liveness_verified_at'), false)) {
+        if (\App\Support\SchemaCapabilities::hasColumn('users', 'kyc_liveness_verified_at')) {
             $biometricAttributes['kyc_liveness_verified_at'] = $livenessVerifiedAt;
         }
-        if (rescue(fn() => Schema::hasColumn('users', 'requires_checkout_face_check'), false)) {
+        if (\App\Support\SchemaCapabilities::hasColumn('users', 'requires_checkout_face_check')) {
             $biometricAttributes['requires_checkout_face_check'] = $livenessVerifiedAt ? false : (!$isArtisan && !$isSupplier);
         }
-        if (rescue(fn() => Schema::hasColumn('users', 'face_descriptor'), false) && $faceDescriptor !== null) {
+        if (\App\Support\SchemaCapabilities::hasColumn('users', 'face_descriptor') && $faceDescriptor !== null) {
             $biometricAttributes['face_descriptor'] = $faceDescriptor;
         }
 

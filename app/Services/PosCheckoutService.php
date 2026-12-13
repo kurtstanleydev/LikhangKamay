@@ -78,6 +78,25 @@ class PosCheckoutService
             $preparedLines = [];
             $touchedDiscountIds = [];
 
+            // Batch-lock all candidate discounts in a single deterministic query to avoid per-item locks in loop
+            $candidateDiscountIds = $lockedProducts
+                ->flatMap(fn (Product $p) => $p->discounts->pluck('id'))
+                ->filter()
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+
+            $lockedDiscounts = !empty($candidateDiscountIds)
+                ? Discount::query()
+                    ->whereIn('id', $candidateDiscountIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id')
+                : collect();
+
             foreach ($productIds as $productId) {
                 $qty = $requestedQuantities[$productId];
                 /** @var Product|null $product */
@@ -96,7 +115,10 @@ class PosCheckoutService
                 }
 
                 if (!empty($touchedDiscountIds) && $product->discounts->pluck('id')->intersect($touchedDiscountIds)->isNotEmpty()) {
-                    $product->load('discounts');
+                    $product->setRelation(
+                        'discounts',
+                        $product->discounts->map(fn ($d) => $lockedDiscounts->get($d->id) ?? $d)
+                    );
                 }
 
                 $discountInfo = $product->discount_info;
@@ -111,10 +133,7 @@ class PosCheckoutService
                 $appliedDiscountId = null;
 
                 if ($discountInfo && $discountedPrice < $regularPrice && !empty($discountInfo['id'])) {
-                    $lockedDiscount = Discount::query()
-                        ->whereKey((int) $discountInfo['id'])
-                        ->lockForUpdate()
-                        ->first();
+                    $lockedDiscount = $lockedDiscounts->get((int) $discountInfo['id']);
 
                     if ($lockedDiscount && $lockedDiscount->is_currently_active) {
                         $discountedPrice = round((float) $lockedDiscount->calculateDiscountedPrice($regularPrice), 2);
@@ -143,10 +162,9 @@ class PosCheckoutService
 
                 $product->decrement('stock', $qty);
                 $product->increment('sold', $qty);
-                $product->refresh();
 
                 if ($product->track_as_supply && $product->supply) {
-                    $product->supply->update(['quantity' => $product->stock]);
+                    $product->supply->update(['quantity' => (int) $product->stock]);
                 }
 
                 if ((int) $product->stock <= 5) {

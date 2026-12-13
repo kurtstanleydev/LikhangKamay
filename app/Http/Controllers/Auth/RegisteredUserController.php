@@ -98,17 +98,22 @@ class RegisteredUserController extends Controller
             $livenessVerifiedAt,
             $requiresCheckoutFaceCheck
         ) {
+            $hasSelfieCol = \App\Support\SchemaCapabilities::hasColumn('users', 'kyc_selfie_path');
+            $hasLivenessCol = \App\Support\SchemaCapabilities::hasColumn('users', 'kyc_liveness_verified_at');
+            $hasFaceCheckCol = \App\Support\SchemaCapabilities::hasColumn('users', 'requires_checkout_face_check');
+            $hasFaceDescriptorCol = \App\Support\SchemaCapabilities::hasColumn('users', 'face_descriptor');
+
             $biometricAttributes = [];
-            if (rescue(fn() => Schema::hasColumn('users', 'kyc_selfie_path'), false) && $kycSelfiePath !== null) {
+            if ($hasSelfieCol && $kycSelfiePath !== null) {
                 $biometricAttributes['kyc_selfie_path'] = $kycSelfiePath;
             }
-            if (rescue(fn() => Schema::hasColumn('users', 'kyc_liveness_verified_at'), false)) {
+            if ($hasLivenessCol) {
                 $biometricAttributes['kyc_liveness_verified_at'] = $livenessVerifiedAt;
             }
-            if (rescue(fn() => Schema::hasColumn('users', 'requires_checkout_face_check'), false)) {
+            if ($hasFaceCheckCol) {
                 $biometricAttributes['requires_checkout_face_check'] = $livenessVerifiedAt ? false : $requiresCheckoutFaceCheck;
             }
-            if (rescue(fn() => Schema::hasColumn('users', 'face_descriptor'), false) && $faceDescriptor !== null) {
+            if ($hasFaceDescriptorCol && $faceDescriptor !== null) {
                 $biometricAttributes['face_descriptor'] = $faceDescriptor;
             }
 
@@ -118,10 +123,10 @@ class RegisteredUserController extends Controller
                     'password' => Hash::make($request->password),
                     'role' => $role,
                     'shop_name' => $request->shop_name,
-                    ...(rescue(fn() => Schema::hasColumn('users', 'kyc_selfie_path'), false) ? ['kyc_selfie_path' => $kycSelfiePath ?? $existingUser->kyc_selfie_path] : []),
-                    ...(rescue(fn() => Schema::hasColumn('users', 'kyc_liveness_verified_at'), false) ? ['kyc_liveness_verified_at' => $livenessVerifiedAt ?? $existingUser->kyc_liveness_verified_at] : []),
-                    ...(rescue(fn() => Schema::hasColumn('users', 'requires_checkout_face_check'), false) ? ['requires_checkout_face_check' => $livenessVerifiedAt ? false : $requiresCheckoutFaceCheck] : []),
-                    ...(rescue(fn() => Schema::hasColumn('users', 'face_descriptor'), false) ? ['face_descriptor' => $faceDescriptor ?? $existingUser->face_descriptor] : []),
+                    ...($hasSelfieCol ? ['kyc_selfie_path' => $kycSelfiePath ?? $existingUser->kyc_selfie_path] : []),
+                    ...($hasLivenessCol ? ['kyc_liveness_verified_at' => $livenessVerifiedAt ?? $existingUser->kyc_liveness_verified_at] : []),
+                    ...($hasFaceCheckCol ? ['requires_checkout_face_check' => $livenessVerifiedAt ? false : $requiresCheckoutFaceCheck] : []),
+                    ...($hasFaceDescriptorCol ? ['face_descriptor' => $faceDescriptor ?? $existingUser->face_descriptor] : []),
                 ]);
 
                 if ($role === 'artisan') {

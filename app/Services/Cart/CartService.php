@@ -253,7 +253,7 @@ class CartService
             'id', 'user_id', 'sku', 'name', 'slug', 'price', 'stock', 'cover_photo_path',
             'moq', 'supply_unit', 'wholesale_price', 'wholesale_min_qty', 'weight'
         ];
-        if (rescue(fn() => Schema::hasColumn('products', 'is_b2b_supply'), false)) {
+        if (\App\Support\SchemaCapabilities::hasColumn('products', 'is_b2b_supply')) {
             $productColumns[] = 'is_b2b_supply';
         }
 

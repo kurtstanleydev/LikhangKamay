@@ -187,8 +187,17 @@ class PayrollCalculatorService
         $items = [];
         $totalAmount = 0;
 
+        $employeeIds = array_values(array_unique(array_filter(array_column($selectedItems, 'employee_id'))));
+        $employeesById = Employee::where('user_id', $seller->id)
+            ->whereIn('id', $employeeIds)
+            ->get()
+            ->keyBy('id');
+
         foreach ($selectedItems as $item) {
-            $employee = Employee::where('user_id', $seller->id)->findOrFail($item['employee_id']);
+            $employee = $employeesById->get($item['employee_id']);
+            if (!$employee) {
+                throw (new \Illuminate\Database\Eloquent\ModelNotFoundException())->setModel(Employee::class, [$item['employee_id']]);
+            }
             $calculated = $this->calculateEmployeeRow($employee, $item, $seller);
 
             // Structure to pass comprehensive details to frontend preview
@@ -281,8 +290,17 @@ class PayrollCalculatorService
                 'is_test' => (bool) (($seller->is_test ?? false) || ($actor->is_test ?? false)),
             ]));
 
+            $employeeIds = array_values(array_unique(array_filter(array_column($selectedItems, 'employee_id'))));
+            $employeesById = Employee::where('user_id', $sellerId)
+                ->whereIn('id', $employeeIds)
+                ->get()
+                ->keyBy('id');
+
             foreach ($selectedItems as $item) {
-                $employee = Employee::where('user_id', $sellerId)->findOrFail($item['employee_id']);
+                $employee = $employeesById->get($item['employee_id']);
+                if (!$employee) {
+                    throw (new \Illuminate\Database\Eloquent\ModelNotFoundException())->setModel(Employee::class, [$item['employee_id']]);
+                }
 
                 $calculated = $this->calculateEmployeeRow($employee, $item, $seller);
 

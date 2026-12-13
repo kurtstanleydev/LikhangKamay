@@ -26,13 +26,45 @@ class SyncDeliveredB2BSupplies
         $seller = $sellerId ? User::withTrashed()->find($sellerId) : null;
         $supplierName = $seller?->shop_name ?: ($seller?->name ?: 'Artisan Supplier');
 
-        foreach ($order->items as $item) {
-            $product = $item->product;
-            $isB2B = (bool) ($item->is_b2b_supply || ($product && $product->is_b2b_supply));
+        $b2bItems = $order->items->filter(fn ($item) => (bool) ($item->is_b2b_supply || ($item->product && $item->product->is_b2b_supply)));
+        if ($b2bItems->isEmpty()) {
+            return;
+        }
 
-            if (!$isB2B) {
-                continue;
-            }
+        // Batch-preload existing supplies and open stock requests to avoid per-item queries in loop
+        $materialNames = $b2bItems->map(fn ($item) => trim((string) $item->product_name))->filter()->unique()->values()->all();
+        $productIds = $b2bItems->map(fn ($item) => $item->product?->id)->filter()->unique()->values()->all();
+
+        $existingSupplies = Supply::where('user_id', $buyer->id)
+            ->where(function ($query) use ($materialNames, $productIds) {
+                if (!empty($materialNames)) {
+                    $query->whereIn('name', $materialNames);
+                }
+                if (!empty($productIds)) {
+                    $query->orWhereIn('product_id', $productIds);
+                }
+            })
+            ->get();
+
+        $existingByName = $existingSupplies->keyBy('name');
+        $existingByProductId = $existingSupplies->filter(fn ($s) => $s->product_id !== null)->keyBy('product_id');
+
+        $openRequestsBySupplyId = $existingSupplies->isNotEmpty()
+            ? \App\Models\StockRequest::where('user_id', $buyer->id)
+                ->whereIn('supply_id', $existingSupplies->pluck('id')->all())
+                ->whereIn('status', [
+                    \App\Models\StockRequest::STATUS_PENDING,
+                    \App\Models\StockRequest::STATUS_ACCOUNTING_APPROVED,
+                    \App\Models\StockRequest::STATUS_ORDERED,
+                    \App\Models\StockRequest::STATUS_PARTIALLY_RECEIVED,
+                ])
+                ->oldest()
+                ->get()
+                ->groupBy('supply_id')
+            : collect();
+
+        foreach ($b2bItems as $item) {
+            $product = $item->product;
 
             $materialName = trim((string) $item->product_name);
             $quantity = max(1, (int) $item->quantity);
@@ -42,15 +74,9 @@ class SyncDeliveredB2BSupplies
             // Map product category to valid Supply category
             $category = $this->mapSupplyCategory($product?->category);
 
-            // Find existing supply record for the buying artisan
-            $existingSupply = Supply::where('user_id', $buyer->id)
-                ->where(function ($query) use ($materialName, $product) {
-                    $query->where('name', $materialName);
-                    if ($product) {
-                        $query->orWhere('product_id', $product->id);
-                    }
-                })
-                ->first();
+            // Find existing supply record for the buying artisan from preloaded map
+            $existingSupply = $existingByName->get($materialName)
+                ?? ($product ? $existingByProductId->get($product->id) : null);
 
             if ($existingSupply) {
                 $totalOldCost = ((float) $existingSupply->quantity) * ((float) $existingSupply->unit_cost);
@@ -79,20 +105,15 @@ class SyncDeliveredB2BSupplies
                     'supplier' => $supplierName,
                     'notes' => "Auto-restocked from B2B Order #{$order->order_number} from {$supplierName} on " . now()->format('M d, Y'),
                 ]);
+                $existingByName->put($materialName, $targetSupply);
+                if ($product) {
+                    $existingByProductId->put($product->id, $targetSupply);
+                }
             }
 
             // Automatically resolve matching open Stock Requests for this artisan and material
             if ($targetSupply) {
-                $openStockRequests = \App\Models\StockRequest::where('user_id', $buyer->id)
-                    ->where('supply_id', $targetSupply->id)
-                    ->whereIn('status', [
-                        \App\Models\StockRequest::STATUS_PENDING,
-                        \App\Models\StockRequest::STATUS_ACCOUNTING_APPROVED,
-                        \App\Models\StockRequest::STATUS_ORDERED,
-                        \App\Models\StockRequest::STATUS_PARTIALLY_RECEIVED,
-                    ])
-                    ->oldest()
-                    ->get();
+                $openStockRequests = $openRequestsBySupplyId->get($targetSupply->id, collect());
 
                 $remainingDelivered = $quantity;
                 foreach ($openStockRequests as $stockReq) {
