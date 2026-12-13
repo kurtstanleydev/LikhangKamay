@@ -17,94 +17,22 @@ if (app()->environment('local')) {
         $userId = $request->query('user_id');
         $email = $request->query('email');
 
-        if ($userId) {
-            $user = User::find($userId);
-        } elseif ($email) {
-            $user = User::where('email', $email)->first();
-        } elseif ($role === 'artisan') {
-            $user = User::find(60)
-                ?? User::where('role', 'artisan')->where('artisan_status', 'approved')->where('premium_tier', 'super_premium')->first()
-                ?? User::where('role', 'artisan')->where('artisan_status', 'approved')->first()
-                ?? User::where('role', 'artisan')->first();
-        } else {
-            $user = User::where('role', $role)->first() ?? User::where('role', 'super_admin')->first();
-        }
-        $target = $request->query('redirect', '/admin/overview');
+        $user = match (true) {
+            (bool) $userId => User::find($userId),
+            (bool) $email => User::where('email', $email)->first(),
+            $role === 'artisan' => User::where('role', 'artisan')->where('artisan_status', 'approved')->first()
+                ?? User::where('role', 'artisan')->first(),
+            default => User::where('role', $role)->first() ?? User::where('role', 'super_admin')->first(),
+        };
 
+        $target = (string) $request->query('redirect', '/admin/overview');
         if ($user) {
             Auth::guard('web')->login($user, true);
             $request->session()->regenerate();
-            
-            if (str_contains($target, '/cart') || str_contains($target, '/checkout')) {
-                $products = \App\Models\Product::where('status', 'Active')
-                    ->orderByRaw("CASE WHEN user_id = 60 THEN 0 ELSE 1 END")
-                    ->get()
-                    ->unique('user_id')
-                    ->take(2);
-                if ($products->isNotEmpty()) {
-                    $cart = [];
-                    foreach ($products as $p) {
-                        $cartKey = $p->id . ':' . md5('standard');
-                        $cart[$cartKey] = [
-                            'id' => $p->id,
-                            'name' => $p->name,
-                            'price' => (float) $p->price,
-                            'variant' => 'Standard',
-                            'cart_key' => $cartKey,
-                            'qty' => 1,
-                        ];
-                    }
-                    if (str_contains($target, '/cart')) {
-                        $unavailKey = '99999:' . md5('out-of-stock');
-                        $cart[$unavailKey] = [
-                            'id' => 99999,
-                            'name' => 'Rustic Handwoven Basket (Sample)',
-                            'price' => 380,
-                            'variant' => 'Natural Tan',
-                            'cart_key' => $unavailKey,
-                            'qty' => 1,
-                        ];
-                    }
-                    $request->session()->put('cart', $cart);
-                }
-            }
-            if (str_contains($target, 'complete-profile')) {
-                Auth::guard('web')->logout();
-                $request->session()->put('social_auth', [
-                    'provider' => 'google',
-                    'id' => 'google-dev-preview',
-                    'email' => 'preview.buyer@likhangkamay.local',
-                    'name' => 'Dev Preview Buyer',
-                    'avatar' => null,
-                    'role' => 'buyer',
-                    'remember' => false,
-                ]);
-            }
             $request->session()->save();
         }
-        $allParams = $request->except(['role', 'redirect']);
-        if (!empty($allParams)) {
-            $parsedUrl = parse_url($target);
-            $existingQuery = [];
-            if (isset($parsedUrl['query'])) {
-                parse_str($parsedUrl['query'], $existingQuery);
-            }
-            $mergedQuery = array_merge($existingQuery, $allParams);
-            $target = ($parsedUrl['path'] ?? $target) . '?' . http_build_query($mergedQuery);
-        }
+
         return redirect($target);
-    });
-
-    Route::get('/dev/preview-error-404', function () {
-        return response()->view('errors.404', [], 404);
-    });
-
-    Route::get('/dev/preview-error-500', function () {
-        return response()->view('errors.500', [], 500);
-    });
-
-    Route::get('/dev/preview-error-403', function () {
-        return response()->view('errors.403', [], 403);
     });
 }
 
@@ -237,23 +165,14 @@ Route::middleware(['auth', 'staff.security', 'verified'])->group(function () {
     
     // ARTISAN PENDING APPROVAL
     Route::get('/artisan/pending', function () {
-        try {
-            /** @var \App\Models\User $user */
-            $user = Auth::user();
-            if (!$user->isPendingApproval()) {
-                return redirect()->route('dashboard');
-            }
-            return Inertia::render('Auth/PendingApproval', [
-                'user' => $user->only(['id', 'shop_name', 'email', 'artisan_status'])
-            ]);
-        } catch (\Throwable $e) {
-            return response()->json([
-                'error' => $e->getMessage(),
-                'file' => $e->getFile(),
-                'line' => $e->getLine(),
-                'trace' => $e->getTraceAsString()
-            ], 500);
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+        if (!$user->isPendingApproval()) {
+            return redirect()->route('dashboard');
         }
+        return Inertia::render('Auth/PendingApproval', [
+            'user' => $user->only(['id', 'shop_name', 'email', 'artisan_status']),
+        ]);
     })->name('artisan.pending');
 
     // SELLER ROUTES

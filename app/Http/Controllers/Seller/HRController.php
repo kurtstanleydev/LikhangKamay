@@ -18,8 +18,6 @@ use App\Services\HR\AttendanceAggregatorService;
 use App\Actions\Seller\HR\CreateEmployeeAction;
 use App\Actions\Seller\HR\UpdateEmployeeAction;
 use App\Actions\Seller\HR\TerminateEmployeeAction;
-use App\Actions\Seller\HR\ApproveAttendanceSession;
-use App\Actions\Seller\HR\RejectAttendanceSession;
 use App\Actions\Seller\HR\SubmitPayrollRun;
 use App\Http\Requests\Seller\StoreEmployeeRequest;
 use App\Http\Requests\Seller\UpdateEmployeeRequest;
@@ -522,9 +520,13 @@ class HRController extends Controller
     public function approveAttendanceSession(
         Request $request,
         \App\Models\StaffAttendanceSession $session,
-        ApproveAttendanceSession $action
+        StaffAttendanceService $attendanceService
     ) {
-        $session = $action->execute($session, $this->sellerActor());
+        $actor = $this->sellerActor();
+        abort_unless(HRWorkflowHelper::canEditHrRecords($actor), 403, 'Only HR managers can approve attendance sessions.');
+
+        $attendanceService->approveSession($session, $actor);
+        $session = $session->fresh(['approver:id,name']);
 
         if ($request->header('X-Inertia')) {
             return redirect()->back()->with('success', 'Attendance session approved successfully.');
@@ -539,9 +541,13 @@ class HRController extends Controller
     public function rejectAttendanceSession(
         RejectAttendanceSessionRequest $request,
         \App\Models\StaffAttendanceSession $session,
-        RejectAttendanceSession $action
+        StaffAttendanceService $attendanceService
     ) {
-        $session = $action->execute($session, $this->sellerActor(), $request->validated('reason'));
+        $actor = $this->sellerActor();
+        abort_unless(HRWorkflowHelper::canEditHrRecords($actor), 403, 'Only HR managers can reject attendance sessions.');
+
+        $attendanceService->rejectSession($session, $actor, $request->validated('reason'));
+        $session = $session->fresh(['approver:id,name']);
 
         if ($request->header('X-Inertia')) {
             return redirect()->back()->with('success', 'Attendance session declined.');

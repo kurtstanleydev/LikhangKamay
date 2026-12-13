@@ -271,21 +271,6 @@ class Order extends Model
         return array_intersect_key($attributes, array_flip(static::$cachedOrderColumns));
     }
 
-    public static function supportsShippingFeeAmountColumn(): bool
-    {
-        return true;
-    }
-
-    public static function supportsPlatformCommissionAmountColumn(): bool
-    {
-        return true;
-    }
-
-    public static function supportsSellerNetAmountColumn(): bool
-    {
-        return true;
-    }
-
     public function getResolvedShippingFeeAmount(): float
     {
         $fee = (float) ($this->getAttribute('shipping_fee_amount') ?? 0);

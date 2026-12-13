@@ -3,23 +3,15 @@
 namespace App\Http\Controllers\Core;
 
 use App\Http\Controllers\Controller;
-
-use App\Services\LocalImageTransformer;
+use App\Services\StorageUrl;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 
 class ImageProxyController extends Controller
 {
-    protected $transformer;
-
-    public function __construct(LocalImageTransformer $transformer)
-    {
-        $this->transformer = $transformer;
-    }
-
     /**
-     * Proxy and transform images locally.
-     * Usage: /img/proxy?src=avatars/1.jpg&w=100&h=100&fit=crop
+     * Serve or redirect trusted relative storage image paths safely.
+     * Usage: /img/proxy?src=avatars/1.jpg
      */
     public function proxy(Request $request)
     {
@@ -38,36 +30,20 @@ class ImageProxyController extends Controller
         if ($path === '') {
             abort(400, 'Invalid image path');
         }
-        
-        // Fast fallback for serverless or environments without GD extension / local file access
-        if (!$this->transformer->isAvailable() || config('filesystems.default') === 's3' || config('filesystems.disks.public.driver') === 's3') {
-            $fallbackUrl = \App\Services\StorageUrl::url($path);
+
+        // Fast redirect for cloud object storage (S3/R2/Supabase via /media proxy)
+        if (config('filesystems.default') === 's3' || config('filesystems.disks.public.driver') === 's3') {
+            $fallbackUrl = StorageUrl::url($path);
             return redirect($fallbackUrl ?: ('/storage/' . $path));
         }
 
-        $params = [
-            'w' => $request->query('w'),
-            'h' => $request->query('h'),
-            'fit' => $request->query('fit', 'max'),
-            'q' => $request->query('q', 80),
-        ];
-
-        // Cache the transformed image
-        $cacheKey = 'img_proxy_' . md5($path . serialize($params));
-
-        try {
-            $image = Cache::remember($cacheKey, 86400, function () use ($path, $params) {
-                return (string) $this->transformer->transform($path, $params);
-            });
-
-            return response($image)
-                ->header('Content-Type', 'image/jpeg')
-                ->header('Cache-Control', 'public, max-age=86400');
-        } catch (\DomainException $e) {
+        $disk = Storage::disk('public');
+        if (!$disk->exists($path)) {
             abort(404, 'Image not found');
-        } catch (\Throwable $e) {
-            $fallbackUrl = \App\Services\StorageUrl::url($path);
-            return redirect($fallbackUrl ?: ('/storage/' . $path));
         }
+
+        return $disk->response($path, null, [
+            'Cache-Control' => 'public, max-age=86400',
+        ]);
     }
 }
