@@ -717,6 +717,21 @@ class PolicyService
     /**
      * @return array<string, array<string, mixed>>
      */
+    /** @var array<string, string> */
+    private static array $defaultMarkdownCache = [];
+
+    private static function loadDefaultMarkdown(string $filename): string
+    {
+        if (isset(self::$defaultMarkdownCache[$filename])) {
+            return self::$defaultMarkdownCache[$filename];
+        }
+
+        $path = resource_path("markdown/policies/{$filename}.md");
+        $raw = is_file($path) ? (string) file_get_contents($path) : '';
+
+        return self::$defaultMarkdownCache[$filename] = trim(str_replace("\r\n", "\n", $raw));
+    }
+
     public static function defaultPolicyDefinitions(): array
     {
         return [
@@ -724,267 +739,43 @@ class PolicyService
                 'title' => 'Return, Refund & Replacement Policy',
                 'version' => '1.0',
                 'structured_criteria' => self::defaultReturnCriteria(),
-                'content_markdown' => <<<'MD'
-LikhangKamay protects buyers and artisans with clear, verifiable return and replacement standards for handcrafted pottery, ceramics, and clay products.
-
-## Inspection & Return Window
-Delivered orders carry a 24-hour (1-day) inspection window from delivery and completion, unless an order was delivered under a longer active policy window. Claims submitted after the order's recorded warranty expiration cannot be filed.
-
-## Eligible Claim Reasons
-Returns, replacements, or refunds are eligible when an item arrives damaged or broken in transit, exhibits a structural or glaze defect, does not match the ordered item or variant, arrives with missing components, or is significantly different from the listing description.
-
-## Mandatory Photographic Evidence
-Buyers must attach clear photographic evidence covering the required angles: (1) Item Defect / Damage Close-up and (2) Shipping Packaging & Waybill. Additional supporting angles may be attached up to 5 photos total.
-
-## Dispute Resolution Process
-Once submitted, the artisan shop may approve a full refund, propose a replacement piece, or explain a decline. If unresolved, buyers may escalate the claim for platform review and arbitration.
-MD,
+                'content_markdown' => self::loadDefaultMarkdown('return_refund'),
             ],
             PlatformPolicy::TYPE_TERMS_OF_SERVICE => [
                 'title' => 'Terms of Service',
                 'version' => '1.0',
                 'structured_criteria' => null,
-                'content_markdown' => <<<'MD'
-Welcome to LikhangKamay. These Terms of Service govern your access and use of our platform. Please read them carefully before creating an account or making any transactions.
-
-## Acceptance of Terms
-By creating an account, browsing products, or making purchases on LikhangKamay, you acknowledge that you have read, understood, and agree to be bound by these Terms of Service and our Privacy Policy. If you do not agree to these terms, please discontinue use of our services immediately.
-
-## Eligibility
-You must be at least 18 years of age to create an account and use our services. By using LikhangKamay, you represent and warrant that you meet this age requirement and have the legal capacity to enter into binding agreements.
-
-## User Accounts
-You are responsible for maintaining the confidentiality of your account credentials and for all activities that occur under your account. You agree to provide accurate, current, and complete information during registration. LikhangKamay reserves the right to suspend or terminate accounts that contain false or misleading information.
-
-## Platform Services
-LikhangKamay is an online marketplace that connects buyers with local Filipino artisans specializing in handcrafted pottery, ceramics, and clay products, alongside a dedicated B2B Supply Hub connecting craft studios with raw material and equipment suppliers. We facilitate transactions but are not a party to the sale agreement between buyers and sellers. The Platform provides product and supply listings, secure payment processing, messaging services, integrated logistics, and order tracking.
-
-## B2B Sourcing & Commercial Transactions
-Transactions conducted within the B2B Supply Hub are intended for artisan workshop production, studio operations, and wholesale procurement. Supply buyers must verify wholesale order quantities, delivery specifications, and material suitability upon delivery. Return or replacement requests for wholesale supplies must be submitted within 24 hours of delivery with photographic evidence of defects or contamination.
-
-## Purchases and Payments
-All prices are displayed in Philippine Peso (₱) and are inclusive of applicable taxes unless otherwise stated. We accept secure payment methods including Cash on Delivery (COD) and digital payments (GCash, Maya, cards via PayMongo). A transparent service fee applies to checkout orders to cover payment gateway processing and platform support. Once an order is confirmed, it constitutes a binding agreement between buyer and artisan.
-
-## Shipping and Delivery
-Shipping costs and delivery times vary depending on the seller's location and the chosen fulfillment method. Orders may be dispatched via integrated third-party on-demand couriers (such as Lalamove) or authorized artisan in-house delivery personnel with electronic proof of delivery. Sellers are responsible for packaging fragile ceramic and pottery items securely. LikhangKamay provides tracking updates but is not liable for carrier delays or force majeure events. Delivered orders initiate an inspection window prior to automatic completion.
-
-## Returns and Refunds
-Returns are accepted for items that arrive damaged, defective, or significantly different from their description. Buyers must report issues within the active inspection window (default 24 hours / 1 day from delivery) with required photo evidence matching the active return criteria. Refunds and dispute resolutions are processed through our internal dispute resolution center. Custom or personalized items may not be eligible for returns unless defective.
-
-## Subscriptions and Billing
-Sellers may subscribe to Premium or Elite membership plans. All subscription fees are billed in advance on a monthly basis, processed securely via PayMongo, and are strictly non-refundable once processed. Tier entitlements include active product limits (3 for Standard, 10 for Premium, 50 for Elite), automated thank-you messages on order completion (Premium & Elite), and the Discounts & Campaign Engine (Elite) alongside Sponsorship credits.
-
-## User Conduct & Account Standing
-Users agree not to post fraudulent information, harass others, manipulate reviews, or conduct off-platform fee circumvention. LikhangKamay enforces a 3-stage review model: (1) Stage 1: Advisory Notice with educational guidance, (2) Stage 2: Temporary Hold (3–30 days) pausing checkout, review submissions, or storefront discovery, and (3) Stage 3: Account Closure. Zero-tolerance offenses bypass progressive stages and result in immediate account closure.
-
-## Intellectual Property
-All content on LikhangKamay, including logos, text, graphics, images, and software, is the property of LikhangKamay or its content suppliers and is protected by Philippine and international intellectual property laws. Users retain ownership of content they submit but grant LikhangKamay a non-exclusive, royalty-free license to use and display such content on the Platform.
-
-## Limitation of Liability
-LikhangKamay shall not be liable for any indirect, incidental, special, consequential, or punitive damages arising from your use of the Platform. We do not guarantee the quality, safety, or legality of products sold by third-party sellers. Our total liability shall not exceed the amount paid by you for the specific transaction in question.
-
-## Dispute Resolution
-Any disputes arising from these Terms or your use of the Platform shall first be attempted to be resolved through our internal dispute resolution process. If unresolved, disputes shall be subject to the exclusive jurisdiction of the courts of the Philippines.
-
-## Modifications to Terms
-LikhangKamay reserves the right to modify these Terms at any time. We will notify users of material changes via email or through the Platform. Your continued use of the Platform after such modifications constitutes acceptance of the updated Terms.
-MD,
+                'content_markdown' => self::loadDefaultMarkdown('terms_of_service'),
             ],
             PlatformPolicy::TYPE_PRIVACY_POLICY => [
                 'title' => 'Privacy Policy',
                 'version' => '1.0',
                 'structured_criteria' => null,
-                'content_markdown' => <<<'MD'
-LikhangKamay is committed to protecting your privacy. This policy explains how we collect, use, and safeguard your information when you interact with our platform.
-
-## Information We Collect
-We collect personal information (name, email, phone, delivery addresses), transaction details, delivery coordinates for dispatch matching, payment information processed securely by partners, and automatically collected device, browsing, and purchase records on our Platform.
-
-## How We Use Your Information
-We use your data to process and fulfill orders, communicate about purchases and updates, improve the Platform, personalize recommendations, prevent fraud, ensure security, and comply with legal obligations.
-
-## Information Sharing
-We share data with: Sellers and Studio Drivers (delivery addresses and contact info for order drop-off), Payment Processors (for transactions), On-Demand Shipping Partners (such as Lalamove for dispatch), Service Providers (platform operations), and Legal Authorities (when required by law). We never sell your personal information.
-
-## Data Security
-We implement SSL/TLS encryption, secure server infrastructure, regular security audits, and strict access controls limiting data access to authorized personnel only.
-
-## Your Rights Under the Data Privacy Act
-Under RA 10173, you have the right to: be informed about data processing, access your personal data, correct inaccurate data, request erasure, object to processing, receive data in portable format, and file complaints with the National Privacy Commission.
-
-## Cookies and Tracking
-We use cookies to enhance browsing experience, remember preferences, analyze traffic, and deliver personalized content. You can manage cookie settings through your browser, though disabling may affect functionality.
-
-## Data Retention
-We retain data as long as your account is active or needed for services. After deletion, certain information may be kept for 5 years for legal, tax, or regulatory compliance as required by Philippine law.
-
-## Children's Privacy
-LikhangKamay is not intended for users under 18 years of age. We do not knowingly collect personal information from minors. If discovered, we will delete such data promptly.
-
-## Changes to Policy
-We may update this Privacy Policy periodically. We will notify you of material changes via email or Platform notification. Continued use constitutes acceptance of updates.
-
-## Contact Our Data Protection Officer
-For privacy inquiries or to exercise your data rights, contact: likhangkamaybusiness@gmail.com | Data Protection Officer: LikhangKamay Privacy Team | Address: Metro Manila, Philippines
-MD,
+                'content_markdown' => self::loadDefaultMarkdown('privacy_policy'),
             ],
             PlatformPolicy::TYPE_SELLER_AGREEMENT => [
                 'title' => 'Seller Agreement',
                 'version' => '1.0',
                 'structured_criteria' => null,
-                'content_markdown' => <<<'MD'
-This agreement governs your status as an artisan partner on LikhangKamay. Please read this carefully to understand your obligations regarding product quality, fulfillment, payouts, and compliance.
-
-## Seller Eligibility
-To become a seller on LikhangKamay, you must: be at least 18 years old, be a legitimate artisan producing handmade pottery/ceramics, provide valid government-issued identification, have the legal right to sell the products listed, and comply with all applicable Philippine laws.
-
-## Product Listings
-All products listed must be authentic, handcrafted items made by you or your artisan team. Provide accurate descriptions including dimensions, materials, care instructions, and high-quality images. Listings must not contain misleading information or prohibited items.
-
-## B2B Supply Hub & Wholesale Procurement
-Artisans may list raw pottery materials (such as clay, glazes, stains, kiln supplies, and protective packaging) and procure workshop supplies at wholesale pricing through the B2B Supply Hub. Artisans listing supplies warrant that all materials are safe, non-hazardous, accurately graded, and sold with clear minimum order quantities (MOQ) and unit measures. Discrepancies, defective materials, or damaged goods must be reported within 24 hours of delivery with photo or video evidence.
-
-## Pricing and Fees
-You are solely responsible for setting product prices. LikhangKamay charges 0% platform commission on each successful sale, allowing artisans to keep 100% of their merchandise earnings. Platform operations are funded through seller subscription tiers.
-
-## Membership Tiers & Subscriptions
-Artisans may subscribe to Standard (Free), Premium, or Elite membership tiers. Subscription fees are billed monthly, processed via PayMongo, and are strictly non-refundable once processed. Tier inclusions include active listing limits (3 for Standard, 10 for Premium, 50 for Elite), automated thank-you messages on order completion for Premium & Elite tiers, and the Discounts & Campaign Engine for Elite tier alongside platform Sponsorship credits.
-
-## Order Fulfillment
-Upon receiving a retail or wholesale order, you agree to: confirm within 24 hours, process within 3 business days, ship within 7 business days (unless custom production schedules are declared), provide real-time tracking, and use appropriate packaging for fragile ceramic items.
-
-## Studio Dispatch & Logistics
-Artisans may fulfill customer and wholesale deliveries using either integrated on-demand third-party couriers (Lalamove API) or authorized in-house studio delivery personnel. Completed deliveries initiate the active customer inspection period before automated order completion.
-
-## Quality Standards
-Products must meet professional quality standards. Items should be free from defects unless marketed as 'seconds' or intentionally distressed. Maintain a rating of at least 4.0 stars. Consistent quality issues may result in account review or termination.
-
-## Returns and Refunds
-Accept returns for items that: arrive damaged, are significantly different from description, or are defective. Process returns within 1 day (24 hours) of customer request. Customer dispute claims filed within the active post-delivery window are adjudicated through our Resolution Center. Seller Protection may cover refunds for transit damage with verified packaging evidence.
-
-## Communication Standards
-Respond to customer inquiries within 24 hours during business days. All communications must be professional, courteous, and helpful. Resolve disputes through our resolution center. Abusive communication will result in immediate suspension.
-
-## Payments and Payouts
-Seller net payouts reflect 100% of merchandise sales subtotal without percentage commission deductions. Payouts are processed weekly for completed orders. Provide a valid GCash or Maya mobile number. LikhangKamay is not responsible for delays caused by incorrect account details.
-
-## Prohibited Activities
-Sellers may not: sell counterfeit or mass-produced items, manipulate reviews, create fake transactions, circumvent commission with off-platform deals, share customer information, or engage in fraudulent or illegal activities.
-
-## Account Standing & Studio Guidelines
-LikhangKamay enforces a progressive 3-stage review system: (1) Stage 1: Advisory Notice with educational guidance, (2) Stage 2: Temporary Hold (3 to 30 days), and (3) Stage 3: Account Closure. Zero-tolerance violations bypass progressive stages and result in immediate account closure.
-
-## Intellectual Property
-You retain ownership of your designs and content. By listing on LikhangKamay, you grant us a non-exclusive license to display and promote your products. You warrant that listings do not infringe on others' intellectual property.
-
-## Modifications to Agreement
-LikhangKamay may update this Agreement periodically. We will notify sellers via email at least 14 days before changes take effect. Continued platform use constitutes acceptance of the modified Agreement.
-
-## Contact Seller Support
-For questions about this Agreement: Email likhangkamaybusiness@gmail.com | Seller Hotline available in Seller Dashboard | Address: Metro Manila, Philippines
-MD,
+                'content_markdown' => self::loadDefaultMarkdown('seller_agreement'),
             ],
             PlatformPolicy::TYPE_SELLER_PRIVACY => [
                 'title' => 'Seller Data Privacy Policy',
                 'version' => '1.0',
                 'structured_criteria' => null,
-                'content_markdown' => <<<'MD'
-As a partner artisan on LikhangKamay, we process your business and personal data to support your operations and remain compliant with local regulations.
-
-## Seller Data We Collect
-We collect: Personal info (name, ID, contact), Business info (shop name, registration, payout account details, TIN), and Product data (listings, images, 3D models, sales analytics, transaction records).
-
-## Customer Data Access
-To fulfill orders, you receive limited customer info: name, shipping address, contact number, and order details. This data must only be used for order fulfillment, not stored beyond the transaction, and never shared with third parties.
-
-## Studio Staff & Attendance Data (RA 10173)
-For artisans using Studio Staff Management, timekeeping records—including quick face photos and store location coordinates captured during clock-in and clock-out—are processed strictly for employment attendance verification under Republic Act 10173. This sensitive verification data is encrypted, accessible only to authorized studio administrators, never shared with third-party advertisers or commercial entities, and retained solely for the duration of active employment plus statutory labor record requirements.
-
-## How We Use Seller Data
-Your data is used to: verify identity, process orders, calculate and transfer earnings, provide analytics, communicate about orders and policies, investigate disputes, and comply with tax/legal requirements.
-
-## Data Sharing
-We share seller data with: Buyers (shop name, ratings, public profile), Payment Processors (e-wallet payout details for transfers), Shipping Partners (pickup addresses), Government Authorities (tax records as required), and Service Providers (platform operations). We never sell seller data.
-
-## Financial Data Security
-Your payout details are protected through: encryption at rest and in transit, PCI-DSS compliant payment processors, limited access on need-to-know basis, and regular security audits. We never store complete credit card numbers.
-
-## Seller Analytics
-We provide analytics including: sales trends, customer demographics (aggregated/anonymized), popular products, and conversion rates. This data helps you grow your business and is derived from your transactions.
-
-## Data Retention
-Seller data is retained for duration of active selling plus: 5 years for financial records (BIR requirement), 3 years for dispute records, and indefinitely for aggregated analytics.
-
-## Your Rights as a Seller
-Under RA 10173, you have the right to: access your data, correct inaccurate info, request erasure, receive data in portable format, object to processing, and withdraw consent for optional uses.
-
-## Data Breach Response
-In case of a data breach, we will: notify affected sellers within 72 hours, report to the National Privacy Commission, take immediate steps to mitigate, and provide protective guidance.
-
-## Contact for Seller Privacy
-For seller-specific privacy inquiries: Email likhangkamaybusiness@gmail.com | Data Protection Officer available via Seller Dashboard | NPC: complaints@privacy.gov.ph
-MD,
+                'content_markdown' => self::loadDefaultMarkdown('seller_privacy'),
             ],
             PlatformPolicy::TYPE_SUPPLIER_AGREEMENT => [
                 'title' => 'Wholesale Supplier Agreement',
                 'version' => '1.0',
                 'structured_criteria' => null,
-                'content_markdown' => <<<'MD'
-This Wholesale Supplier Agreement ("Agreement") governs commercial vendors, distributors, and raw material suppliers ("Suppliers") providing bulk pottery clay, glazes, raw minerals, kiln hardware, and pottery tools through the LikhangKamay B2B Supply Hub.
-
-## Supplier Eligibility & Verification
-To register as a Wholesale Supplier on LikhangKamay, you must: operate a registered business entity, provide a valid Mayor's/Business Permit or DTI/SEC registration, supply an active Tax Identification Number (TIN), maintain an active dispatch warehouse in Cavite or Greater Manila Area (NCR, Laguna, Rizal, Bulacan, Batangas), and agree to comply with Philippine commercial and tax laws.
-
-## Material Quality & Industrial Grading
-All raw pottery clay, feldspar, silica, slips, glazes, stains, and ceramic equipment listed must strictly conform to professional grade specifications. Suppliers warrant that: listings accurately declare firing temperature ranges (e.g., Cone 06 earthenware to Cone 10 stoneware/porcelain), moisture percentages, and mesh sizes; materials are non-hazardous, safe for studio usage, and free from banned toxic contaminants; and batch consistency matches sample representations. Misrepresenting raw material chemical compositions or moisture grading is grounds for immediate listing removal and account review.
-
-## Minimum Order Quantities (MOQ) & Wholesale Pricing
-Suppliers have full discretion over wholesale unit pricing and Minimum Order Quantities (MOQs), specified in industrial trade units (e.g., per 25kg bag, 50kg sack, metric ton, or case). Wholesale pricing must be clearly listed with indicated tax inclusive or exclusive status. Arbitrary price adjustments on already-confirmed bulk orders are strictly prohibited.
-
-## Packaging & Palletized Freight Standards
-Suppliers are responsible for secure commercial packaging suitable for regional transport. Bulk dry powders, ball clay, and chemical frits must be packed in heavy-duty multi-ply moisture-resistant sacks. Liquid glazes and slips must be secured in sealed leak-proof industrial pails. Palletized shipments must be shrink-wrapped and strapped to prevent tipping, water intrusion, or contamination during Cavite studio dispatch.
-
-## Studio Delivery & 24-Hour Inspection Window
-Deliveries may be fulfilled via integrated commercial logistics (such as Lalamove delivery API) or the supplier's authorized fleet. Upon physical drop-off at the artisan studio workshop, the receiving artisan studio is granted a 24-hour verification window to inspect bags, sacks, and equipment for transit spillage, moisture damage, or grade discrepancies before final order completion.
-
-## Escrow Settlement & Weekly Payouts
-Buyer studio payments for wholesale supply orders are held securely in platform escrow. Upon confirmation of receipt and expiration of the 24-hour verification window without contest, funds are automatically cleared for disbursement. Net supplier payouts are transferred weekly to the supplier's verified business bank or settlement account. Unlike retail artisan storefronts, wholesale suppliers are exempt from artisan monthly subscription tiers.
-
-## Defective Goods & Spillage Claims
-In the event that raw materials arrive damaged, torn, or chemically off-spec, supported by photo/video documentation submitted within the 24-hour inspection window: the supplier agrees to promptly dispatch a replacement batch or authorize a proportional refund/credit adjustment.
-
-## Commercial Ethics & Account Standing
-LikhangKamay enforces high standards of commercial reliability. Unfulfilled confirmed orders, recurring moisture defects, or off-spec material batches will trigger platform review, dispatch holds, or permanent termination of supplier privileges.
-
-## Modifications & Regulatory Updates
-LikhangKamay reserves the right to amend this Agreement to comply with evolving Philippine commercial regulations and logistics practices. Continued participation in the B2B Supply Hub constitutes acceptance of revised terms.
-MD,
+                'content_markdown' => self::loadDefaultMarkdown('supplier_agreement'),
             ],
             PlatformPolicy::TYPE_SUPPLIER_PRIVACY => [
                 'title' => 'Supplier Data Privacy Policy',
                 'version' => '1.0',
                 'structured_criteria' => null,
-                'content_markdown' => <<<'MD'
-LikhangKamay respects the commercial and corporate privacy of our wholesale suppliers and business partners. This policy outlines how enterprise data, logistics information, and tax credentials are handled under the Data Privacy Act of 2012 (Republic Act 10173).
-
-## Commercial Data We Collect
-We collect business enterprise details (registered business name, trade name, DTI/SEC certificate, Mayor's Permit, Tax Identification Number), primary contact information (authorized representative name, corporate email, mobile dispatch number), warehouse physical coordinates (for logistics pickup matching), and settlement banking/e-wallet credentials.
-
-## Studio Delivery Data Restrictions (RA 10173)
-To facilitate raw material dispatches, suppliers and their authorized drivers receive recipient studio information (workshop name, delivery address, recipient contact name, and phone number). In accordance with Republic Act 10173, suppliers agree to utilize this studio data strictly for material delivery and order coordination. Retaining studio recipient data for unauthorized marketing or sharing it with external entities is strictly prohibited.
-
-## How We Use Supplier Data
-Supplier information is processed solely to: authenticate business legitimacy and tax compliance, manage warehouse logistics routing and dispatch tracking, disburse escrow payments, generate statutory BIR tax receipts, and resolve commercial delivery claims.
-
-## Security of Commercial Information
-All corporate documents, business registration files, and settlement bank accounts are stored using bank-grade encryption in transit and at rest. Payment processing is managed via PCI-DSS certified financial partners. Access to vendor documentation is restricted strictly to authorized platform auditors.
-
-## Data Retention Periods
-Commercial supplier records are retained throughout active partnership and for a statutory period of 5 years following account closure to comply with Philippine Bureau of Internal Revenue (BIR) accounting and audit standards.
-
-## Your Rights Under RA 10173
-Authorized enterprise representatives maintain the right to: inspect recorded corporate information, update or rectify warehouse/contact details, request documentation erasure upon settlement of all commercial obligations, and lodge privacy inquiries with our Data Protection Officer (likhangkamaybusiness@gmail.com) or the National Privacy Commission.
-MD,
+                'content_markdown' => self::loadDefaultMarkdown('supplier_privacy'),
             ],
         ];
     }
