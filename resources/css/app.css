@@ -251,6 +251,133 @@ body.has-sticky-action-bar .mobile-dock {
     transform-origin: left center;
 }
 
+/* Landing page first-visit intro & choreographed hero reveal (GPU-composited) */
+@keyframes landing-ring-draw {
+    from {
+        stroke-dashoffset: 302;
+        opacity: 0.4;
+    }
+    to {
+        stroke-dashoffset: 0;
+        opacity: 1;
+    }
+}
+
+@keyframes landing-emblem-in {
+    from {
+        opacity: 0;
+        transform: scale(0.94);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes landing-wordmark-up {
+    from {
+        opacity: 0;
+        transform: translateY(105%);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes landing-line-fill {
+    from {
+        transform: scaleX(0);
+    }
+    to {
+        transform: scaleX(1);
+    }
+}
+
+@keyframes landing-hero-media {
+    from {
+        opacity: 0;
+        transform: scale(1.05);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes landing-rise {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.landing-intro-curtain {
+    clip-path: inset(0 0 0 0);
+    transition: clip-path 440ms var(--ease-in-out), opacity 380ms var(--ease-out);
+}
+
+.landing-intro-curtain[data-exiting='true'] {
+    clip-path: inset(0 0 100% 0);
+    opacity: 0.96;
+    pointer-events: none;
+}
+
+.landing-intro-ring {
+    stroke-dasharray: 302;
+    stroke-dashoffset: 302;
+    animation: landing-ring-draw 620ms var(--ease-out) 40ms forwards;
+}
+
+.landing-intro-emblem {
+    animation: landing-emblem-in 420ms var(--ease-out) 40ms both;
+}
+
+.landing-intro-wordmark {
+    animation: landing-wordmark-up 460ms var(--ease-out) 140ms both;
+}
+
+.landing-intro-progress {
+    transform-origin: left center;
+    animation: landing-line-fill 640ms var(--ease-in-out) 80ms both;
+}
+
+.landing-stage {
+    --landing-offset: 0ms;
+}
+
+.landing-stage[data-intro-active='true'] {
+    --landing-offset: 620ms;
+}
+
+.landing-hero-media {
+    animation: landing-hero-media 620ms var(--ease-out) var(--landing-offset) both;
+}
+
+.landing-rise {
+    animation: landing-rise 460ms var(--ease-out) calc(var(--landing-offset) + var(--stagger, 0ms)) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .landing-intro-curtain,
+    .landing-intro-ring,
+    .landing-intro-emblem,
+    .landing-intro-wordmark,
+    .landing-intro-progress {
+        animation: none !important;
+        transition: opacity 150ms ease !important;
+    }
+
+    .landing-hero-media,
+    .landing-rise {
+        animation: page-fade 160ms var(--ease-out) both;
+    }
+}
+
 /* Prevent iOS Safari automatic viewport zooming on text inputs */
 @media screen and (max-width: 767px) {
     input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="color"]),

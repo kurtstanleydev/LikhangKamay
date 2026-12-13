@@ -13,7 +13,7 @@ export default function SponsoredProductsCarousel({
     if (sponsoredProducts.length === 0) return null;
 
     return (
-        <div className="flex md:grid overflow-x-auto md:overflow-visible snap-x md:snap-none -mx-4 px-4 md:mx-0 md:px-0 scrollbar-hide pb-2 md:pb-0 gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+        <div className="flex md:grid overflow-x-auto md:overflow-visible snap-x md:snap-none -mx-4 px-4 md:mx-0 md:px-0 scrollbar-hide pb-2 md:pb-0 gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
             {sponsoredProducts.map((product) => (
                 <Link
                     href={route('product.show', product.slug)}
