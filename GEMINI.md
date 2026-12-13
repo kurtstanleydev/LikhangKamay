@@ -12,7 +12,7 @@
 - **Regional Address Rules (`App\Support\CaviteAddress`):** Artisan workshops are strictly Cavite-only; buyer delivery supports Greater Luzon; wholesale suppliers support Cavite + Greater Manila Area (NCR, Laguna, Rizal, Bulacan, Batangas).
 - **Inertia / React Standards:** Use `@/` (`resources/js`), `<Link>`, and `router.visit()` (never `window.location.href` for internal routes). Use `preserveScroll: true` on modal/sheet submissions and disable submit buttons while `form.processing`. Hoist `useCallback` above `useEffect` (prevents minified TDZ `ReferenceError`). Preserve array fields in `form.transform()` (`curr.proof_photos || []`). Add `onError` SVG placeholder fallbacks on images, avatars, and 3D canvases.
 - **Bundle & Polling Hygiene:** Never statically import heavy packages (`framer-motion`, `@vladmandic/face-api`, `leaflet`, `recharts`, `@supabase/supabase-js`) into `app.jsx` or checkout chunks—use `React.lazy()` or dynamic `import()`. Guard all polling loops with `document.hidden`, offline checks, and overlap prevention.
-- **Verification:** Run `php artisan test` (PHPUnit 11), `npm run test:refs`, `eslint` on touched JS/JSX, `node tests/Unit/*.mjs`, `npm run build`, and `php artisan platform:audit`.
+- **Verification:** Run `rtk err php artisan test` (PHPUnit 11), `rtk err npm run test:refs`, `rtk lint` on touched JS/JSX, `node tests/Unit/*.mjs`, `rtk err npm run build`, and `rtk err php artisan platform:audit`.
 
 ## 2. Production-First Database & Serverless Constraints
 - **Production is Ground Truth:** Vercel Serverless (`vercel-php@0.7.3`, `maxDuration: 30s`, 4.5MB payload limit, ephemeral FS) + Neon PostgreSQL + Supabase/S3 storage (`/media` edge proxy). Never declare work ready on local Laragon/SQLite tests alone.
