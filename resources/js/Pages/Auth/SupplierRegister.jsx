@@ -10,6 +10,8 @@ import PrimaryButton from '@/Components/PrimaryButton';
 import PasswordStrengthIndicator from '@/Components/PasswordStrengthIndicator';
 import SellerTermsModal from '@/Components/SellerTermsModal';
 import useEmailAvailability from '@/Components/Auth/hooks/useEmailAvailability';
+import useLegalAcceptanceFlow from '@/Components/Auth/hooks/useLegalAcceptanceFlow';
+import GoogleAuthButton from '@/Components/Auth/GoogleAuthButton';
 import { 
     User, Building2, Mail, Lock, 
     CheckCircle2, AlertCircle, Loader2, Store,
@@ -29,12 +31,17 @@ export default function SupplierRegister({ legalPolicies = null }) {
         terms: false,
     });
 
-    const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
-    const [legalModal, setLegalModal] = useState({ isOpen: false, type: 'supplier' });
-    const [acceptedLegalDocuments, setAcceptedLegalDocuments] = useState({
-        supplier: false,
-        supplierPrivacy: false,
-    });
+    const {
+        legalModal,
+        openLegalModal,
+        closeLegalModal,
+        handleLegalAccept,
+        handleLegalBack,
+        handleTermsCheckboxChange,
+        modalStep,
+        modalTotalSteps,
+        modalHasNextStep,
+    } = useLegalAcceptanceFlow((accepted) => setData('terms', accepted), ['supplier', 'supplierPrivacy']);
 
     const firstNameRef = useRef(null);
     const lastNameRef = useRef(null);
@@ -58,61 +65,6 @@ export default function SupplierRegister({ legalPolicies = null }) {
         }
     };
 
-    const handleGoogleClick = () => {
-        setIsGoogleSigningIn(true);
-    };
-
-    const openLegalModal = (type) => {
-        setLegalModal({ isOpen: true, type });
-    };
-
-    const closeLegalModal = () => {
-        setLegalModal((prev) => ({ ...prev, isOpen: false }));
-    };
-
-    const handleLegalAccept = () => {
-        const currentType = legalModal.type;
-        const updated = {
-            ...acceptedLegalDocuments,
-            [currentType]: true,
-        };
-        setAcceptedLegalDocuments(updated);
-
-        if (currentType === 'supplier' && !updated.supplierPrivacy) {
-            setLegalModal({ isOpen: true, type: 'supplierPrivacy' });
-            return false;
-        }
-
-        if (currentType === 'supplierPrivacy' && !updated.supplier) {
-            setLegalModal({ isOpen: true, type: 'supplier' });
-            return false;
-        }
-
-        setLegalModal((prev) => ({ ...prev, isOpen: false }));
-        setData('terms', true);
-        return true;
-    };
-
-    const handleLegalBack = () => {
-        const previousType = legalModal.type === 'supplier' ? 'supplierPrivacy' : 'supplier';
-        setLegalModal({ isOpen: true, type: previousType });
-    };
-
-    const handleTermsCheckboxChange = (e) => {
-        if (!e.target.checked) {
-            setData('terms', false);
-            return;
-        }
-
-        if (acceptedLegalDocuments.supplier && acceptedLegalDocuments.supplierPrivacy) {
-            setData('terms', true);
-            return;
-        }
-
-        setData('terms', false);
-        openLegalModal('supplier');
-    };
-
     const submit = (e) => {
         e.preventDefault();
         post(route('supplier.register.store'), {
@@ -122,30 +74,6 @@ export default function SupplierRegister({ legalPolicies = null }) {
             },
         });
     };
-
-    const isBothAgreed = acceptedLegalDocuments.supplier && acceptedLegalDocuments.supplierPrivacy;
-    const currentDocAccepted = Boolean(acceptedLegalDocuments[legalModal.type]);
-    const counterpartAccepted = legalModal.type === 'supplier' 
-        ? Boolean(acceptedLegalDocuments.supplierPrivacy) 
-        : Boolean(acceptedLegalDocuments.supplier);
-
-    let modalStep = null;
-    let modalTotalSteps = null;
-    let modalHasNextStep = false;
-
-    if (!isBothAgreed) {
-        modalTotalSteps = 2;
-        if (!counterpartAccepted && !currentDocAccepted) {
-            modalStep = 1;
-            modalHasNextStep = true;
-        } else if (counterpartAccepted && !currentDocAccepted) {
-            modalStep = 2;
-            modalHasNextStep = false;
-        } else {
-            modalStep = 1;
-            modalHasNextStep = true;
-        }
-    }
 
     const containerVariants = {
         hidden: { opacity: 0 },
@@ -472,39 +400,12 @@ export default function SupplierRegister({ legalPolicies = null }) {
                 </motion.form>
 
                 {/* Social Signup Section */}
-                <motion.div variants={itemVariants} className="mt-6 flex flex-col items-center">
-                    <div className="relative w-full mb-5">
-                        <div className="absolute inset-0 flex items-center">
-                            <div className="w-full h-px bg-stone-200/60"></div>
-                        </div>
-                        <div className="relative flex justify-center text-xs">
-                            <span className="px-4 bg-[#FAF7F2] text-stone-400 font-bold uppercase tracking-widest text-[9px]">Or continue with</span>
-                        </div>
-                    </div>
-
-                    <a 
-                        href="/auth/google/supplier" 
-                        onClick={handleGoogleClick}
-                        className="group flex items-center justify-center gap-3 px-6 py-2.5 border border-stone-200/80 rounded-full bg-white hover:bg-stone-50 hover:border-stone-400 transition-all duration-300 active:scale-[0.98] shadow-sm hover:shadow"
-                    >
-                        {isGoogleSigningIn ? (
-                            <>
-                                <Loader2 size={14} className="animate-spin text-stone-500" />
-                                <span className="text-[10px] font-bold uppercase tracking-widest text-stone-500">Connecting...</span>
-                            </>
-                        ) : (
-                            <>
-                                <img
-                                    src="/images/google-icon.svg"
-                                    className="w-4 h-4 group-hover:scale-110 transition-transform"
-                                    alt="Google"
-                                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                                />
-                                <span className="text-[10px] font-bold uppercase tracking-widest text-stone-600 group-hover:text-stone-900 transition-colors">Google Account</span>
-                            </>
-                        )}
-                    </a>
-                </motion.div>
+                <GoogleAuthButton
+                    href="/auth/google/supplier"
+                    itemVariants={itemVariants}
+                    className="mt-6 flex flex-col items-center"
+                    dividerSpacingClass="mb-5"
+                />
 
                 {/* Footer Navigation */}
                 <motion.div 

@@ -1,11 +1,12 @@
 import { useState } from 'react';
 
-export default function useLegalAcceptanceFlow(onAllAccepted) {
-    const [legalModal, setLegalModal] = useState({ isOpen: false, type: 'terms' });
+export default function useLegalAcceptanceFlow(onAllAccepted, docPair = ['terms', 'privacy']) {
+    const [primaryType, secondaryType] = docPair;
+    const [legalModal, setLegalModal] = useState({ isOpen: false, type: primaryType });
     const [, setIsGuidingTermsAcceptance] = useState(false);
     const [acceptedLegalDocuments, setAcceptedLegalDocuments] = useState({
-        terms: false,
-        privacy: false,
+        [primaryType]: false,
+        [secondaryType]: false,
     });
 
     const openLegalModal = (type) => {
@@ -17,13 +18,13 @@ export default function useLegalAcceptanceFlow(onAllAccepted) {
     };
 
     const openNextRequiredLegalModal = (documents = acceptedLegalDocuments) => {
-        if (!documents.terms) {
-            setLegalModal({ isOpen: true, type: 'terms' });
+        if (!documents[primaryType]) {
+            setLegalModal({ isOpen: true, type: primaryType });
             return;
         }
 
-        if (!documents.privacy) {
-            setLegalModal({ isOpen: true, type: 'privacy' });
+        if (!documents[secondaryType]) {
+            setLegalModal({ isOpen: true, type: secondaryType });
             return;
         }
 
@@ -48,13 +49,13 @@ export default function useLegalAcceptanceFlow(onAllAccepted) {
 
         setAcceptedLegalDocuments(updatedDocuments);
 
-        if (currentType === 'terms' && !updatedDocuments.privacy) {
-            setLegalModal({ isOpen: true, type: 'privacy' });
+        if (currentType === primaryType && !updatedDocuments[secondaryType]) {
+            setLegalModal({ isOpen: true, type: secondaryType });
             return false;
         }
 
-        if (currentType === 'privacy' && !updatedDocuments.terms) {
-            setLegalModal({ isOpen: true, type: 'terms' });
+        if (currentType === secondaryType && !updatedDocuments[primaryType]) {
+            setLegalModal({ isOpen: true, type: primaryType });
             return false;
         }
 
@@ -65,11 +66,11 @@ export default function useLegalAcceptanceFlow(onAllAccepted) {
     };
 
     const handleLegalBack = () => {
-        const previousType = legalModal.type === 'terms' ? 'privacy' : 'terms';
+        const previousType = legalModal.type === primaryType ? secondaryType : primaryType;
         setLegalModal({ isOpen: true, type: previousType });
     };
 
-    const canEnableTermsCheckbox = acceptedLegalDocuments.terms && acceptedLegalDocuments.privacy;
+    const canEnableTermsCheckbox = Boolean(acceptedLegalDocuments[primaryType] && acceptedLegalDocuments[secondaryType]);
 
     const handleTermsCheckboxChange = (e) => {
         if (!e.target.checked) {
@@ -87,11 +88,11 @@ export default function useLegalAcceptanceFlow(onAllAccepted) {
         openNextRequiredLegalModal();
     };
 
-    const isTermsAgreed = Boolean(acceptedLegalDocuments.terms);
-    const isPrivacyAgreed = Boolean(acceptedLegalDocuments.privacy);
-    const isBothAgreed = isTermsAgreed && isPrivacyAgreed;
+    const isPrimaryAgreed = Boolean(acceptedLegalDocuments[primaryType]);
+    const isSecondaryAgreed = Boolean(acceptedLegalDocuments[secondaryType]);
+    const isBothAgreed = isPrimaryAgreed && isSecondaryAgreed;
     const currentDocAccepted = Boolean(acceptedLegalDocuments[legalModal.type]);
-    const counterpartAccepted = legalModal.type === 'terms' ? isPrivacyAgreed : isTermsAgreed;
+    const counterpartAccepted = legalModal.type === primaryType ? isSecondaryAgreed : isPrimaryAgreed;
 
     let modalStep = null;
     let modalTotalSteps = null;
@@ -113,7 +114,11 @@ export default function useLegalAcceptanceFlow(onAllAccepted) {
 
     return {
         legalModal,
+        acceptedLegalDocuments,
+        canEnableTermsCheckbox,
         openLegalModal,
+        closeLegalModal,
+        openNextRequiredLegalModal,
         handleLegalModalClose,
         handleLegalAccept,
         handleLegalBack,

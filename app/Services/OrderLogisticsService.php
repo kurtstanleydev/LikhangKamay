@@ -440,27 +440,7 @@ class OrderLogisticsService
                 return false;
             }
 
-            foreach ($order->items as $item) {
-                $product = Product::query()->lockForUpdate()->find($item->product_id);
-                if ($product) {
-                    $product->increment('stock', $item->quantity);
-                    $product->refresh();
-                    if ($product->track_as_supply && $product->supply) {
-                        $product->supply->update(['quantity' => $product->stock]);
-                    }
-
-                    if ($product->has_discount && $product->discount_info) {
-                        $activeDiscountId = $product->discount_info['id'] ?? null;
-                        $maxLimit = $product->discount_info['max_purchase_limit'] ?? null;
-                        $promoCount = ($maxLimit !== null && $maxLimit > 0) ? min($item->quantity, $maxLimit) : $item->quantity;
-                        if ($activeDiscountId && $promoCount > 0) {
-                            \App\Models\Discount::where('id', $activeDiscountId)
-                                ->where('promo_sold', '>=', $promoCount)
-                                ->decrement('promo_sold', $promoCount);
-                        }
-                    }
-                }
-            }
+            app(\App\Services\Orders\OrderStockRestorationService::class)->restoreForOrder($order, true);
 
             $updateData = [
                 'status' => 'Cancelled',
@@ -498,44 +478,12 @@ class OrderLogisticsService
         $order->loadMissing(['user', 'artisan']);
 
         if ($shouldMarkRefunded) {
-            if (empty($order->payment_id) && !empty($order->paymongo_session_id)) {
-                try {
-                    $payMongo = app(\App\Services\PayMongoService::class);
-                    $session = $payMongo->retrieveCheckoutSession($order->paymongo_session_id);
-                    $payments = $session['attributes']['payments'] ?? [];
-                    if (is_array($payments) && !empty($payments)) {
-                        $firstPayment = reset($payments);
-                        $resolvedPaymentId = $firstPayment['id'] ?? ($firstPayment['attributes']['id'] ?? null);
-                        if ($resolvedPaymentId) {
-                            $order->payment_id = $resolvedPaymentId;
-                            $order->save();
-                        }
-                    }
-                } catch (\Throwable $e) {
-                    Log::warning("Failed resolving PayMongo payment_id from session {$order->paymongo_session_id}: " . $e->getMessage());
-                }
-            }
-
-            $refundProcessed = false;
-            if ($order->payment_id) {
-                try {
-                    $amountInCents = (int) round(((float) $order->total_amount) * 100);
-                    $refundResult = app(\App\Services\PayMongoService::class)->createRefund(
-                        paymentId: $order->payment_id,
-                        amountInCents: $amountInCents,
-                        reason: 'requested_by_customer',
-                        notes: "Order {$order->order_number} auto-cancelled after delivery hold expired"
-                    );
-                    if ($refundResult) {
-                        $refundProcessed = true;
-                        Log::info("PayMongo refund created for auto-cancelled order {$order->id}", ['refund_id' => $refundResult['id'] ?? null]);
-                    } else {
-                        Log::warning("PayMongo refund returned null/empty for auto-cancelled order {$order->id}");
-                    }
-                } catch (\Throwable $e) {
-                    Log::warning("PayMongo automated refund exception for auto-cancelled order {$order->id}: " . $e->getMessage());
-                }
-            }
+            $refundResponse = \App\Services\Orders\OrderRefundGatewayService::refundOrder(
+                order: $order,
+                amount: (float) $order->total_amount,
+                notes: "Order {$order->order_number} auto-cancelled after delivery hold expired"
+            );
+            $refundProcessed = $refundResponse['status'] === 'success';
 
             if (app()->environment('testing') && empty($order->payment_id)) {
                 $refundProcessed = true;
@@ -695,7 +643,7 @@ class OrderLogisticsService
             }
 
             if ($lockedOrder->user?->email) {
-                $this->sendMailSilently(
+                \App\Support\SafeMailer::sendSilently(
                     $lockedOrder->user->email,
                     new OrderShipped($lockedOrder),
                     'order_shipped_lalamove',
@@ -712,27 +660,5 @@ class OrderLogisticsService
         return $order->shipping_method === 'Delivery'
             && $order->replacement_started_at !== null
             && $order->replacement_resolved_at === null;
-    }
-
-    private function sendMailSilently(string $recipient, OrderShipped $mailable, string $context, array $extraContext = []): void
-    {
-        try {
-            $mailer = Mail::to($recipient);
-
-            if (app()->environment('production') && config('queue.default') !== 'sync') {
-                $mailer->queue($mailable);
-            } else {
-                $mailer->send($mailable);
-            }
-        } catch (\Throwable $exception) {
-            report($exception);
-
-            Log::error('Transactional mail send failed.', [
-                'context' => $context,
-                'recipient' => $recipient,
-                'message' => $exception->getMessage(),
-                ...$extraContext,
-            ]);
-        }
     }
 }

@@ -551,7 +551,7 @@ class PlaceOrder
             $seller = User::withTrashed()->find($artisanId);
             if ($seller && $seller->email) {
                 $order->loadMissing('items');
-                $this->sendMailSilently(
+                \App\Support\SafeMailer::sendSilently(
                     $seller->email,
                     new OrderPlaced($order),
                     'order_placed',
@@ -562,7 +562,7 @@ class PlaceOrder
 
             if ($buyer && $buyer->email) {
                 $order->loadMissing(['items', 'artisan']);
-                $this->sendMailSilently(
+                \App\Support\SafeMailer::sendSilently(
                     $buyer->email,
                     new BuyerOrderConfirmationMail($order),
                     'buyer_order_confirmation',
@@ -635,25 +635,5 @@ class PlaceOrder
                 $recordConsents();
             }
         }, report: false);
-    }
-
-    private function sendMailSilently(string $recipient, \Illuminate\Mail\Mailable $mailable, string $context, array $extraContext = []): void
-    {
-        try {
-            $mailer = Mail::to($recipient);
-            if (app()->environment('production') && config('queue.default') !== 'sync') {
-                $mailer->queue($mailable);
-            } else {
-                $mailer->send($mailable);
-            }
-        } catch (\Throwable $exception) {
-            report($exception);
-            Log::error('Transactional mail send failed.', [
-                'context' => $context,
-                'recipient' => $recipient,
-                'message' => $exception->getMessage(),
-                ...$extraContext,
-            ]);
-        }
     }
 }

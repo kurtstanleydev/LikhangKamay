@@ -273,7 +273,7 @@ class InHouseDispatchService
             }
 
             if ($lockedOrder->user?->email) {
-                $this->sendMailSilently(
+                \App\Support\SafeMailer::sendSilently(
                     $lockedOrder->user->email,
                     new OrderShipped($lockedOrder),
                     'order_shipped_in_house',
@@ -395,27 +395,5 @@ class InHouseDispatchService
 
             return $lockedDelivery;
         });
-    }
-
-    private function sendMailSilently(string $recipient, OrderShipped $mailable, string $context, array $extraContext = []): void
-    {
-        try {
-            $mailer = Mail::to($recipient);
-
-            if (app()->environment('production') && config('queue.default') !== 'sync') {
-                $mailer->queue($mailable);
-            } else {
-                $mailer->send($mailable);
-            }
-        } catch (\Throwable $exception) {
-            report($exception);
-
-            Log::error('Transactional mail send failed.', [
-                'context' => $context,
-                'recipient' => $recipient,
-                'message' => $exception->getMessage(),
-                ...$extraContext,
-            ]);
-        }
     }
 }

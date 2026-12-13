@@ -192,25 +192,7 @@ class BuyerInitiateDispute
         $seller = User::withTrashed()->find($order->artisan_id);
         if ($seller) {
             rescue(fn () => $seller->notifySellerWorkspace(new RefundRequestNotification($order), 'orders'), report: false);
-            $this->sendMailSilently($seller->email, new ReturnRequested($order));
-        }
-    }
-
-    /**
-     * Send email silently.
-     */
-    private function sendMailSilently(string $recipient, \Illuminate\Mail\Mailable $mailable): void
-    {
-        try {
-            $mailer = Mail::to($recipient);
-            if (app()->environment('production') && config('queue.default') !== 'sync') {
-                $mailer->queue($mailable);
-            } else {
-                $mailer->send($mailable);
-            }
-        } catch (\Throwable $e) {
-            report($e);
-            Log::warning("Failed to send mail to {$recipient}: " . $e->getMessage());
+            \App\Support\SafeMailer::sendSilently((string) $seller->email, new ReturnRequested($order), 'return_requested', ['order_id' => $order->id]);
         }
     }
 }

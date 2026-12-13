@@ -83,7 +83,7 @@ class ReceiveOrder
 
             $order->load('items');
             if ($buyer->email) {
-                $this->sendMailSilently(
+                \App\Support\SafeMailer::sendSilently(
                     $buyer->email,
                     new OrderDelivered($order),
                     'order_delivered',
@@ -114,25 +114,5 @@ class ReceiveOrder
         }
 
         return $successMessage;
-    }
-
-    private function sendMailSilently(string $recipient, \Illuminate\Mail\Mailable $mailable, string $context, array $extraContext = []): void
-    {
-        try {
-            $mailer = Mail::to($recipient);
-            if (app()->environment('production') && config('queue.default') !== 'sync') {
-                $mailer->queue($mailable);
-            } else {
-                $mailer->send($mailable);
-            }
-        } catch (\Throwable $exception) {
-            report($exception);
-            Log::error('Transactional mail send failed.', [
-                'context' => $context,
-                'recipient' => $recipient,
-                'message' => $exception->getMessage(),
-                ...$extraContext,
-            ]);
-        }
     }
 }

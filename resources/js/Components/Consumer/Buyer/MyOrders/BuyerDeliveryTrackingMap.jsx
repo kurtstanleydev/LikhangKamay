@@ -11,8 +11,7 @@ import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import LiveCourierRadarOverlay from './LiveCourierRadarOverlay';
-import { copyToClipboard } from '@/utils/clipboard';
-import { useToast } from '@/Components/ToastContext';
+import usePhoneAction from '@/hooks/usePhoneAction';
 
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -82,7 +81,9 @@ function calculateHaversineKm(lat1, lon1, lat2, lon2) {
 }
 
 export default function BuyerDeliveryTrackingMap({ order, delivery, role = 'buyer' }) {
-    const { addToast } = useToast() || {};
+    const { copiedPhoneType, handlePhoneAction } = usePhoneAction(
+        (phone) => `Copied driver number ${phone} to clipboard.`
+    );
     const mapContainerRef = useRef(null);
     const mapInstanceRef = useRef(null);
     const driverMarkerRef = useRef(null);
@@ -102,7 +103,6 @@ export default function BuyerDeliveryTrackingMap({ order, delivery, role = 'buye
     const [showRadarHud, setShowRadarHud] = useState(false);
     const [routeData, setRouteData] = useState(null);
     const [isLoadingRoute, setIsLoadingRoute] = useState(false);
-    const [copiedPhoneType, setCopiedPhoneType] = useState(null);
 
     // Initial Telemetry coordinates
     const [telemetry, setTelemetry] = useState({
@@ -827,24 +827,6 @@ export default function BuyerDeliveryTrackingMap({ order, delivery, role = 'buye
             return () => clearTimeout(timer);
         }
     }, [isFullScreen, cameraViewMode, getFullJourneyBounds, getFitPadding]);
-
-    // Handle Phone / SMS click with desktop copy fallback & toast
-    const handlePhoneAction = useCallback(async (e, phone, type = 'call') => {
-        if (!phone) return;
-        const isMobile = typeof window !== 'undefined' && (
-            /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
-            (navigator.maxTouchPoints > 0 && window.innerWidth <= 768)
-        );
-        if (!isMobile) {
-            e.preventDefault();
-            const ok = await copyToClipboard(phone);
-            if (ok) {
-                setCopiedPhoneType(type);
-                if (addToast) addToast(`Copied driver number ${phone} to clipboard.`, 'success');
-                setTimeout(() => setCopiedPhoneType(null), 2500);
-            }
-        }
-    }, [addToast]);
 
     // Header & Bottom Vehicle Icon
     const VehicleBadgeIcon = useMemo(() => {

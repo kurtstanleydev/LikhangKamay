@@ -45,45 +45,13 @@ class ApproveOrderRefund
 
         // Trigger PayMongo automated refund for online payment
         if ($order->payment_id || ($order->payment_status === 'paid' && $order->payment_method !== 'COD')) {
-            if (empty($order->payment_id) && !empty($order->paymongo_session_id)) {
-                try {
-                    $session = app(\App\Services\PayMongoService::class)->retrieveCheckoutSession($order->paymongo_session_id);
-                    $payments = $session['attributes']['payments'] ?? [];
-                    if (is_array($payments) && !empty($payments)) {
-                        $firstPayment = reset($payments);
-                        $resolvedPaymentId = $firstPayment['id'] ?? ($firstPayment['attributes']['id'] ?? null);
-                        if ($resolvedPaymentId) {
-                            $order->payment_id = $resolvedPaymentId;
-                            $order->save();
-                        }
-                    }
-                } catch (\Throwable $e) {
-                    Log::warning("Failed resolving PayMongo payment_id from session {$order->paymongo_session_id}: " . $e->getMessage());
-                }
-            }
-
-            if ($order->payment_id) {
-                try {
-                    $amountInCents = (int) round(((float) $order->total_amount) * 100);
-                    $refundResult = app(\App\Services\PayMongoService::class)->createRefund(
-                        paymentId: $order->payment_id,
-                        amountInCents: $amountInCents,
-                        reason: 'requested_by_customer',
-                        notes: "Order {$order->order_number} return refund approved by seller"
-                    );
-                    if ($refundResult) {
-                        $refundGatewayStatus = 'success';
-                        $refundGatewayId = $refundResult['id'] ?? null;
-                        Log::info("PayMongo refund created for order {$order->id}", ['refund_id' => $refundGatewayId]);
-                    } else {
-                        $refundGatewayStatus = 'failed';
-                        Log::warning("PayMongo refund returned empty/failed for order {$order->id}");
-                    }
-                } catch (\Throwable $e) {
-                    $refundGatewayStatus = 'failed';
-                    Log::warning("PayMongo automated refund exception for order {$order->id}: " . $e->getMessage());
-                }
-            }
+            $refundResponse = \App\Services\Orders\OrderRefundGatewayService::refundOrder(
+                order: $order,
+                amount: (float) $order->total_amount,
+                notes: "Order {$order->order_number} return refund approved by seller"
+            );
+            $refundGatewayStatus = $refundResponse['status'];
+            $refundGatewayId = $refundResponse['refund_id'];
         }
 
         $this->recordOrderAuditEvent(
@@ -113,7 +81,7 @@ class ApproveOrderRefund
         try {
             $buyer = $order->user;
             if ($buyer && $buyer->email) {
-                $this->sendMailSilently(
+                \App\Support\SafeMailer::sendSilently(
                     $buyer->email,
                     new RefundProcessed($order),
                     'refund_processed',
@@ -155,25 +123,5 @@ class ApproveOrderRefund
             'target_url' => route('orders.index', ['highlight_order' => $order->order_number]),
             'target_label' => 'Open Orders',
         ]);
-    }
-
-    private function sendMailSilently(string $recipient, \Illuminate\Mail\Mailable $mailable, string $context, array $extraContext = []): void
-    {
-        try {
-            $mailer = Mail::to($recipient);
-            if (app()->environment('production') && config('queue.default') !== 'sync') {
-                $mailer->queue($mailable);
-            } else {
-                $mailer->send($mailable);
-            }
-        } catch (\Throwable $exception) {
-            report($exception);
-            Log::error('Transactional mail send failed.', [
-                'context' => $context,
-                'recipient' => $recipient,
-                'message' => $exception->getMessage(),
-                ...$extraContext,
-            ]);
-        }
     }
 }

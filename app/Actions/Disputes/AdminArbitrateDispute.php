@@ -99,45 +99,13 @@ class AdminArbitrateDispute
 
             // Trigger PayMongo automated refund for online payment outside DB::transaction
             if ($order->payment_id || $wasOnlinePayment) {
-                if (empty($order->payment_id) && !empty($order->paymongo_session_id)) {
-                    try {
-                        $session = app(\App\Services\PayMongoService::class)->retrieveCheckoutSession($order->paymongo_session_id);
-                        $payments = $session['attributes']['payments'] ?? [];
-                        if (is_array($payments) && !empty($payments)) {
-                            $firstPayment = reset($payments);
-                            $resolvedPaymentId = $firstPayment['id'] ?? ($firstPayment['attributes']['id'] ?? null);
-                            if ($resolvedPaymentId) {
-                                $order->payment_id = $resolvedPaymentId;
-                                $order->save();
-                            }
-                        }
-                    } catch (\Throwable $e) {
-                        \Illuminate\Support\Facades\Log::warning("Failed resolving PayMongo payment_id from session {$order->paymongo_session_id}: " . $e->getMessage());
-                    }
-                }
-
-                if ($order->payment_id) {
-                    try {
-                        $amountInCents = (int) round($targetRefundAmount * 100);
-                        $refundResult = app(\App\Services\PayMongoService::class)->createRefund(
-                            paymentId: $order->payment_id,
-                            amountInCents: $amountInCents,
-                            reason: 'requested_by_customer',
-                            notes: "Order {$order->order_number} arbitrated " . ($isPartial ? "partial (50%) refund" : "full refund") . " approved by admin: {$adminNotes}"
-                        );
-                        if ($refundResult) {
-                            $refundGatewayStatus = 'success';
-                            $refundGatewayId = $refundResult['id'] ?? null;
-                            \Illuminate\Support\Facades\Log::info("PayMongo refund created for order {$order->id}", ['refund_id' => $refundGatewayId]);
-                        } else {
-                            $refundGatewayStatus = 'failed';
-                            \Illuminate\Support\Facades\Log::warning("PayMongo refund returned empty/failed for order {$order->id}");
-                        }
-                    } catch (\Throwable $e) {
-                        $refundGatewayStatus = 'failed';
-                        \Illuminate\Support\Facades\Log::warning("PayMongo automated refund exception for dispute order {$order->id}: " . $e->getMessage());
-                    }
-                }
+                $refundResponse = \App\Services\Orders\OrderRefundGatewayService::refundOrder(
+                    order: $order,
+                    amount: $targetRefundAmount,
+                    notes: "Order {$order->order_number} arbitrated " . ($isPartial ? "partial (50%) refund" : "full refund") . " approved by admin: {$adminNotes}"
+                );
+                $refundGatewayStatus = $refundResponse['status'];
+                $refundGatewayId = $refundResponse['refund_id'];
             }
 
             // Notify buyer and seller
@@ -153,7 +121,7 @@ class AdminArbitrateDispute
                     $noticeMsg,
                     route('my-orders.index')
                 ));
-                $this->sendMailSilently($buyer->email, new RefundProcessed($order));
+                \App\Support\SafeMailer::sendSilently($buyer->email, new RefundProcessed($order));
             }
 
             $seller = User::withTrashed()->find($order->artisan_id);
@@ -199,7 +167,7 @@ class AdminArbitrateDispute
                     "Platform support reviewed Order #{$order->order_number} and concluded the return request. Funds have been released to the artisan.",
                     route('my-orders.index')
                 ));
-                $this->sendMailSilently($buyer->email, new \App\Mail\DisputeArbitratedSellerWins($order, $adminNotes));
+                \App\Support\SafeMailer::sendSilently($buyer->email, new \App\Mail\DisputeArbitratedSellerWins($order, $adminNotes));
             }
 
             $seller = User::withTrashed()->find($order->artisan_id);
@@ -245,23 +213,5 @@ class AdminArbitrateDispute
                 'refund_gateway_id' => $refundGatewayId,
             ],
         ]);
-    }
-
-    /**
-     * Send email silently.
-     */
-    private function sendMailSilently(string $recipient, \Illuminate\Mail\Mailable $mailable): void
-    {
-        try {
-            $mailer = Mail::to($recipient);
-            if (app()->environment('production') && config('queue.default') !== 'sync') {
-                $mailer->queue($mailable);
-            } else {
-                $mailer->send($mailable);
-            }
-        } catch (\Throwable $e) {
-            report($e);
-            Log::warning("Failed to send mail to {$recipient}: " . $e->getMessage());
-        }
     }
 }

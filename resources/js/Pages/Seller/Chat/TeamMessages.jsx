@@ -5,6 +5,7 @@ import UserAvatar from '@/Components/UserAvatar';
 import { ArrowLeft, MessageSquareText, Info, Hash, Plus } from 'lucide-react';
 import SellerWorkspaceLayout, { useSellerWorkspaceShell } from '@/Layouts/SellerWorkspaceLayout';
 import useEchoConnection from '@/hooks/useEchoConnection';
+import useChatPolling from '@/hooks/useChatPolling';
 import useTeamChatEcho from '@/hooks/useTeamChatEcho';
 import { AnimatePresence } from 'framer-motion';
 import { useToast } from '@/Components/ToastContext';
@@ -122,48 +123,17 @@ export default function TeamMessages({
     }, [currentChatUser?.id, currentChatUser?.is_typing]);
 
     // Fallback polling when Echo is disconnected or offline
-    useEffect(() => {
-        if (isEchoConnected || form.processing) return undefined;
-
-        let isPolling = false;
-        const pollTeamData = () => {
-            if (isPolling || (typeof document !== 'undefined' && document.hidden) || (typeof navigator !== 'undefined' && !navigator.onLine)) {
-                return;
-            }
-            isPolling = true;
-            const reloadKeys = (currentChatUser || currentChannel)
+    useChatPolling({
+        enabled: !isEchoConnected && !form.processing,
+        intervalMs: (currentChatUser || currentChannel) ? 5000 : 12000,
+        deps: [currentChatUser?.id, currentChannel?.id],
+        getReloadKeys: () => (
+            (currentChatUser || currentChannel)
                 ? ['activeMessages', 'conversations', 'currentChatUser', 'currentChannel']
-                : ['conversations', 'channels'];
-
-            router.reload({
-                only: reloadKeys,
-                preserveScroll: true,
-                preserveState: true,
-                showProgress: false,
-                onSuccess: () => setSyncNotice(null),
-                onFinish: () => {
-                    isPolling = false;
-                },
-            });
-        };
-
-        const interval = setInterval(pollTeamData, (currentChatUser || currentChannel) ? 5000 : 12000);
-
-        const handleVisibility = () => {
-            if (!document.hidden && navigator.onLine) {
-                pollTeamData();
-            }
-        };
-
-        document.addEventListener('visibilitychange', handleVisibility);
-        window.addEventListener('focus', handleVisibility);
-
-        return () => {
-            clearInterval(interval);
-            document.removeEventListener('visibilitychange', handleVisibility);
-            window.removeEventListener('focus', handleVisibility);
-        };
-    }, [isEchoConnected, currentChatUser?.id, currentChannel?.id, form.processing]);
+                : ['conversations', 'channels']
+        ),
+        onSuccess: () => setSyncNotice(null),
+    });
 
     // Real-time WebSockets via custom hook
     useTeamChatEcho({

@@ -9,6 +9,7 @@ import LegalModal from '@/Components/LegalModal';
 import SellerTermsModal from '@/Components/SellerTermsModal';
 import PasswordStrengthIndicator from '@/Components/PasswordStrengthIndicator';
 import RegisterFaceCheckCard from '@/Components/Auth/RegisterFaceCheckCard';
+import useLegalAcceptanceFlow from '@/Components/Auth/hooks/useLegalAcceptanceFlow';
 import { Head, useForm } from '@inertiajs/react';
 import { Eye, EyeOff, Loader2, CheckCircle, Store, Mail, Lock, User, Briefcase, Building2, XCircle, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -33,16 +34,19 @@ export default function CompleteProfile({ email, suggestedName, suggestedFirstNa
         terms: false,
     });
 
-    const initialLegalType = isSupplier ? 'supplier' : (isArtisan ? 'seller' : 'terms');
-    const [legalModal, setLegalModal] = useState({ isOpen: false, type: initialLegalType });
-    const [isGuidingTermsAcceptance, setIsGuidingTermsAcceptance] = useState(false);
-    const [acceptedLegalDocuments, setAcceptedLegalDocuments] = useState(
-        isSupplier
-            ? { supplier: false, supplierPrivacy: false }
-            : (isArtisan
-                ? { seller: false, sellerPrivacy: false }
-                : { terms: false, privacy: false })
-    );
+    const primaryLegalType = isSupplier ? 'supplier' : (isArtisan ? 'seller' : 'terms');
+    const secondaryLegalType = isSupplier ? 'supplierPrivacy' : (isArtisan ? 'sellerPrivacy' : 'privacy');
+    const {
+        legalModal,
+        openLegalModal,
+        handleLegalModalClose,
+        handleLegalAccept,
+        handleLegalBack,
+        handleTermsCheckboxChange,
+        modalStep,
+        modalTotalSteps,
+        modalHasNextStep,
+    } = useLegalAcceptanceFlow((accepted) => setData('terms', accepted), [primaryLegalType, secondaryLegalType]);
 
     const firstNameRef = useRef(null);
     const lastNameRef = useRef(null);
@@ -139,116 +143,8 @@ export default function CompleteProfile({ email, suggestedName, suggestedFirstNa
     };
 
     const providerLabel = provider === 'google' ? 'Google' : 'Facebook';
-    const primaryLegalType = isSupplier ? 'supplier' : (isArtisan ? 'seller' : 'terms');
-    const secondaryLegalType = isSupplier ? 'supplierPrivacy' : (isArtisan ? 'sellerPrivacy' : 'privacy');
     const primaryLegalLabel = isSupplier ? 'Wholesale Supplier Agreement' : (isArtisan ? 'Seller Agreement' : 'Terms of Service');
     const secondaryLegalLabel = isSupplier ? 'Supplier Data Privacy Policy' : (isArtisan ? 'Data Privacy Policy' : 'Privacy Policy');
-    const canEnableTermsCheckbox = acceptedLegalDocuments[primaryLegalType] && acceptedLegalDocuments[secondaryLegalType];
-
-    const openLegalModal = (type) => {
-        setLegalModal({ isOpen: true, type });
-    };
-
-    const closeLegalModal = () => {
-        setLegalModal((previous) => ({ ...previous, isOpen: false }));
-    };
-
-    const openNextRequiredLegalModal = (documents = acceptedLegalDocuments) => {
-        if (!documents[primaryLegalType]) {
-            setLegalModal({ isOpen: true, type: primaryLegalType });
-            return;
-        }
-
-        if (!documents[secondaryLegalType]) {
-            setLegalModal({ isOpen: true, type: secondaryLegalType });
-            return;
-        }
-
-        setIsGuidingTermsAcceptance(false);
-        setLegalModal((previous) => ({ ...previous, isOpen: false }));
-        setData('terms', true);
-    };
-
-    const handleLegalModalClose = (payload = {}) => {
-        if (!payload.accepted) {
-            setIsGuidingTermsAcceptance(false);
-        }
-
-        closeLegalModal();
-    };
-
-    const handleLegalAccept = () => {
-        const currentType = legalModal.type;
-        const updatedDocuments = {
-            ...acceptedLegalDocuments,
-            [currentType]: true,
-        };
-
-        setAcceptedLegalDocuments(updatedDocuments);
-
-        // If primary was accepted and secondary not yet accepted, advance smoothly to secondary
-        if (currentType === primaryLegalType && !updatedDocuments[secondaryLegalType]) {
-            setLegalModal({ isOpen: true, type: secondaryLegalType });
-            return false;
-        }
-
-        // If secondary was accepted and primary not yet accepted, advance to primary
-        if (currentType === secondaryLegalType && !updatedDocuments[primaryLegalType]) {
-            setLegalModal({ isOpen: true, type: primaryLegalType });
-            return false;
-        }
-
-        // Both documents have been accepted
-        setIsGuidingTermsAcceptance(false);
-        setLegalModal((previous) => ({ ...previous, isOpen: false }));
-        setData('terms', true);
-        return true;
-    };
-
-    const handleLegalBack = () => {
-        const previousType = legalModal.type === primaryLegalType ? secondaryLegalType : primaryLegalType;
-        setLegalModal({ isOpen: true, type: previousType });
-    };
-
-    const handleTermsCheckboxChange = (e) => {
-        if (!e.target.checked) {
-            setData('terms', false);
-            return;
-        }
-
-        if (canEnableTermsCheckbox) {
-            setData('terms', true);
-            return;
-        }
-
-        setData('terms', false);
-        setIsGuidingTermsAcceptance(true);
-        openNextRequiredLegalModal();
-    };
-
-    const isPrimaryAgreed = Boolean(acceptedLegalDocuments[primaryLegalType]);
-    const isSecondaryAgreed = Boolean(acceptedLegalDocuments[secondaryLegalType]);
-    const isBothAgreed = isPrimaryAgreed && isSecondaryAgreed;
-    const currentDocAccepted = Boolean(acceptedLegalDocuments[legalModal.type]);
-    const counterpartAccepted = legalModal.type === primaryLegalType ? isSecondaryAgreed : isPrimaryAgreed;
-
-    let modalStep = null;
-    let modalTotalSteps = null;
-    let modalHasNextStep = false;
-
-    if (!isBothAgreed) {
-        modalTotalSteps = 2;
-        if (!counterpartAccepted && !currentDocAccepted) {
-            modalStep = 1;
-            modalHasNextStep = true;
-        } else if (counterpartAccepted && !currentDocAccepted) {
-            modalStep = 2;
-            modalHasNextStep = false;
-        } else {
-            modalStep = 1;
-            modalHasNextStep = true;
-        }
-    }
 
     // Staggered animation configurations
     const containerVariants = {

@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React from 'react';
 import {
     Phone,
     MessageSquare,
@@ -11,8 +11,7 @@ import {
     ArrowUpRight,
     Compass,
 } from 'lucide-react';
-import { copyToClipboard } from '@/utils/clipboard';
-import { useToast } from '@/Components/ToastContext';
+import usePhoneAction from '@/hooks/usePhoneAction';
 
 export default function ActiveDeliveryCard({
     delivery,
@@ -23,25 +22,9 @@ export default function ActiveDeliveryCard({
     stopIndex,
     totalStops,
 }) {
-    const { addToast } = useToast() || {};
-    const [copiedPhoneType, setCopiedPhoneType] = useState(null);
-
-    const handlePhoneAction = useCallback(async (e, phone, type = 'call') => {
-        if (!phone) return;
-        const isMobile = typeof window !== 'undefined' && (
-            /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
-            (navigator.maxTouchPoints > 0 && window.innerWidth <= 768)
-        );
-        if (!isMobile) {
-            e.preventDefault();
-            const ok = await copyToClipboard(phone);
-            if (ok) {
-                setCopiedPhoneType(type);
-                if (addToast) addToast(`Copied customer phone ${phone} to clipboard.`, 'success');
-                setTimeout(() => setCopiedPhoneType(null), 2500);
-            }
-        }
-    }, [addToast]);
+    const { copiedPhoneType, handlePhoneAction } = usePhoneAction(
+        (phone) => `Copied customer phone ${phone} to clipboard.`
+    );
 
     const encodedAddr = encodeURIComponent(delivery.destination?.address || "");
     const mapUrl =

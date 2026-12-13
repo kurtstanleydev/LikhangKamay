@@ -3,6 +3,8 @@ import axios from 'axios';
 import GuestLayout from '@/Layouts/GuestLayout';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SellerTermsModal from '@/Components/SellerTermsModal';
+import useLegalAcceptanceFlow from '@/Components/Auth/hooks/useLegalAcceptanceFlow';
+import GoogleAuthButton from '@/Components/Auth/GoogleAuthButton';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { Loader2, User, Truck, ArrowRight } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -20,13 +22,17 @@ export default function ArtisanRegister({ legalPolicies = null }) {
         terms: false,
     });
 
-    const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
-    const [legalModal, setLegalModal] = useState({ isOpen: false, type: 'seller' });
-    const [isGuidingTermsAcceptance, setIsGuidingTermsAcceptance] = useState(false);
-    const [acceptedLegalDocuments, setAcceptedLegalDocuments] = useState({
-        seller: false,
-        sellerPrivacy: false,
-    });
+    const {
+        legalModal,
+        openLegalModal,
+        handleLegalModalClose,
+        handleLegalAccept,
+        handleLegalBack,
+        handleTermsCheckboxChange,
+        modalStep,
+        modalTotalSteps,
+        modalHasNextStep,
+    } = useLegalAcceptanceFlow((accepted) => setData('terms', accepted), ['seller', 'sellerPrivacy']);
 
     const firstNameRef = useRef(null);
     const lastNameRef = useRef(null);
@@ -157,117 +163,6 @@ export default function ArtisanRegister({ legalPolicies = null }) {
         }
     };
 
-    const openLegalModal = (type) => {
-        setLegalModal({ isOpen: true, type });
-    };
-
-    const closeLegalModal = () => {
-        setLegalModal((previous) => ({ ...previous, isOpen: false }));
-    };
-
-    const openNextRequiredLegalModal = (documents = acceptedLegalDocuments) => {
-        if (!documents.seller) {
-            setLegalModal({ isOpen: true, type: 'seller' });
-            return;
-        }
-
-        if (!documents.sellerPrivacy) {
-            setLegalModal({ isOpen: true, type: 'sellerPrivacy' });
-            return;
-        }
-
-        setIsGuidingTermsAcceptance(false);
-        setLegalModal((previous) => ({ ...previous, isOpen: false }));
-        setData('terms', true);
-    };
-
-    const handleLegalModalClose = (payload = {}) => {
-        if (!payload.accepted) {
-            setIsGuidingTermsAcceptance(false);
-        }
-
-        closeLegalModal();
-    };
-
-    const handleLegalAccept = () => {
-        const currentType = legalModal.type;
-        const updatedDocuments = {
-            ...acceptedLegalDocuments,
-            [currentType]: true,
-        };
-
-        setAcceptedLegalDocuments(updatedDocuments);
-
-        // If on seller agreement and seller privacy not yet accepted, advance smoothly to privacy
-        if (currentType === 'seller' && !updatedDocuments.sellerPrivacy) {
-            setLegalModal({ isOpen: true, type: 'sellerPrivacy' });
-            return false;
-        }
-
-        // If on seller privacy and seller agreement not yet accepted, advance to seller
-        if (currentType === 'sellerPrivacy' && !updatedDocuments.seller) {
-            setLegalModal({ isOpen: true, type: 'seller' });
-            return false;
-        }
-
-        // Both documents have been accepted
-        setIsGuidingTermsAcceptance(false);
-        setLegalModal((previous) => ({ ...previous, isOpen: false }));
-        setData('terms', true);
-        return true;
-    };
-
-    const handleLegalBack = () => {
-        const previousType = legalModal.type === 'seller' ? 'sellerPrivacy' : 'seller';
-        setLegalModal({ isOpen: true, type: previousType });
-    };
-
-    const handleTermsCheckboxChange = (e) => {
-        if (!e.target.checked) {
-            setData('terms', false);
-            return;
-        }
-
-        if (canEnableTermsCheckbox) {
-            setData('terms', true);
-            return;
-        }
-
-        setData('terms', false);
-        setIsGuidingTermsAcceptance(true);
-        openNextRequiredLegalModal();
-    };
-
-    const handleGoogleClick = () => {
-        setIsGoogleSigningIn(true);
-    };
-
-    const canEnableTermsCheckbox = acceptedLegalDocuments.seller && acceptedLegalDocuments.sellerPrivacy;
-
-    const isSellerAgreed = Boolean(acceptedLegalDocuments.seller);
-    const isPrivacyAgreed = Boolean(acceptedLegalDocuments.sellerPrivacy);
-    const isBothAgreed = isSellerAgreed && isPrivacyAgreed;
-    const currentDocAccepted = Boolean(acceptedLegalDocuments[legalModal.type]);
-    const counterpartAccepted = legalModal.type === 'seller' ? isPrivacyAgreed : isSellerAgreed;
-
-    let modalStep = null;
-    let modalTotalSteps = null;
-    let modalHasNextStep = false;
-
-    if (!isBothAgreed) {
-        modalTotalSteps = 2;
-        if (!counterpartAccepted && !currentDocAccepted) {
-            modalStep = 1;
-            modalHasNextStep = true;
-        } else if (counterpartAccepted && !currentDocAccepted) {
-            modalStep = 2;
-            modalHasNextStep = false;
-        } else {
-            modalStep = 1;
-            modalHasNextStep = true;
-        }
-    }
-
     // Staggered animation configurations
     const containerVariants = {
         hidden: { opacity: 0 },
@@ -365,39 +260,10 @@ export default function ArtisanRegister({ legalPolicies = null }) {
                 </motion.form>
 
                 {/* Social Signup Section */}
-                <motion.div variants={itemVariants} className="mt-8 flex flex-col items-center">
-                    <div className="relative w-full mb-6">
-                        <div className="absolute inset-0 flex items-center">
-                            <div className="w-full h-px bg-stone-200/60"></div>
-                        </div>
-                        <div className="relative flex justify-center text-xs">
-                            <span className="px-4 bg-[#FAF7F2] text-stone-400 font-bold uppercase tracking-widest text-[9px]">Or continue with</span>
-                        </div>
-                    </div>
-
-                    <a 
-                        href="/auth/google/artisan" 
-                        onClick={handleGoogleClick}
-                        className="group flex items-center justify-center gap-3 px-6 py-2.5 border border-stone-200/80 rounded-full bg-white hover:bg-stone-50 hover:border-stone-400 transition-all duration-300 active:scale-[0.98] shadow-sm hover:shadow"
-                    >
-                        {isGoogleSigningIn ? (
-                            <>
-                                <Loader2 size={14} className="animate-spin text-stone-500" />
-                                <span className="text-[10px] font-bold uppercase tracking-widest text-stone-500">Connecting...</span>
-                            </>
-                        ) : (
-                            <>
-                                <img
-                                    src="/images/google-icon.svg"
-                                    className="w-4 h-4 group-hover:scale-110 transition-transform"
-                                    alt="Google"
-                                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                                />
-                                <span className="text-[10px] font-bold uppercase tracking-widest text-stone-600 group-hover:text-stone-900 transition-colors">Google Account</span>
-                            </>
-                        )}
-                    </a>
-                </motion.div>
+                <GoogleAuthButton
+                    href="/auth/google/artisan"
+                    itemVariants={itemVariants}
+                />
 
                 {/* Footer Navigation */}
                 <motion.div 

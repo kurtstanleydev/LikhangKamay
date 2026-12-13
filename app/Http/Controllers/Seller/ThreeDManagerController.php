@@ -173,35 +173,25 @@ class ThreeDManagerController extends Controller
         }
 
         $key = 'products/models/' . \Illuminate\Support\Str::uuid() . '.' . $extension;
-        /** @var \Illuminate\Filesystem\FilesystemAdapter $disk */
-        $disk = Storage::disk('public');
-        $driver = config('filesystems.disks.public.driver');
-
-        if ($driver === 's3') {
-            $client = $disk->getClient();
-            $bucket = config('filesystems.disks.public.bucket');
-            $command = $client->getCommand('PutObject', [
-                'Bucket' => $bucket,
-                'Key' => $key,
-                'ContentType' => $contentType,
-            ]);
-            $presignedRequest = $client->createPresignedRequest($command, '+20 minutes');
-            $url = (string) $presignedRequest->getUri();
-        } else {
-            $url = route('3d.local-upload') . '?key=' . urlencode($key);
-        }
+        $presign = app(\App\Services\Storage\PresignedUploadService::class)->createPresignedPut(
+            diskName: 'public',
+            key: $key,
+            contentType: $contentType,
+            localUploadRouteName: '3d.local-upload'
+        );
 
         return response()->json([
-            'url' => $url,
-            'key' => $key,
-            'contentType' => $contentType,
+            'url' => $presign['url'],
+            'key' => $presign['key'],
+            'contentType' => $presign['contentType'],
         ]);
     }
 
     public function localUpload(Request $request)
     {
-        $key = $request->query('key');
-        if (!$key || (!str_starts_with($key, 'products/models/') && !str_starts_with($key, 'shops/'))) {
+        $key = (string) $request->query('key');
+        $uploadService = app(\App\Services\Storage\PresignedUploadService::class);
+        if (!$uploadService->isSafeKeyForPrefixes($key, ['products/models', 'shops'])) {
             return response()->json(['error' => 'Missing or invalid key parameter'], 400);
         }
 
@@ -210,7 +200,7 @@ class ThreeDManagerController extends Controller
             return response()->json(['error' => 'No content received'], 400);
         }
 
-        Storage::disk('public')->put($key, $content);
+        $uploadService->storeLocalStream('public', $key, $content);
 
         return response()->json(['success' => true]);
     }

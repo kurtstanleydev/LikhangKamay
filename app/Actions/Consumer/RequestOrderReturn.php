@@ -173,7 +173,7 @@ class RequestOrderReturn
         $order->load('items');
         $seller = User::withTrashed()->find($order->artisan_id);
         if ($seller && $seller->email) {
-            $this->sendMailSilently(
+            \App\Support\SafeMailer::sendSilently(
                 $seller->email,
                 new ReturnRequested($order),
                 'return_requested',
@@ -212,25 +212,5 @@ class RequestOrderReturn
             'target_url' => route('orders.index', ['highlight_order' => $order->order_number]),
             'target_label' => 'Open Orders',
         ]);
-    }
-
-    private function sendMailSilently(string $recipient, \Illuminate\Mail\Mailable $mailable, string $context, array $extraContext = []): void
-    {
-        try {
-            $mailer = Mail::to($recipient);
-            if (app()->environment('production') && config('queue.default') !== 'sync') {
-                $mailer->queue($mailable);
-            } else {
-                $mailer->send($mailable);
-            }
-        } catch (\Throwable $exception) {
-            report($exception);
-            Log::error('Transactional mail send failed.', [
-                'context' => $context,
-                'recipient' => $recipient,
-                'message' => $exception->getMessage(),
-                ...$extraContext,
-            ]);
-        }
     }
 }

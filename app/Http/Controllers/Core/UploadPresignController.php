@@ -104,32 +104,14 @@ class UploadPresignController extends Controller
             $diskName = 'public';
         }
 
-        $driver = config("filesystems.disks.{$diskName}.driver");
+        $presign = app(\App\Services\Storage\PresignedUploadService::class)->createPresignedPut(
+            diskName: $diskName,
+            key: $key,
+            contentType: $contentType,
+            localUploadRouteName: 'api.uploads.local'
+        );
 
-        /** @var \Illuminate\Filesystem\FilesystemAdapter $disk */
-        $disk = Storage::disk($diskName);
-
-        if ($driver === 's3') {
-            $client = $disk->getClient();
-            $bucket = config("filesystems.disks.{$diskName}.bucket");
-            $command = $client->getCommand('PutObject', [
-                'Bucket' => $bucket,
-                'Key' => $key,
-                'ContentType' => $contentType,
-            ]);
-            $presignedRequest = $client->createPresignedRequest($command, '+20 minutes');
-            $url = (string) $presignedRequest->getUri();
-        } else {
-            $url = route('api.uploads.local') . '?key=' . urlencode($key);
-        }
-
-        return response()->json([
-            'url' => $url,
-            'key' => $key,
-            'disk' => $diskName,
-            'contentType' => $contentType,
-            'is_direct_cloud' => $driver === 's3',
-        ]);
+        return response()->json($presign);
     }
 
     /**
@@ -139,19 +121,12 @@ class UploadPresignController extends Controller
     {
         $key = (string) $request->query('key');
 
+        $uploadService = app(\App\Services\Storage\PresignedUploadService::class);
         if (empty($key) || str_contains($key, '..') || str_starts_with($key, '/')) {
             return response()->json(['error' => 'Invalid or unsafe storage key.'], 400);
         }
 
-        $isAllowed = false;
-        foreach (self::ALLOWED_FOLDERS as $allowedFolder) {
-            if (str_starts_with($key, $allowedFolder . '/')) {
-                $isAllowed = true;
-                break;
-            }
-        }
-
-        if (!$isAllowed) {
+        if (!$uploadService->isSafeKeyForPrefixes($key, self::ALLOWED_FOLDERS)) {
             return response()->json(['error' => 'Storage key is outside allowed upload directories.'], 403);
         }
 

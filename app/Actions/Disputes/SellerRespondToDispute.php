@@ -94,7 +94,7 @@ class SellerRespondToDispute
                         "Seller approved refund for Order #{$order->order_number}.",
                         route('my-orders.index')
                     ));
-                    $this->sendMailSilently($buyer->email, new RefundProcessed($order));
+                    \App\Support\SafeMailer::sendSilently($buyer->email, new RefundProcessed($order));
                 }
             } elseif ($responseType === 'replacement') {
                 // Update dispute
@@ -169,27 +169,9 @@ class SellerRespondToDispute
                         "The shop declined the return request for Order #{$order->order_number}. You can ask platform support for help.",
                         route('my-orders.index')
                     ));
-                    $this->sendMailSilently($buyer->email, new \App\Mail\ReturnRequestRejected($order, $sellerExplanation));
+                    \App\Support\SafeMailer::sendSilently($buyer->email, new \App\Mail\ReturnRequestRejected($order, $sellerExplanation));
                 }
             }
         });
-    }
-
-    /**
-     * Send email silently.
-     */
-    private function sendMailSilently(string $recipient, \Illuminate\Mail\Mailable $mailable): void
-    {
-        try {
-            $mailer = Mail::to($recipient);
-            if (app()->environment('production') && config('queue.default') !== 'sync') {
-                $mailer->queue($mailable);
-            } else {
-                $mailer->send($mailable);
-            }
-        } catch (\Throwable $e) {
-            report($e);
-            Log::warning("Failed to send mail to {$recipient}: " . $e->getMessage());
-        }
     }
 }

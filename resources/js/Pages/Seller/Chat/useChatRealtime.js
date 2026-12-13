@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { router } from '@inertiajs/react';
+import useChatPolling from '@/hooks/useChatPolling';
 
 export default function useChatRealtime({
     auth,
@@ -21,54 +22,19 @@ export default function useChatRealtime({
     }, [hasMoreMessages, activeOrderCtx, activeUserOrdersList, selectedUser]);
 
     // Fallback polling when Echo is disconnected or offline
-    useEffect(() => {
-        if (isEchoConnected) return undefined;
-
-        let tick = 0;
-        let isPolling = false;
-        const pollData = () => {
-            if (isPolling || (typeof document !== 'undefined' && document.hidden) || (typeof navigator !== 'undefined' && !navigator.onLine)) {
-                return;
-            }
-            isPolling = true;
-            tick += 1;
-            let reloadKeys;
+    useChatPolling({
+        enabled: !isEchoConnected,
+        intervalMs: selectedUser ? 5000 : 12000,
+        deps: [selectedUser?.id],
+        getReloadKeys: (tick) => {
             if (selectedUser) {
-                reloadKeys = (tick % 3 === 0)
+                return (tick % 3 === 0)
                     ? ['activeMessages', 'conversations', 'currentOrderContext']
                     : ['activeMessages'];
-            } else {
-                reloadKeys = ['conversations'];
             }
-
-            router.reload({
-                only: reloadKeys,
-                preserveScroll: true,
-                preserveState: true,
-                showProgress: false,
-                onFinish: () => {
-                    isPolling = false;
-                },
-            });
-        };
-
-        const interval = setInterval(pollData, selectedUser ? 5000 : 12000);
-
-        const handleVisibility = () => {
-            if (!document.hidden && navigator.onLine) {
-                pollData();
-            }
-        };
-
-        document.addEventListener('visibilitychange', handleVisibility);
-        window.addEventListener('focus', handleVisibility);
-
-        return () => {
-            clearInterval(interval);
-            document.removeEventListener('visibilitychange', handleVisibility);
-            window.removeEventListener('focus', handleVisibility);
-        };
-    }, [isEchoConnected, selectedUser?.id]);
+            return ['conversations'];
+        },
+    });
 
     // Real-time WebSockets via Echo
     useEffect(() => {

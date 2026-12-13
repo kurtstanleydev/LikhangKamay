@@ -5,6 +5,7 @@ import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import Checkbox from '@/Components/Checkbox';
+import GoogleAuthButton from '@/Components/Auth/GoogleAuthButton';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { Eye, EyeOff, Store, Truck, Loader2, Mail, Lock, AlertCircle } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -16,8 +17,6 @@ export default function Login({ status, canResetPassword }) {
         password: '',
         remember: false,
     });
-
-    const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
 
     const emailRef = useRef(null);
     const passwordRef = useRef(null);
@@ -62,10 +61,6 @@ export default function Login({ status, canResetPassword }) {
             e.preventDefault();
             passwordRef.current?.focus();
         }
-    };
-
-    const handleGoogleClick = () => {
-        setIsGoogleSigningIn(true);
     };
 
     const socialLoginHref = `/auth/google${data.remember ? '?remember=1' : ''}`;
@@ -218,39 +213,10 @@ export default function Login({ status, canResetPassword }) {
                 </motion.form>
 
                 {/* Social Login Section */}
-                <motion.div variants={itemVariants} className="mt-8 flex flex-col items-center">
-                    <div className="relative w-full mb-6">
-                        <div className="absolute inset-0 flex items-center">
-                            <div className="w-full h-px bg-stone-200/60"></div>
-                        </div>
-                        <div className="relative flex justify-center text-xs">
-                            <span className="px-4 bg-[#FAF7F2] text-stone-400 font-bold uppercase tracking-widest text-[9px]">Or continue with</span>
-                        </div>
-                    </div>
-
-                    <a 
-                        href={socialLoginHref}
-                        onClick={handleGoogleClick}
-                        className="group flex items-center justify-center gap-3 px-6 py-2.5 border border-stone-200/80 rounded-full bg-white hover:bg-stone-50 hover:border-stone-400 transition-all duration-300 active:scale-[0.98] shadow-sm hover:shadow"
-                    >
-                        {isGoogleSigningIn ? (
-                            <>
-                                <Loader2 size={14} className="animate-spin text-stone-500" />
-                                <span className="text-[10px] font-bold uppercase tracking-widest text-stone-500">Connecting...</span>
-                            </>
-                        ) : (
-                            <>
-                                <img
-                                    src="/images/google-icon.svg"
-                                    className="w-4 h-4 group-hover:scale-110 transition-transform duration-300"
-                                    alt="Google"
-                                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                                />
-                                <span className="text-[10px] font-bold uppercase tracking-widest text-stone-600 group-hover:text-stone-900 transition-colors">Google Account</span>
-                            </>
-                        )}
-                    </a>
-                </motion.div>
+                <GoogleAuthButton
+                    href={socialLoginHref}
+                    itemVariants={itemVariants}
+                />
 
                 {/* Footer Links */}
                 <motion.div 

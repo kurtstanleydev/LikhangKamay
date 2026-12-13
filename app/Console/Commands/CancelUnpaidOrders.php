@@ -30,28 +30,7 @@ class CancelUnpaidOrders extends Command
                     /** @var \App\Models\Order $order */
                     \Illuminate\Support\Facades\DB::transaction(function () use ($order) {
                         // 1. Restore Stock & Promotions
-                        foreach ($order->items as $item) {
-                            $product = $item->product;
-                            if ($product) {
-                                $product->increment('stock', $item->quantity);
-
-                                if ($product->track_as_supply && $product->supply) {
-                                    $product->supply->update(['quantity' => $product->fresh()->stock]);
-                                }
-
-                                $targetDiscountId = $item->discount_id ?: ($product->has_discount && $product->discount_info ? ($product->discount_info['id'] ?? null) : null);
-                                if ($targetDiscountId) {
-                                    $discount = \App\Models\Discount::find($targetDiscountId);
-                                    $maxLimit = $discount?->max_purchase_limit ?? ($product->discount_info['max_purchase_limit'] ?? null);
-                                    $promoCount = ($maxLimit !== null && $maxLimit > 0) ? min($item->quantity, $maxLimit) : $item->quantity;
-                                    if ($promoCount > 0) {
-                                        \App\Models\Discount::where('id', $targetDiscountId)
-                                            ->where('promo_sold', '>=', $promoCount)
-                                            ->decrement('promo_sold', $promoCount);
-                                    }
-                                }
-                            }
-                        }
+                        app(\App\Services\Orders\OrderStockRestorationService::class)->restoreForOrder($order, false);
 
                         // 2. Mark as Cancelled
                         $order->update([

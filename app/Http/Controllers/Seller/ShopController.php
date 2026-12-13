@@ -323,27 +323,16 @@ class ShopController extends Controller
         $folder = $type === 'banner' ? 'shop_banners' : 'avatars';
         $key = $folder . '/' . Str::uuid() . '.' . $extension;
 
-        /** @var \Illuminate\Filesystem\FilesystemAdapter $disk */
-        $disk = \Illuminate\Support\Facades\Storage::disk('public');
-        $driver = config('filesystems.disks.public.driver');
-
-        if ($driver === 's3') {
-            $client = $disk->getClient();
-            $bucket = config('filesystems.disks.public.bucket');
-            $command = $client->getCommand('PutObject', [
-                'Bucket' => $bucket,
-                'Key' => $key,
-                'ContentType' => $contentType,
-            ]);
-            $presignedRequest = $client->createPresignedRequest($command, '+20 minutes');
-            $url = (string) $presignedRequest->getUri();
-        } else {
-            $url = route('shop.settings.local-upload') . '?key=' . urlencode($key);
-        }
+        $presign = app(\App\Services\Storage\PresignedUploadService::class)->createPresignedPut(
+            diskName: 'public',
+            key: $key,
+            contentType: $contentType,
+            localUploadRouteName: 'shop.settings.local-upload'
+        );
 
         return response()->json([
-            'url' => $url,
-            'key' => $key,
+            'url' => $presign['url'],
+            'key' => $presign['key'],
         ]);
     }
 
@@ -352,12 +341,13 @@ class ShopController extends Controller
      */
     public function localUpload(Request $request)
     {
-        $key = $request->query('key');
-        if (!$key) {
+        $key = (string) $request->query('key');
+        if ($key === '') {
             return response()->json(['error' => 'Missing key parameter'], 400);
         }
 
-        if (!Str::startsWith($key, ['avatars/', 'shop_banners/'])) {
+        $uploadService = app(\App\Services\Storage\PresignedUploadService::class);
+        if (!$uploadService->isSafeKeyForPrefixes($key, ['avatars', 'shop_banners'])) {
             return response()->json(['error' => 'Invalid upload destination key'], 403);
         }
 
@@ -374,7 +364,7 @@ class ShopController extends Controller
             return response()->json(['error' => 'Banner exceeds 5MB upload limit'], 413);
         }
 
-        \Illuminate\Support\Facades\Storage::disk('public')->put($key, $content);
+        $uploadService->storeLocalStream('public', $key, $content);
 
         return response()->json(['success' => true]);
     }

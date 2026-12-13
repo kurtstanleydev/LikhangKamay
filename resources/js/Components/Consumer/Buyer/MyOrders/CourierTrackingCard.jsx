@@ -1,8 +1,7 @@
-import React, { useState, useMemo, useCallback, lazy, Suspense } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import { Truck, Bike, Car, Motorbike, ExternalLink, ChevronDown, ChevronRight, Hash, AlertTriangle, Map, Phone, MessageSquare, PackageCheck, Check, Loader2 } from 'lucide-react';
 import { buyerCourierTrackingState, humanizeAddressType, buyerProofLabel } from '@/utils/orderHelpers';
-import { copyToClipboard } from '@/utils/clipboard';
-import { useToast } from '@/Components/ToastContext';
+import usePhoneAction from '@/hooks/usePhoneAction';
 
 const BuyerDeliveryTrackingMap = lazy(() => import('./BuyerDeliveryTrackingMap'));
 
@@ -23,27 +22,9 @@ function renderVehicleIcon(vehicleType, size = 15) {
 }
 
 export default function CourierTrackingCard({ order, isExpanded: controlledExpanded, onToggle }) {
-    const { addToast } = useToast() || {};
-    const [copiedPhoneType, setCopiedPhoneType] = useState(null);
+    const { copiedPhoneType, handlePhoneAction } = usePhoneAction();
     const isReplacementExchange = order?.delivery?.flow_type === 'replacement_exchange';
     const hasDelivery = Boolean(order?.delivery) && order?.status !== 'Pending' && (isReplacementExchange || !['Cancelled', 'Rejected'].includes(order?.status));
-    
-    const handlePhoneAction = useCallback(async (e, phone, type = 'call') => {
-        if (!phone) return;
-        const isMobile = typeof window !== 'undefined' && (
-            /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
-            (navigator.maxTouchPoints > 0 && window.innerWidth <= 768)
-        );
-        if (!isMobile) {
-            e.preventDefault();
-            const ok = await copyToClipboard(phone);
-            if (ok) {
-                setCopiedPhoneType(type);
-                if (addToast) addToast(`Copied ${phone} to clipboard.`, 'success');
-                setTimeout(() => setCopiedPhoneType(null), 2500);
-            }
-        }
-    }, [addToast]);
 
     // Support both controlled and uncontrolled expansion
     const [internalExpanded, setInternalExpanded] = useState(false);

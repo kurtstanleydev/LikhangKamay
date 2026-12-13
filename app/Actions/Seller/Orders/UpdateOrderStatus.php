@@ -168,28 +168,7 @@ class UpdateOrderStatus
                         ->keyBy('id')
                     : collect();
 
-                foreach ($lockedOrder->items as $item) {
-                    $product = $products->get($item->product_id);
-                    if ($product) {
-                        $product->increment('stock', $item->quantity);
-                        // Sync to linked Supply
-                        if ($product->track_as_supply && $product->supply) {
-                            $product->supply->update(['quantity' => $product->stock]);
-                        }
-
-                        $targetDiscountId = $item->discount_id ?: ($product->has_discount && $product->discount_info ? ($product->discount_info['id'] ?? null) : null);
-                        if ($targetDiscountId) {
-                            $discount = \App\Models\Discount::find($targetDiscountId);
-                            $maxLimit = $discount?->max_purchase_limit ?? ($product->discount_info['max_purchase_limit'] ?? null);
-                            $promoCount = ($maxLimit !== null && $maxLimit > 0) ? min($item->quantity, $maxLimit) : $item->quantity;
-                            if ($promoCount > 0) {
-                                \App\Models\Discount::where('id', $targetDiscountId)
-                                    ->where('promo_sold', '>=', $promoCount)
-                                    ->decrement('promo_sold', $promoCount);
-                            }
-                        }
-                    }
-                }
+                app(\App\Services\Orders\OrderStockRestorationService::class)->restoreForOrder($lockedOrder, false);
 
                 // Restore BOM Supplies if it was Processing, Shipped, or Ready for Pickup
                 if (in_array($lockedOrder->status, ['Processing', 'Shipped', 'Ready for Pickup'])) {
@@ -264,21 +243,21 @@ class UpdateOrderStatus
 
             if ($buyer && $buyer->email) {
                 if ($status === 'Accepted') {
-                    $this->sendMailSilently(
+                    \App\Support\SafeMailer::sendSilently(
                         $buyer->email,
                         new OrderAccepted($lockedOrder),
                         'order_accepted',
                         ['order_id' => $lockedOrder->id, 'order_number' => $lockedOrder->order_number]
                     );
                 } elseif ($status === 'Shipped') {
-                    $this->sendMailSilently(
+                    \App\Support\SafeMailer::sendSilently(
                         $buyer->email,
                         new OrderShipped($lockedOrder),
                         'order_shipped',
                         ['order_id' => $lockedOrder->id, 'order_number' => $lockedOrder->order_number]
                     );
                 } elseif ($status === 'Cancelled' || $status === 'Rejected') {
-                    $this->sendMailSilently(
+                    \App\Support\SafeMailer::sendSilently(
                         $buyer->email,
                         new \App\Mail\OrderCancelled($lockedOrder),
                         'order_cancelled',
@@ -443,27 +422,5 @@ class UpdateOrderStatus
             'target_url' => route('orders.index', ['highlight_order' => $order->order_number]),
             'target_label' => 'Open Orders',
         ]);
-    }
-
-    private function sendMailSilently(string $recipient, \Illuminate\Mail\Mailable $mailable, string $context, array $extraContext = []): void
-    {
-        try {
-            $mailer = Mail::to($recipient);
-
-            if (app()->environment('production') && config('queue.default') !== 'sync') {
-                $mailer->queue($mailable);
-            } else {
-                $mailer->send($mailable);
-            }
-        } catch (\Throwable $exception) {
-            report($exception);
-
-            Log::error('Transactional mail send failed.', [
-                'context' => $context,
-                'recipient' => $recipient,
-                'message' => $exception->getMessage(),
-                ...$extraContext,
-            ]);
-        }
     }
 }

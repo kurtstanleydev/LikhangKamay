@@ -45,29 +45,7 @@ class CancelOrder
                 throw new \RuntimeException('Orders can only be cancelled while pending or within 15 minutes of acceptance before processing begins.');
             }
 
-            foreach ($lockedOrder->items as $item) {
-                $product = Product::lockForUpdate()->find($item->product_id);
-                if ($product) {
-                    $product->increment('stock', $item->quantity);
-                    $product->refresh();
-                    
-                    if ($product->track_as_supply && $product->supply) {
-                        $product->supply->update(['quantity' => $product->stock]);
-                    }
-
-                    $targetDiscountId = $item->discount_id ?: ($product->has_discount && $product->discount_info ? ($product->discount_info['id'] ?? null) : null);
-                    if ($targetDiscountId) {
-                        $discount = \App\Models\Discount::find($targetDiscountId);
-                        $maxLimit = $discount?->max_purchase_limit ?? ($product->discount_info['max_purchase_limit'] ?? null);
-                        $promoCount = ($maxLimit !== null && $maxLimit > 0) ? min($item->quantity, $maxLimit) : $item->quantity;
-                        if ($promoCount > 0) {
-                            \App\Models\Discount::where('id', $targetDiscountId)
-                                ->where('promo_sold', '>=', $promoCount)
-                                ->decrement('promo_sold', $promoCount);
-                        }
-                    }
-                }
-            }
+            app(\App\Services\Orders\OrderStockRestorationService::class)->restoreForOrder($lockedOrder, true);
 
             $updateData = [
                 'status' => 'Cancelled',
@@ -96,43 +74,13 @@ class CancelOrder
 
         // Online Payment (PayMongo GCash/Card) Refund Trigger outside DB::transaction
         if ($order->payment_status === 'refund_pending') {
-            if (empty($order->payment_id) && !empty($order->paymongo_session_id)) {
-                try {
-                    $session = $this->payMongoService->retrieveCheckoutSession($order->paymongo_session_id);
-                    $payments = $session['attributes']['payments'] ?? [];
-                    if (is_array($payments) && !empty($payments)) {
-                        $firstPayment = reset($payments);
-                        $resolvedPaymentId = $firstPayment['id'] ?? ($firstPayment['attributes']['id'] ?? null);
-                        if ($resolvedPaymentId) {
-                            $order->payment_id = $resolvedPaymentId;
-                            $order->save();
-                        }
-                    }
-                } catch (\Throwable $e) {
-                    Log::warning("Failed resolving PayMongo payment_id from session {$order->paymongo_session_id}: " . $e->getMessage());
-                }
-            }
-
-            $refundProcessed = false;
-            if ($order->payment_id) {
-                try {
-                    $amountInCents = (int) round(((float) $order->total_amount) * 100);
-                    $refundResult = $this->payMongoService->createRefund(
-                        paymentId: $order->payment_id,
-                        amountInCents: $amountInCents,
-                        reason: 'requested_by_customer',
-                        notes: "Order {$order->order_number} cancelled by buyer ({$reason})"
-                    );
-                    if ($refundResult) {
-                        $refundProcessed = true;
-                        Log::info("PayMongo refund created for order {$order->id}", ['refund_id' => $refundResult['id'] ?? null]);
-                    } else {
-                        Log::warning("PayMongo refund returned null/empty for cancelled order {$order->id}");
-                    }
-                } catch (\Throwable $e) {
-                    Log::warning("PayMongo automated refund exception for order {$order->id}: " . $e->getMessage());
-                }
-            }
+            $refundResponse = \App\Services\Orders\OrderRefundGatewayService::refundOrder(
+                order: $order,
+                amount: (float) $order->total_amount,
+                notes: "Order {$order->order_number} cancelled by buyer ({$reason})",
+                payMongo: $this->payMongoService
+            );
+            $refundProcessed = $refundResponse['status'] === 'success';
 
             if (app()->environment('testing') && empty($order->payment_id)) {
                 $refundProcessed = true;
