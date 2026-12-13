@@ -24,7 +24,6 @@ Welcome to the LikhangKamay Second Brain vault. This documentation map is design
 ## System Rules & Guidelines
 
 *   **[[GEMINI.md|Core CLI Rules]]**: Strict architectural, coding, security, and migration standards.
-*   **[[agent.md|AI Assistant Rules]]**: Specific technical code boundaries and local requirements.
 
 ## Core Code References
 

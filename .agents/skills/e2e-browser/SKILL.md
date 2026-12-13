@@ -22,7 +22,7 @@ Run against the deployed storefront at https://www.likhangkamay.app. A bare invo
 - Use network and console inspection, telemetry, and authorized read-only queries to corroborate browser actions. Injected fetch or Axios calls, direct mutation endpoints, and database edits cannot satisfy UI mutation assertions. A forced reload cannot satisfy a real-time assertion. Report provider or API probes separately.
 - For time-sensitive checks, wait for the expected state and record elapsed time. Preserve initial and rerun results separately. After an ambiguous mutation response, look up the run marker or exact ID before retrying to avoid duplicate effects.
 - Complete cross-persona chains through the final outcome. For Lalamove, book through the storefront, advance that exact test order in the provider's Sandbox UI, match the signed COMPLETED event and its HTTP response, and verify both storefront views reach Delivered. Test in-house delivery as its own journey.
-- Capture browser console errors and failed requests. Use the [production diagnostics procedure](../e2e-prod/SKILL.md#diagnose-production-behavior) to investigate likely Vercel, PostgreSQL, Supabase, or provider issues.
+- Capture browser console errors and failed requests. Use the [production diagnostics procedure](../e2e-prod/SKILL.md#diagnose-production-behavior) to investigate likely Vercel, PostgreSQL, Pusher/Supabase, or provider issues.
 
 ## Finish the run
 
