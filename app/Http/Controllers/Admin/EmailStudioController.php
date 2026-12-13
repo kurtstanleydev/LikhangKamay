@@ -5,11 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreEmailTemplateRequest;
 use App\Http\Requests\Admin\UpdateEmailTemplateRequest;
+use App\Jobs\DispatchEmailStudioBroadcast;
 use App\Models\EmailTemplate;
 use App\Models\User;
 use App\Models\PlatformActivity;
-use App\Mail\CustomDynamicMail;
-use App\Notifications\SystemBroadcastNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,8 +17,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 
 class EmailStudioController extends Controller
@@ -253,69 +250,34 @@ class EmailStudioController extends Controller
         }
 
         $startTime = microtime(true);
-        $dispatchedCount = 0;
 
         try {
-            // 1. Send to registered users (Mail + In-Platform Notification)
-            foreach ($targetUsers as $user) {
-                $replacements = [
-                    '{user_name}' => $user->name,
-                    '{shop_name}' => $user->shop_name ?? 'N/A',
-                    '{site_name}' => 'LikhangKamay',
-                    '{action_url}' => $validated['button_url'] ?? url('/'),
-                ];
+            $targetUserIds = $targetUsers->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+            $registeredEmails = $targetUsers->pluck('email')->filter()->map(fn ($email) => strtolower((string) $email))->all();
+            $standaloneEmails = array_values(array_filter(
+                $customEmails,
+                fn (string $email) => !in_array(strtolower($email), $registeredEmails, true)
+            ));
 
-                Mail::to($user->email)->send(new CustomDynamicMail(
-                    subjectText: $validated['subject'],
-                    headlineText: $validated['headline'] ?? null,
-                    bodyText: $validated['body'],
-                    buttonLabel: $validated['button_label'] ?? null,
-                    buttonUrl: $validated['button_url'] ?? null,
-                    replacements: $replacements
-                ));
+            $dispatchedCount = count($targetUserIds) + count($standaloneEmails);
 
-                Notification::send($user, new SystemBroadcastNotification(
-                    subjectText: $validated['subject'],
-                    bodyText: $validated['body'],
-                    headlineText: $validated['headline'] ?? null,
-                    buttonUrl: $validated['button_url'] ?? null,
-                    buttonLabel: $validated['button_label'] ?? null
-                ));
-
-                $dispatchedCount++;
-            }
-
-            // 2. Send to standalone custom emails without accounts
-            foreach ($customEmails as $email) {
-                if ($targetUsers->pluck('email')->contains($email)) {
-                    continue; // already sent above
-                }
-
-                $replacements = [
-                    '{user_name}' => 'Valued Member',
-                    '{shop_name}' => 'N/A',
-                    '{site_name}' => 'LikhangKamay',
-                    '{action_url}' => $validated['button_url'] ?? url('/'),
-                ];
-
-                Mail::to($email)->send(new CustomDynamicMail(
-                    subjectText: $validated['subject'],
-                    headlineText: $validated['headline'] ?? null,
-                    bodyText: $validated['body'],
-                    buttonLabel: $validated['button_label'] ?? null,
-                    buttonUrl: $validated['button_url'] ?? null,
-                    replacements: $replacements
-                ));
-
-                $dispatchedCount++;
-            }
+            DispatchEmailStudioBroadcast::dispatch(
+                targetUserIds: $targetUserIds,
+                standaloneEmails: $standaloneEmails,
+                subjectText: $validated['subject'],
+                headlineText: $validated['headline'] ?? null,
+                bodyText: $validated['body'],
+                buttonLabel: $validated['button_label'] ?? null,
+                buttonUrl: $validated['button_url'] ?? null,
+                fallbackActionUrl: url('/'),
+            );
 
             $latency = round((microtime(true) - $startTime) * 1000);
             $activeDriver = config('mail.default', 'smtp');
 
             PlatformActivity::log(
                 'EMAIL_DISPATCH',
-                "Dispatched template email & in-app broadcast \"{$validated['subject']}\" to {$dispatchedCount} recipient(s) ({$recipientLabel})"
+                "Queued template email & in-app broadcast \"{$validated['subject']}\" to {$dispatchedCount} recipient(s) ({$recipientLabel})"
             );
 
             if ($request->header('X-Inertia')) {

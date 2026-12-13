@@ -37,7 +37,7 @@ class SendReviewReminders extends Command
                 $email = $order->user?->email;
                 if ($email) {
                     try {
-                        Mail::to($email)->send(new ReviewReminder($order));
+                        Mail::to($email)->queue(new ReviewReminder($order));
                         $order->update(['review_reminder_sent' => true]);
                         $sent++;
                     } catch (\Exception $e) {

@@ -37,19 +37,6 @@ export default function MyOrders({ auth, orders = [], returnPolicy = null }) {
 
     const { props: { flash } } = usePage();
 
-    const hasActiveCourierTracking = activeOrders.some((order) => {
-        if (!order?.delivery) {
-            return false;
-        }
-        const status = String(order.delivery.status || '').toUpperCase();
-        return !['COMPLETED', 'CANCELED', 'REJECTED', 'EXPIRED'].includes(status);
-    });
-
-    const hasActiveOrders = activeOrders.some((order) => {
-        return !['Completed', 'Cancelled', 'Rejected'].includes(order.status)
-            || ['Refund/Return', 'Refunded', 'Replaced'].includes(order.status);
-    });
-
     useEffect(() => {
         if (typeof window !== 'undefined') {
             try {
@@ -74,46 +61,7 @@ export default function MyOrders({ auth, orders = [], returnPolicy = null }) {
         }
     }, [activeOrders]);
 
-    // Active order polling and tab focus sync
-    useEffect(() => {
-        if (typeof window === 'undefined') {
-            return undefined;
-        }
-
-        const reloadOrders = () => {
-            if (document.hidden) return;
-            router.reload({
-                only: ['orders', 'returnPolicy'],
-                preserveState: true,
-                preserveScroll: true,
-            });
-        };
-
-        const handleFocus = () => {
-            if (!document.hidden && navigator.onLine) {
-                reloadOrders();
-            }
-        };
-
-        window.addEventListener('focus', handleFocus);
-        document.addEventListener('visibilitychange', handleFocus);
-
-        if (!hasActiveOrders && !hasActiveCourierTracking) {
-            return () => {
-                window.removeEventListener('focus', handleFocus);
-                document.removeEventListener('visibilitychange', handleFocus);
-            };
-        }
-
-        const pollInterval = hasActiveCourierTracking ? 6000 : 8000;
-        const intervalId = window.setInterval(reloadOrders, pollInterval);
-
-        return () => {
-            window.clearInterval(intervalId);
-            window.removeEventListener('focus', handleFocus);
-            document.removeEventListener('visibilitychange', handleFocus);
-        };
-    }, [hasActiveOrders, hasActiveCourierTracking]);
+    // Order list polling & focus sync are coordinated centrally by useRealtime in BuyerNavbar (20s operational interval)
 
     const tabs = [
         { id: 'All', label: 'All Orders', count: activeOrders.length },

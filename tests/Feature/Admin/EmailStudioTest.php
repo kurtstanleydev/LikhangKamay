@@ -104,6 +104,33 @@ class EmailStudioTest extends TestCase
             ]);
     }
 
+    public function test_email_studio_dispatch_queues_background_broadcast_job(): void
+    {
+        \Illuminate\Support\Facades\Queue::fake();
+
+        /** @var User $admin */
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        /** @var User $recipient */
+        $recipient = User::factory()->create(['email' => 'queued-recipient@example.com']);
+
+        $response = $this->actingAs($admin)->postJson(route('admin.email-templates.dispatch'), [
+            'target_type' => 'user',
+            'target_user_id' => $recipient->id,
+            'subject' => 'Queued Broadcast Test',
+            'body' => 'Hello {user_name}',
+        ]);
+
+        $response->assertOk()
+            ->assertJson([
+                'success' => true,
+                'dispatched_count' => 1,
+            ]);
+
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\DispatchEmailStudioBroadcast::class, function ($job) use ($recipient) {
+            return $job->targetUserIds === [$recipient->id];
+        });
+    }
+
     public function test_email_studio_routes_redirect_when_requested_via_inertia(): void
     {
         /** @var User $admin */

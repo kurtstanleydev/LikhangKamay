@@ -758,9 +758,15 @@ class User extends Authenticatable implements AuthenticatableContract, MustVerif
                     \Illuminate\Support\Facades\Cache::forget("seller_{$ownerId}_staff_count");
                 }
             }
+            if ($user->wasChanged('banned_at') || $user->trashed()) {
+                \Illuminate\Support\Facades\Cache::forget("user_{$user->id}_is_banned");
+            }
         };
 
         static::saved($forgetUserCaches);
-        static::deleted($forgetUserCaches);
+        static::deleted(static function ($user) use ($forgetUserCaches): void {
+            \Illuminate\Support\Facades\Cache::forget("user_{$user->id}_is_banned");
+            $forgetUserCaches($user);
+        });
     }
 }

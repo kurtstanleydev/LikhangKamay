@@ -806,7 +806,7 @@ class LalamoveDeliveryFlowTest extends TestCase
         $recentOrder->refresh();
         $staleOrder->refresh();
 
-        Mail::assertSent(ShipmentReminder::class, 1);
+        Mail::assertQueued(ShipmentReminder::class, 1);
         $this->assertFalse((bool) $recentOrder->shipment_reminder_sent);
         $this->assertTrue((bool) $staleOrder->shipment_reminder_sent);
     }

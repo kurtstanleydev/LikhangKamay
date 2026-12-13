@@ -231,15 +231,7 @@ export default function OrderManager({ auth, orders = [], tabCounts, filters: pr
         updateFilters({ search: "", status: "All", quick_filter: "all", page: 1, start_date: "", end_date: "" });
     };
 
-    const hasActiveCourierTracking = tabCounts?.hasActiveCourierTracking ?? false;
-
-    useEffect(() => {
-        if (!hasActiveCourierTracking || typeof window === "undefined") return undefined;
-        const intervalId = window.setInterval(() => {
-            if (!document.hidden) router.reload({ only: ["orders", "tabCounts"], preserveState: true, preserveScroll: true });
-        }, 15000);
-        return () => window.clearInterval(intervalId);
-    }, [hasActiveCourierTracking]);
+    // Order list polling is coordinated by the layout's useRealtime hook (20s operational interval + focus sync)
 
     const handleDateRangeChange = (newRange) => {
         setDateRange(newRange);

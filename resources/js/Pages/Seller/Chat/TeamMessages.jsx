@@ -125,7 +125,12 @@ export default function TeamMessages({
     useEffect(() => {
         if (isEchoConnected || form.processing) return undefined;
 
+        let isPolling = false;
         const pollTeamData = () => {
+            if (isPolling || (typeof document !== 'undefined' && document.hidden) || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+                return;
+            }
+            isPolling = true;
             const reloadKeys = (currentChatUser || currentChannel)
                 ? ['activeMessages', 'conversations', 'currentChatUser', 'currentChannel']
                 : ['conversations', 'channels'];
@@ -135,14 +140,17 @@ export default function TeamMessages({
                 preserveScroll: true,
                 preserveState: true,
                 showProgress: false,
-                onSuccess: () => setSyncNotice(null)
+                onSuccess: () => setSyncNotice(null),
+                onFinish: () => {
+                    isPolling = false;
+                },
             });
         };
 
-        const interval = setInterval(pollTeamData, (currentChatUser || currentChannel) ? 2500 : 4000);
+        const interval = setInterval(pollTeamData, (currentChatUser || currentChannel) ? 5000 : 12000);
 
         const handleVisibility = () => {
-            if (!document.hidden) {
+            if (!document.hidden && navigator.onLine) {
                 pollTeamData();
             }
         };

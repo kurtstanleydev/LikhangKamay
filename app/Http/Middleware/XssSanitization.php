@@ -8,6 +8,15 @@ use Symfony\Component\HttpFoundation\Response;
 
 class XssSanitization
 {
+    /** @var array<int, string> */
+    private const EXCLUDED_KEYS = [
+        'password',
+        'password_confirmation',
+        'current_password',
+        'new_password',
+        'new_password_confirmation',
+    ];
+
     /**
      * Handle an incoming request.
      *
@@ -15,11 +24,18 @@ class XssSanitization
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $input = $request->all();
+        if (in_array($request->method(), ['GET', 'HEAD', 'OPTIONS'], true)) {
+            return $next($request);
+        }
 
-        array_walk_recursive($input, function (&$input) {
-            if (is_string($input)) {
-                $input = strip_tags($input);
+        $input = $request->all();
+        if (empty($input)) {
+            return $next($request);
+        }
+
+        array_walk_recursive($input, function (&$value, $key) {
+            if (is_string($value) && !in_array((string) $key, self::EXCLUDED_KEYS, true)) {
+                $value = strip_tags($value);
             }
         });
 

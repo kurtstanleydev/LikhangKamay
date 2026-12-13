@@ -467,7 +467,7 @@ class AuditBugFixesRegressionTest extends TestCase
         $this->artisan('reviews:remind')->assertSuccessful();
         $this->artisan('reviews:remind')->assertSuccessful();
 
-        Mail::assertSent(ReviewReminder::class, 26);
+        Mail::assertQueued(ReviewReminder::class, 26);
         $this->assertFalse($recentOrder->refresh()->review_reminder_sent);
     }
 

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { router } from '@inertiajs/react';
 
 export default function useChatRealtime({
@@ -15,17 +15,27 @@ export default function useChatRealtime({
     activeOrderCtx,
     activeUserOrdersList,
 }) {
+    const latestMetaRef = useRef({ hasMoreMessages, activeOrderCtx, activeUserOrdersList, selectedUser });
+    useEffect(() => {
+        latestMetaRef.current = { hasMoreMessages, activeOrderCtx, activeUserOrdersList, selectedUser };
+    }, [hasMoreMessages, activeOrderCtx, activeUserOrdersList, selectedUser]);
+
     // Fallback polling when Echo is disconnected or offline
     useEffect(() => {
         if (isEchoConnected) return undefined;
 
         let tick = 0;
+        let isPolling = false;
         const pollData = () => {
+            if (isPolling || (typeof document !== 'undefined' && document.hidden) || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+                return;
+            }
+            isPolling = true;
             tick += 1;
             let reloadKeys;
             if (selectedUser) {
-                reloadKeys = (tick % 4 === 0) 
-                    ? ['activeMessages', 'conversations', 'currentOrderContext'] 
+                reloadKeys = (tick % 3 === 0)
+                    ? ['activeMessages', 'conversations', 'currentOrderContext']
                     : ['activeMessages'];
             } else {
                 reloadKeys = ['conversations'];
@@ -36,13 +46,16 @@ export default function useChatRealtime({
                 preserveScroll: true,
                 preserveState: true,
                 showProgress: false,
+                onFinish: () => {
+                    isPolling = false;
+                },
             });
         };
 
-        const interval = setInterval(pollData, selectedUser ? 3000 : 5000);
+        const interval = setInterval(pollData, selectedUser ? 5000 : 12000);
 
         const handleVisibility = () => {
-            if (!document.hidden) {
+            if (!document.hidden && navigator.onLine) {
                 pollData();
             }
         };
@@ -69,7 +82,8 @@ export default function useChatRealtime({
             const myId = Number(auth?.effectiveSellerId || auth?.user?.id);
             if (senderId === myId) return;
 
-            if (selectedUser && senderId === Number(selectedUser.id)) {
+            const current = latestMetaRef.current;
+            if (current.selectedUser && senderId === Number(current.selectedUser.id)) {
                 const newMsg = {
                     id: e.message.id,
                     text: e.message.message,
@@ -85,16 +99,16 @@ export default function useChatRealtime({
                 setMessages(prev => {
                     if (prev.some(m => m.id === newMsg.id)) return prev;
                     const next = [...prev, newMsg];
-                    threadCache.current.set(selectedUser.id, {
+                    threadCache.current.set(current.selectedUser.id, {
                         messages: next,
-                        hasMore: hasMoreMessages,
-                        currentOrderContext: activeOrderCtx,
-                        userOrders: activeUserOrdersList,
-                        currentChatUser: selectedUser,
+                        hasMore: current.hasMoreMessages,
+                        currentOrderContext: current.activeOrderCtx,
+                        userOrders: current.activeUserOrdersList,
+                        currentChatUser: current.selectedUser,
                     });
                     return next;
                 });
-                markAsRead(selectedUser.id);
+                markAsRead(current.selectedUser.id);
             } else {
                 setActiveContactList(prev => prev.map(c => {
                     if (c.id === senderId) {
@@ -116,14 +130,16 @@ export default function useChatRealtime({
 
         channel.listen('.message.seen', (e) => {
             const sender = e.senderId ?? e.sender_id;
-            if (selectedUser && Number(sender) === Number(selectedUser.id)) {
+            const current = latestMetaRef.current;
+            if (current.selectedUser && Number(sender) === Number(current.selectedUser.id)) {
                 router.reload({ only: ['activeMessages'] });
             }
         });
 
         channel.listen('.user.typing', (e) => {
             const sender = Number(e.senderId ?? e.sender_id);
-            if (selectedUser && sender === Number(selectedUser.id)) {
+            const current = latestMetaRef.current;
+            if (current.selectedUser && sender === Number(current.selectedUser.id)) {
                 setTypingUserId(sender);
                 if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
                 typingTimeoutRef.current = setTimeout(() => {
@@ -140,5 +156,5 @@ export default function useChatRealtime({
                 window.Echo.leave(`chat.${activeChannelId}`);
             }
         };
-    }, [auth?.user?.id, auth?.effectiveSellerId, selectedUser?.id, hasMoreMessages, activeOrderCtx, activeUserOrdersList, markAsRead, setActiveContactList, setMessages, setTypingUserId, threadCache, typingTimeoutRef]);
+    }, [auth?.user?.id, auth?.effectiveSellerId, selectedUser?.id, markAsRead, setActiveContactList, setMessages, setTypingUserId, threadCache, typingTimeoutRef]);
 }

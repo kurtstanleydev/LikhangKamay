@@ -143,13 +143,18 @@ export default function BuyerChat({ auth, conversations = [], activeMessages = [
         if (isEchoConnected) return undefined;
 
         let tick = 0;
+        let isPolling = false;
         const pollData = () => {
+            if (isPolling || (typeof document !== 'undefined' && document.hidden) || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+                return;
+            }
+            isPolling = true;
             tick += 1;
-            // On active chat: poll activeMessages every 3s, reload conversations every 4th tick (~12s)
+            // On active chat: poll activeMessages every 5s, reload conversations every 3rd tick (~15s)
             let reloadKeys;
             if (selectedUser) {
-                reloadKeys = (tick % 4 === 0) 
-                    ? ['activeMessages', 'conversations', 'currentOrderContext'] 
+                reloadKeys = (tick % 3 === 0)
+                    ? ['activeMessages', 'conversations', 'currentOrderContext']
                     : ['activeMessages'];
             } else {
                 reloadKeys = ['conversations'];
@@ -160,13 +165,16 @@ export default function BuyerChat({ auth, conversations = [], activeMessages = [
                 preserveScroll: true,
                 preserveState: true,
                 showProgress: false,
+                onFinish: () => {
+                    isPolling = false;
+                },
             });
         };
 
-        const interval = setInterval(pollData, selectedUser ? 3000 : 5000);
+        const interval = setInterval(pollData, selectedUser ? 5000 : 12000);
 
         const handleVisibility = () => {
-            if (!document.hidden) {
+            if (!document.hidden && navigator.onLine) {
                 pollData();
             }
         };

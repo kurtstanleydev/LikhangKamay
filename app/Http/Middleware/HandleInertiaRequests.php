@@ -25,9 +25,19 @@ class HandleInertiaRequests extends Middleware
         $response = parent::handle($request, $next);
 
         if ($response instanceof \Symfony\Component\HttpFoundation\Response) {
-            $response->headers->set('Cache-Control', 'no-cache, no-store, must-revalidate');
-            $response->headers->set('Pragma', 'no-cache');
-            $response->headers->set('Expires', '0');
+            $existingCacheControl = (string) $response->headers->get('Cache-Control', '');
+            $isExplicitPublicOrDownload = str_contains($existingCacheControl, 'public')
+                || $response->headers->has('Content-Disposition');
+
+            if (!$isExplicitPublicOrDownload) {
+                if ($request->user() !== null || !$request->isMethod('GET')) {
+                    $response->headers->set('Cache-Control', 'no-cache, no-store, must-revalidate');
+                    $response->headers->set('Pragma', 'no-cache');
+                    $response->headers->set('Expires', '0');
+                } else {
+                    $response->headers->set('Cache-Control', 'private, no-cache, must-revalidate');
+                }
+            }
         }
 
         return $response;
@@ -173,8 +183,10 @@ class HandleInertiaRequests extends Middleware
                 ])
                 : null,
 
-            // Declarative targeted revision schemas (config-cached, zero DB queries)
-            'revisionSchemas' => fn () => $user ? \App\Support\RevisionSchemaRegistry::allSchemas() : null,
+            // Declarative targeted revision schemas (scoped strictly to approval/admin review routes)
+            'revisionSchemas' => fn () => ($user && ($request->is('approvals*') || $request->is('seller/approvals*') || $request->is('admin*')))
+                ? \App\Support\RevisionSchemaRegistry::allSchemas()
+                : null,
             
             // Lazy load subscription and sidebar to reduce DB overhead
             // Evaluate core metadata on initial visit for test compatibility

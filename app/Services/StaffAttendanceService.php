@@ -612,7 +612,7 @@ class StaffAttendanceService
             if ($session && $session->attendance_date) {
                 $attDate = Carbon::parse($session->attendance_date);
                 if ($attDate->toDateString() < $this->workshopTime()->toDateString()) {
-                    $this->autoPauseInactiveSessions();
+                    $this->autoPauseInactiveSessions(null, $staff->getEffectiveSellerId());
                     return StaffAttendanceSession::query()
                         ->where("staff_user_id", $staff->id)
                         ->whereNull('clock_out_at')
@@ -798,8 +798,6 @@ class StaffAttendanceService
     public function buildLogoutContext(User $staff): array
     {
         try {
-            $this->autoPauseInactiveSessions();
-
             $openSession = $this->getOpenSession($staff);
             $latestSession = $openSession ?: $this->getLatestSession($staff);
             $currentState = 'no_record';
@@ -822,7 +820,7 @@ class StaffAttendanceService
                 $currentState = 'clocked_out';
             }
 
-            $staff->loadMissing('employee.assignedLocation');
+            $staff->loadMissing(['employee.assignedLocation', 'sellerOwner']);
             $assignedLocation = $staff->employee?->assignedLocation;
             if (!$assignedLocation) {
                 $assignedLocation = \App\Models\SellerLocation::where('user_id', $staff->getEffectiveSellerId())
@@ -830,7 +828,9 @@ class StaffAttendanceService
                     ->first();
             }
 
-            $sellerOwner = User::find($staff->getEffectiveSellerId());
+            $sellerOwner = $staff->isStaff()
+                ? $staff->sellerOwner
+                : $staff;
             $employee = $staff->employee;
             $shiftPolicy = $employee 
                 ? $employee->getEffectiveShiftPolicy($sellerOwner, $this->workshopTime())

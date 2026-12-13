@@ -59,7 +59,11 @@ trait HasArtisanSubscriptions
         }
 
         return $this->complianceTermsMemo[$type] = (bool) rescue(
-            fn () => $this->complianceAgreements()->where('document_type', $type)->exists(),
+            fn () => \Illuminate\Support\Facades\Cache::remember(
+                "user_{$this->id}_compliance_{$type}",
+                120,
+                fn () => $this->complianceAgreements()->where('document_type', $type)->exists()
+            ),
             false
         );
     }

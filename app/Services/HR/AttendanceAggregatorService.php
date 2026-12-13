@@ -21,7 +21,7 @@ class AttendanceAggregatorService
      */
     public function aggregateForPeriod(Employee $employee, $startDate, $endDate, ?User $seller = null): array
     {
-        (new \App\Services\StaffAttendanceService())->autoPauseInactiveSessions();
+        (new \App\Services\StaffAttendanceService())->autoPauseInactiveSessions(null, $seller?->id ?? $employee->user_id);
 
         $start = Carbon::parse($startDate)->startOfDay();
         $end = Carbon::parse($endDate)->endOfDay();

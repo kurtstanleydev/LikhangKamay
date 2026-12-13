@@ -135,7 +135,7 @@ class CancelUnpaidOrdersTest extends TestCase
         $codOrder->refresh();
         $this->assertEquals('Pending', $codOrder->status);
 
-        Mail::assertSent(OrderCancelled::class, function ($mail) use ($buyer) {
+        Mail::assertQueued(OrderCancelled::class, function ($mail) use ($buyer) {
             return $mail->hasTo($buyer->email);
         });
     }

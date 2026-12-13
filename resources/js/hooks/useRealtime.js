@@ -161,18 +161,42 @@ export const useRealtime = () => {
             }
 
             if (user.role === 'super_admin') {
-                reloadKeys.push('pendingArtisanCount', 'logs', 'adminStats');
+                reloadKeys.push('pendingArtisanCount', 'pendingComplianceCount', 'activeDisputesCount');
+                if (path.includes('/admin/operations') || path.includes('/admin/activity')) {
+                    reloadKeys.push('logs');
+                }
+                if (path === '/admin' || path.includes('/admin/dashboard') || path.includes('/admin/insights')) {
+                    reloadKeys.push('adminStats');
+                }
             } else if (user.role === 'artisan' || user.role === 'staff') {
-                reloadKeys.push('metrics', 'stats', 'recentOrders');
+                if (path === '/dashboard' || path.startsWith('/staff') || path === '/seller/dashboard') {
+                    reloadKeys.push('metrics', 'stats', 'recentOrders');
+                }
             }
             return reloadKeys;
         };
 
-        const executeSync = () => {
+        const getBasePollIntervalMs = () => {
+            if (isDegradedRef.current) return 60000;
+            const path = typeof window !== 'undefined' ? window.location.pathname : '';
+            const isOperationalRoute = path.includes('/orders')
+                || path.includes('/my-orders')
+                || path.includes('/seller/pos')
+                || path.includes('/driver-deliveries')
+                || path.includes('/deliveries');
+            return isOperationalRoute ? 20000 : 45000;
+        };
+
+        let lastSyncAt = 0;
+
+        const executeSync = (force = false) => {
             if (isReloadingRef.current || isDisposed) return;
             if (typeof document !== 'undefined' && document.hidden) return;
             if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+            const now = Date.now();
+            if (!force && now - lastSyncAt < 5000) return;
 
+            lastSyncAt = now;
             isReloadingRef.current = true;
             router.reload({
                 only: getPollKeys(),
@@ -205,10 +229,11 @@ export const useRealtime = () => {
 
                 if (isReloadingRef.current) {
                     // Previous reload is still in flight; defer next tick
-                    scheduleFallbackPoll(3500);
+                    scheduleFallbackPoll(5000);
                     return;
                 }
 
+                lastSyncAt = Date.now();
                 isReloadingRef.current = true;
                 router.reload({
                     only: getPollKeys(),
@@ -218,8 +243,7 @@ export const useRealtime = () => {
                     onFinish: () => {
                         isReloadingRef.current = false;
                         if (!isDisposed) {
-                            const nextDelay = isDegradedRef.current ? 18000 : 5000;
-                            scheduleFallbackPoll(nextDelay);
+                            scheduleFallbackPoll(getBasePollIntervalMs());
                         }
                     },
                 });
@@ -228,8 +252,7 @@ export const useRealtime = () => {
 
         const startFallbackPolling = () => {
             if (fallbackPollTimeout) return;
-            const initialDelay = isDegradedRef.current ? 18000 : 5000;
-            scheduleFallbackPoll(initialDelay);
+            scheduleFallbackPoll(getBasePollIntervalMs());
         };
 
         const stopFallbackPolling = () => {
