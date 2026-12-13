@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { router, usePage } from '@inertiajs/react';
-import { supabase } from '@/utils/supabase';
+import { getSupabaseClient } from '@/utils/supabase';
 import { useToast } from '@/Components/ToastContext';
 import useNetworkStatus from '@/hooks/useNetworkStatus';
 
@@ -262,7 +262,26 @@ export const useRealtime = () => {
             }
         };
 
-        if (supabase) {
+        let activeSupabaseClient = null;
+
+        // Always run fallback polling: production database mutations commit to Neon PostgreSQL
+        startFallbackPolling();
+
+        // Visibility / focus event listener for immediate sync (throttled inside executeSync)
+        const handleFocusSync = () => {
+            if (typeof document !== 'undefined' && !document.hidden && typeof navigator !== 'undefined' && navigator.onLine) {
+                executeSync();
+                startFallbackPolling();
+            }
+        };
+        window.addEventListener('focus', handleFocusSync);
+        document.addEventListener('visibilitychange', handleFocusSync);
+
+        // Lazily initialize optional Supabase Realtime channels ONLY if a valid JWT key is configured
+        getSupabaseClient().then((supabase) => {
+            if (!supabase || isDisposed) return;
+            activeSupabaseClient = supabase;
+
             // Notification Listener for User directly
             notificationChannel = supabase
                 .channel(`notifications:notifiable_id=eq.${user.id}`)
@@ -275,8 +294,8 @@ export const useRealtime = () => {
                         filter: `notifiable_id=eq.${user.id}`,
                     },
                     (payload) => {
-                        const notifData = typeof payload.new.data === 'string' 
-                            ? JSON.parse(payload.new.data) 
+                        const notifData = typeof payload.new.data === 'string'
+                            ? JSON.parse(payload.new.data)
                             : payload.new.data;
 
                         const notifType = notifData?.type;
@@ -295,16 +314,13 @@ export const useRealtime = () => {
                                 return;
                             }
                         }
-                        
-                        executeSync();
+
+                        executeSync(true);
                         window.dispatchEvent(new CustomEvent('new-notification', { detail: payload.new }));
                     }
                 )
                 .subscribe((status) => {
-                    if (status === 'SUBSCRIBED') {
-                        // Do not shut down fallback polling when Supabase connects:
-                        // production mutations live in Neon PostgreSQL.
-                    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+                    if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
                         startFallbackPolling();
                     }
                 });
@@ -323,8 +339,8 @@ export const useRealtime = () => {
                             filter: `notifiable_id=eq.${effectiveSellerId}`,
                         },
                         (payload) => {
-                            const notifData = typeof payload.new.data === 'string' 
-                                ? JSON.parse(payload.new.data) 
+                            const notifData = typeof payload.new.data === 'string'
+                                ? JSON.parse(payload.new.data)
                                 : payload.new.data;
 
                             const notifType = notifData?.type;
@@ -342,8 +358,8 @@ export const useRealtime = () => {
                                     return;
                                 }
                             }
-                            
-                            executeSync();
+
+                            executeSync(true);
                             window.dispatchEvent(new CustomEvent('new-notification', { detail: payload.new }));
                         }
                     )
@@ -421,7 +437,7 @@ export const useRealtime = () => {
                             schema: 'public',
                             table: 'platform_activities',
                         },
-                        (payload) => {
+                        () => {
                             router.reload({
                                 only: ['logs', 'adminStats'],
                                 preserveScroll: true,
@@ -430,51 +446,21 @@ export const useRealtime = () => {
                     )
                     .subscribe();
             }
+        });
 
-            // Always run fallback polling alongside Supabase: production database mutations commit to Neon PostgreSQL
-            startFallbackPolling();
-
-            // Visibility / focus event listener for immediate sync
-            const handleFocusSync = () => {
-                if (typeof document !== 'undefined' && !document.hidden && typeof navigator !== 'undefined' && navigator.onLine) {
-                    executeSync();
-                    startFallbackPolling();
-                }
-            };
-            window.addEventListener('focus', handleFocusSync);
-            document.addEventListener('visibilitychange', handleFocusSync);
-
-            return () => {
-                isDisposed = true;
-                isReloadingRef.current = false;
-                window.removeEventListener('focus', handleFocusSync);
-                document.removeEventListener('visibilitychange', handleFocusSync);
-                if (notificationChannel) supabase.removeChannel(notificationChannel);
-                if (sellerNotificationChannel) supabase.removeChannel(sellerNotificationChannel);
-                if (orderChannel) supabase.removeChannel(orderChannel);
-                if (buyerOrderChannel) supabase.removeChannel(buyerOrderChannel);
-                if (adminChannel) supabase.removeChannel(adminChannel);
-                stopFallbackPolling();
-            };
-        } else {
-            startFallbackPolling();
-
-            const handleFocusSync = () => {
-                if (typeof document !== 'undefined' && !document.hidden && typeof navigator !== 'undefined' && navigator.onLine) {
-                    executeSync();
-                    startFallbackPolling();
-                }
-            };
-            window.addEventListener('focus', handleFocusSync);
-            document.addEventListener('visibilitychange', handleFocusSync);
-
-            return () => {
-                isDisposed = true;
-                isReloadingRef.current = false;
-                window.removeEventListener('focus', handleFocusSync);
-                document.removeEventListener('visibilitychange', handleFocusSync);
-                stopFallbackPolling();
-            };
-        }
+        return () => {
+            isDisposed = true;
+            isReloadingRef.current = false;
+            window.removeEventListener('focus', handleFocusSync);
+            document.removeEventListener('visibilitychange', handleFocusSync);
+            if (activeSupabaseClient) {
+                if (notificationChannel) activeSupabaseClient.removeChannel(notificationChannel);
+                if (sellerNotificationChannel) activeSupabaseClient.removeChannel(sellerNotificationChannel);
+                if (orderChannel) activeSupabaseClient.removeChannel(orderChannel);
+                if (buyerOrderChannel) activeSupabaseClient.removeChannel(buyerOrderChannel);
+                if (adminChannel) activeSupabaseClient.removeChannel(adminChannel);
+            }
+            stopFallbackPolling();
+        };
     }, [user?.id, auth?.effectiveSellerId]);
 };

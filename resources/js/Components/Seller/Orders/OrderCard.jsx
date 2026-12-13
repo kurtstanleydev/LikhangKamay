@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, lazy, Suspense } from "react";
 import { motion } from "framer-motion";
 import { Check, Clock, Printer, MessageCircle, MapPin, Route, Activity, X } from "lucide-react";
 import BuyerAvatar from "@/Components/Seller/Orders/BuyerAvatar";
@@ -9,9 +9,10 @@ import OrderPricingCard from "@/Components/Seller/Orders/OrderPricingCard";
 import OrderCourierTracking from "@/Components/Seller/Orders/OrderCourierTracking";
 import OrderIssueBanner from "@/Components/Seller/Orders/OrderIssueBanner";
 import FulfillmentActionGroup from "@/Components/Seller/Orders/FulfillmentActionGroup";
-import OrderRoutePreview from "@/Components/Seller/Orders/OrderRoutePreview";
 import Modal from "@/Components/Modal";
 import { sellerIssueSummary, timelineSourceTone, formatTimelineStamp } from "@/utils/orderHelpers";
+
+const OrderRoutePreview = lazy(() => import("@/Components/Seller/Orders/OrderRoutePreview"));
 
 /**
  * Polished Variant 1: Clean Action Console
@@ -275,16 +276,18 @@ export default function OrderCard({
 
             {/* Route Map Modal */}
             {showRouteModal && (
-                <OrderRoutePreview
-                    isOpen={showRouteModal}
-                    order={order}
-                    onClose={() => setShowRouteModal(false)}
-                    sellerCoordinates={{
-                        lat: order.artisan?.latitude,
-                        lng: order.artisan?.longitude,
-                    }}
-                    sellerAddress={order.artisan?.address || order.artisan?.city || "Artisan Studio"}
-                />
+                <Suspense fallback={null}>
+                    <OrderRoutePreview
+                        isOpen={showRouteModal}
+                        order={order}
+                        onClose={() => setShowRouteModal(false)}
+                        sellerCoordinates={{
+                            lat: order.artisan?.latitude,
+                            lng: order.artisan?.longitude,
+                        }}
+                        sellerAddress={order.artisan?.address || order.artisan?.city || "Artisan Studio"}
+                    />
+                </Suspense>
             )}
 
             {/* Dedicated Activity Timeline Modal */}

@@ -10,7 +10,6 @@ import { useDriverTelemetry } from "@/hooks/useDriverTelemetry";
 // Subcomponents under resources/js/Components/Staff/Driver/
 import ActiveDeliveryCard from "@/Components/Staff/Driver/ActiveDeliveryCard";
 import DeliveryProofModal from "@/Components/Staff/Driver/DeliveryProofModal";
-import DeliveryRouteMapModal from "@/Components/Staff/Driver/DeliveryRouteMapModal";
 import DriverVehicleVerifyModal from "@/Components/Staff/Driver/DriverVehicleVerifyModal";
 import DriverProfileSidebar, { renderVehicleIcon } from "@/Components/Staff/Driver/DriverProfileSidebar";
 import CompletedDeliveriesList from "@/Components/Staff/Driver/CompletedDeliveriesList";
@@ -19,6 +18,7 @@ import RouteSequencerBar from "@/Components/Staff/Driver/RouteSequencerBar";
 import { copyToClipboard } from "@/utils/clipboard";
 
 const StaffClockInModal = lazy(() => import("@/Components/Staff/Dashboard/StaffClockInModal"));
+const DeliveryRouteMapModal = lazy(() => import("@/Components/Staff/Driver/DeliveryRouteMapModal"));
 
 export default function DriverDeliveries({
     auth,
@@ -459,13 +459,17 @@ export default function DriverDeliveries({
                 isSubmitting={isSubmitting}
             />
 
-            {/* MODAL 2: Interactive Delivery Route Map */}
-            <DeliveryRouteMapModal
-                isOpen={Boolean(routeMapDelivery)}
-                onClose={() => setRouteMapDelivery(null)}
-                delivery={routeMapDelivery}
-                shopName={shopName}
-            />
+            {/* MODAL 2: Interactive Delivery Route Map (lazy-loaded when opened) */}
+            {Boolean(routeMapDelivery) && (
+                <Suspense fallback={null}>
+                    <DeliveryRouteMapModal
+                        isOpen={Boolean(routeMapDelivery)}
+                        onClose={() => setRouteMapDelivery(null)}
+                        delivery={routeMapDelivery}
+                        shopName={shopName}
+                    />
+                </Suspense>
+            )}
 
             {/* MODAL 3: View POD Photo Thumbnail */}
             <DriverPhotoViewerModal

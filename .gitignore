@@ -74,3 +74,6 @@ remove_badges*
 
 # Git Worktree Redesign Variants
 /.worktrees/
+
+# E2E Audit Screenshot Outputs
+/tests/e2e/production_audit/screenshots/*.png

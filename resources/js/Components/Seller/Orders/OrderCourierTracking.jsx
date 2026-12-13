@@ -1,8 +1,9 @@
-import React, { useState } from "react";
-import { Truck, ExternalLink, Map, X } from "lucide-react";
+import React, { useState, lazy, Suspense } from "react";
+import { Truck, ExternalLink, Map, X, Loader2 } from "lucide-react";
 import { sellerCourierTrackingState } from "@/utils/orderHelpers";
-import BuyerDeliveryTrackingMap from "@/Components/Consumer/Buyer/MyOrders/BuyerDeliveryTrackingMap";
 import Modal from "@/Components/Modal";
+
+const BuyerDeliveryTrackingMap = lazy(() => import("@/Components/Consumer/Buyer/MyOrders/BuyerDeliveryTrackingMap"));
 
 /**
  * Minimalist & Straightforward Courier Tracking
@@ -94,7 +95,16 @@ export default function OrderCourierTracking({ order, role = "seller" }) {
                         </div>
 
                         <div className="overflow-hidden rounded-xl border border-stone-200">
-                            <BuyerDeliveryTrackingMap order={order} delivery={order.delivery} role={role} />
+                            <Suspense
+                                fallback={
+                                    <div className="h-[320px] bg-stone-50 flex items-center justify-center gap-2 text-xs font-semibold text-stone-500">
+                                        <Loader2 size={16} className="animate-spin text-clay-600" />
+                                        <span>Loading tracking map...</span>
+                                    </div>
+                                }
+                            >
+                                <BuyerDeliveryTrackingMap order={order} delivery={order.delivery} role={role} />
+                            </Suspense>
                         </div>
                     </div>
                 </Modal>

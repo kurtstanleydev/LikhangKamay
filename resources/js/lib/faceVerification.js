@@ -1,5 +1,4 @@
-import * as faceapi from '@vladmandic/face-api';
-import { loadCachedFaceModels } from '@/lib/faceModelCache';
+import { getFaceApi, loadCachedFaceModels } from '@/lib/faceModelCache';
 
 /**
  * Compute Euclidean distance between two 128-D face descriptors.
@@ -104,6 +103,7 @@ export async function extractImageFaceDescriptor(fileOrUrl) {
         return { idFaceDetected: false, descriptor: null, unsupportedType: true };
     }
 
+    const faceapi = await getFaceApi();
     await loadCachedFaceModels('/models/face', { loadRecognitionNet: true });
 
     let objectUrl = null;

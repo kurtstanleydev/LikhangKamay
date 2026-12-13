@@ -1,5 +1,5 @@
 /* global route */
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useForm } from '@inertiajs/react';
 import {
     MapPin,
@@ -16,7 +16,8 @@ import {
 import { useToast } from '@/Components/ToastContext';
 import Modal from '@/Components/Modal';
 import InputError from '@/Components/InputError';
-import LocationPickerMap from './LocationPickerMap';
+
+const LocationPickerMap = lazy(() => import('./LocationPickerMap'));
 
 const RADIUS_PRESETS = [
     { meters: 50, label: '50m', desc: 'Studio' },
@@ -619,14 +620,23 @@ export default function WorkplaceLocationModal({
 
                             {/* Leaflet Map Frame */}
                             <div className="relative rounded-2xl overflow-hidden border border-stone-200/90 shadow-2xs h-[320px] sm:h-[360px] lg:h-[460px] bg-stone-100">
-                                <LocationPickerMap
-                                    latitude={data.latitude}
-                                    longitude={data.longitude}
-                                    radiusMeters={data.radius_meters}
-                                    isLocating={detectingGps}
-                                    height="100%"
-                                    className="w-full h-full"
-                                    onLocationSelect={async ({ latitude, longitude }) => {
+                                {isOpen && (
+                                    <Suspense
+                                        fallback={
+                                            <div className="h-full w-full flex items-center justify-center gap-2 text-xs font-semibold text-stone-500">
+                                                <Loader2 size={16} className="animate-spin text-clay-600" />
+                                                <span>Loading map...</span>
+                                            </div>
+                                        }
+                                    >
+                                        <LocationPickerMap
+                                            latitude={data.latitude}
+                                            longitude={data.longitude}
+                                            radiusMeters={data.radius_meters}
+                                            isLocating={detectingGps}
+                                            height="100%"
+                                            className="w-full h-full"
+                                            onLocationSelect={async ({ latitude, longitude }) => {
                                         setData((prev) => ({
                                             ...prev,
                                             latitude,
@@ -657,7 +667,9 @@ export default function WorkplaceLocationModal({
                                             // Silently ignore reverse geocode error
                                         }
                                     }}
-                                />
+                                        />
+                                    </Suspense>
+                                )}
 
                                 {/* Map Top Floating Guidance */}
                                 <div className="absolute top-2.5 left-2.5 right-2.5 z-[400] pointer-events-none">

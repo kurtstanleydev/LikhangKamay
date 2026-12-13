@@ -1,8 +1,24 @@
-import * as faceapi from '@vladmandic/face-api';
-
 const CACHE_NAME = 'face-api-weights-v1';
 
 let isMonkeyPatched = false;
+let faceApiPromise = null;
+let loadedFaceApi = null;
+
+/**
+ * Lazily load the heavy @vladmandic/face-api runtime only when biometric face analysis runs.
+ */
+export async function getFaceApi() {
+    if (loadedFaceApi) {
+        return loadedFaceApi;
+    }
+    if (!faceApiPromise) {
+        faceApiPromise = import('@vladmandic/face-api').then((mod) => {
+            loadedFaceApi = mod;
+            return mod;
+        });
+    }
+    return faceApiPromise;
+}
 
 /**
  * Custom fetch implementation that caches model files in window.caches (CacheStorage API).
@@ -46,6 +62,7 @@ export async function cachedModelFetch(url, init) {
  */
 export async function loadCachedFaceModels(modelsPath = '/models/face', options = {}) {
     const { loadRecognitionNet = false } = options || {};
+    const faceapi = await getFaceApi();
 
     if (!isMonkeyPatched && typeof window !== 'undefined' && typeof document !== 'undefined') {
         try {
@@ -92,10 +109,13 @@ export async function loadCachedFaceModels(modelsPath = '/models/face', options 
  * @returns {boolean}
  */
 export function areFaceModelsLoaded(includeRecognitionNet = false) {
-    const baseLoaded = Boolean(faceapi.nets.tinyFaceDetector.isLoaded && faceapi.nets.faceLandmark68TinyNet.isLoaded);
+    if (!loadedFaceApi) {
+        return false;
+    }
+    const baseLoaded = Boolean(loadedFaceApi.nets.tinyFaceDetector.isLoaded && loadedFaceApi.nets.faceLandmark68TinyNet.isLoaded);
     if (!includeRecognitionNet) {
         return baseLoaded;
     }
 
-    return baseLoaded && Boolean(faceapi.nets.faceRecognitionNet.isLoaded);
+    return baseLoaded && Boolean(loadedFaceApi.nets.faceRecognitionNet.isLoaded);
 }

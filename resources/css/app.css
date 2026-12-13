@@ -220,6 +220,27 @@ body.has-sticky-action-bar .mobile-dock {
     }
 }
 
+@keyframes toast-enter {
+    from {
+        opacity: 0;
+        transform: translateY(-10px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.animate-toast-enter {
+    animation: toast-enter 200ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animate-toast-enter {
+        animation: page-fade 140ms var(--ease-out) both;
+    }
+}
+
 @keyframes toast-shrink {
     from { transform: scaleX(1); }
     to { transform: scaleX(0); }

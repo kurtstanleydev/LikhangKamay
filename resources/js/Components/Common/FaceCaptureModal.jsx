@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import Modal from '@/Components/Modal';
-import LivenessFaceScanner from '@/Components/Staff/Dashboard/LivenessFaceScanner';
 import { ScanFace, X, Loader2, ShieldCheck } from 'lucide-react';
+
+const LivenessFaceScanner = lazy(() => import('@/Components/Staff/Dashboard/LivenessFaceScanner'));
 
 export default function FaceCaptureModal({
     show = false,
@@ -67,17 +68,26 @@ export default function FaceCaptureModal({
                             <p className="text-xs text-stone-500 mt-0.5">Saving your live face check securely.</p>
                         </div>
                     </div>
-                ) : (
+                ) : show ? (
                     <div className="rounded-2xl border border-stone-200 bg-white p-4">
-                        <LivenessFaceScanner
-                            computeDescriptor={computeDescriptor}
-                            onVerified={onVerified}
-                            fallbackLabel={fallbackLabel}
-                            onFallbackAction={handleFallback}
-                            completedSubtitle={completedSubtitle}
-                        />
+                        <Suspense
+                            fallback={
+                                <div className="py-10 flex flex-col items-center justify-center text-center space-y-2">
+                                    <Loader2 size={24} className="animate-spin text-clay-600" />
+                                    <p className="text-xs font-semibold text-stone-500">Loading camera check...</p>
+                                </div>
+                            }
+                        >
+                            <LivenessFaceScanner
+                                computeDescriptor={computeDescriptor}
+                                onVerified={onVerified}
+                                fallbackLabel={fallbackLabel}
+                                onFallbackAction={handleFallback}
+                                completedSubtitle={completedSubtitle}
+                            />
+                        </Suspense>
                     </div>
-                )}
+                ) : null}
 
                 {footerNote && (
                     <div className="flex items-center gap-2 text-[11px] text-stone-500 pt-1">

@@ -1,5 +1,4 @@
 import React, { createContext, forwardRef, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check, X, Info, AlertTriangle } from 'lucide-react';
 
 const ToastContext = createContext();
@@ -83,11 +82,9 @@ export function ToastProvider({ children }) {
                 aria-atomic="false"
                 className="pointer-events-none fixed top-3 inset-x-3 sm:inset-x-auto sm:top-6 sm:right-6 z-[300] flex max-w-full sm:max-w-md flex-col gap-2"
             >
-                <AnimatePresence mode="popLayout" initial={false}>
-                    {toasts.map((toast) => (
-                        <ToastItem key={toast.id} toast={toast} onRemove={removeToast} />
-                    ))}
-                </AnimatePresence>
+                {toasts.map((toast) => (
+                    <ToastItem key={toast.id} toast={toast} onRemove={removeToast} />
+                ))}
             </div>
         </ToastContext.Provider>
     );
@@ -125,8 +122,9 @@ const STATUS_CONFIG = {
 };
 
 const ToastItem = forwardRef(function ToastItem({ toast, onRemove }, ref) {
-    const shouldReduceMotion = useReducedMotion();
     const [isPaused, setIsPaused] = useState(false);
+    const [dragOffsetX, setDragOffsetX] = useState(0);
+    const dragStartXRef = useRef(null);
     const remainingRef = useRef(toast.duration);
     const startedAtRef = useRef(0);
     const timerRef = useRef(null);
@@ -187,36 +185,47 @@ const ToastItem = forwardRef(function ToastItem({ toast, onRemove }, ref) {
         dismiss();
     };
 
+    const handlePointerDown = (e) => {
+        if (e.target.closest('button')) return;
+        dragStartXRef.current = e.clientX;
+        setIsPaused(true);
+    };
+
+    const handlePointerMove = (e) => {
+        if (dragStartXRef.current === null) return;
+        const delta = e.clientX - dragStartXRef.current;
+        setDragOffsetX(Math.max(-16, Math.min(200, delta)));
+    };
+
+    const handlePointerEnd = () => {
+        if (dragStartXRef.current === null) return;
+        dragStartXRef.current = null;
+        if (dragOffsetX > 72) {
+            dismiss();
+        } else {
+            setDragOffsetX(0);
+            setIsPaused(false);
+        }
+    };
+
     const config = STATUS_CONFIG[toast.type] || STATUS_CONFIG.info;
 
     return (
-        <motion.div
+        <div
             ref={ref}
-            layout={!shouldReduceMotion}
-            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -12, scale: 0.96 }}
-            animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.95 }}
-            transition={{
-                duration: shouldReduceMotion ? 0.14 : 0.22,
-                ease: [0.23, 1, 0.32, 1],
-            }}
-            drag={shouldReduceMotion ? false : 'x'}
-            dragConstraints={{ left: -16, right: 200 }}
-            dragElastic={0.18}
-            onDragStart={() => setIsPaused(true)}
-            onDragEnd={(_, info) => {
-                if (info.offset.x > 72 || info.velocity.x > 320) {
-                    dismiss();
-                } else {
-                    setIsPaused(false);
-                }
-            }}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerEnd}
+            onPointerCancel={handlePointerEnd}
             onMouseEnter={() => setIsPaused(true)}
-            onMouseLeave={() => setIsPaused(false)}
+            onMouseLeave={() => {
+                if (dragStartXRef.current === null) setIsPaused(false);
+            }}
             onFocus={() => setIsPaused(true)}
             onBlur={() => setIsPaused(false)}
             role="status"
-            className="pointer-events-auto relative flex items-center gap-2.5 sm:gap-3 rounded-xl sm:rounded-2xl p-2.5 sm:px-4 sm:py-3 bg-white/98 border border-stone-200/90 text-stone-900 shadow-xl shadow-stone-900/10 backdrop-blur-xl ring-1 ring-black/5 overflow-hidden w-full sm:min-w-[320px] touch-pan-y select-none cursor-grab active:cursor-grabbing"
+            style={dragOffsetX !== 0 ? { transform: `translateX(${dragOffsetX}px)`, opacity: Math.max(0.25, 1 - dragOffsetX / 180) } : undefined}
+            className="animate-toast-enter pointer-events-auto relative flex items-center gap-2.5 sm:gap-3 rounded-xl sm:rounded-2xl p-2.5 sm:px-4 sm:py-3 bg-white/98 border border-stone-200/90 text-stone-900 shadow-xl shadow-stone-900/10 backdrop-blur-xl ring-1 ring-black/5 overflow-hidden w-full sm:min-w-[320px] touch-pan-y select-none cursor-grab active:cursor-grabbing transition-[transform,opacity] duration-150"
         >
             <div className={`shrink-0 w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl flex items-center justify-center ${config.iconBg}`}>
                 {config.icon}
@@ -261,6 +270,6 @@ const ToastItem = forwardRef(function ToastItem({ toast, onRemove }, ref) {
                     }}
                 />
             </div>
-        </motion.div>
+        </div>
     );
 });

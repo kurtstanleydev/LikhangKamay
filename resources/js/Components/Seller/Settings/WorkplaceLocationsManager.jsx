@@ -1,11 +1,12 @@
 /* global route */
-import React, { useState } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import { router } from '@inertiajs/react';
-import { MapPin, Plus, Trash2, Edit3, Mail } from 'lucide-react';
+import { MapPin, Plus, Trash2, Edit3, Mail, Loader2 } from 'lucide-react';
 import { useToast } from '@/Components/ToastContext';
 import { useConfirm } from '@/hooks/useConfirm';
-import LocationPickerMap from './LocationPickerMap';
 import WorkplaceLocationModal from './WorkplaceLocationModal';
+
+const LocationPickerMap = lazy(() => import('./LocationPickerMap'));
 
 export default function WorkplaceLocationsManager({ locations = [], canEdit = true }) {
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -116,13 +117,22 @@ export default function WorkplaceLocationsManager({ locations = [], canEdit = tr
                             </div>
 
                             {/* Compact Read-Only Map Preview */}
-                            <LocationPickerMap
-                                latitude={loc.latitude}
-                                longitude={loc.longitude}
-                                radiusMeters={loc.radius_meters}
-                                readOnly
-                                height="150px"
-                            />
+                            <Suspense
+                                fallback={
+                                    <div className="h-[150px] rounded-xl border border-stone-200 bg-stone-100 flex items-center justify-center gap-2 text-xs font-semibold text-stone-500">
+                                        <Loader2 size={14} className="animate-spin text-clay-600" />
+                                        <span>Loading map...</span>
+                                    </div>
+                                }
+                            >
+                                <LocationPickerMap
+                                    latitude={loc.latitude}
+                                    longitude={loc.longitude}
+                                    radiusMeters={loc.radius_meters}
+                                    readOnly
+                                    height="150px"
+                                />
+                            </Suspense>
 
                             {/* Staff Verification Security Badge */}
                             <div className="flex items-center justify-between text-xs bg-emerald-50/80 border border-emerald-200/80 rounded-xl px-3 py-2">

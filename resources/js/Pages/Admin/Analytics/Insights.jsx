@@ -1,5 +1,5 @@
 /* global route */
-import React, { useState, useMemo, lazy, Suspense } from 'react';
+import React, { useState, useMemo, useEffect, lazy, Suspense } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import {
     AlertTriangle, Users, ShoppingBag, 
@@ -15,7 +15,7 @@ import ErrorBoundary from '@/Components/ErrorBoundary';
 
 const AdminGmvChart = lazy(() => import('@/Components/Admin/Analytics/AdminGmvChart'));
 const AdminCategoryPieChart = lazy(() => import('@/Components/Admin/Analytics/AdminCategoryPieChart'));
-import AdminPrintReportView from '@/Components/Admin/Analytics/AdminPrintReportView';
+const AdminPrintReportView = lazy(() => import('@/Components/Admin/Analytics/AdminPrintReportView'));
 
 // Earthy & Premium Palette
 const PIE_COLORS = ['#c07251', '#d97706', '#10b981', '#78716c', '#a8a29e', '#d6d3d1'];
@@ -32,6 +32,19 @@ export default function Insights({
     const [chartFilter, setChartFilter] = useState('Monthly');
     const [reengagingId, setReengagingId] = useState(null);
     const [contactedIds, setContactedIds] = useState(new Set());
+    const [isPrintReportReady, setIsPrintReportReady] = useState(false);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const handleBeforePrint = () => setIsPrintReportReady(true);
+        window.addEventListener('beforeprint', handleBeforePrint);
+        return () => window.removeEventListener('beforeprint', handleBeforePrint);
+    }, []);
+
+    const handlePrintReport = () => {
+        setIsPrintReportReady(true);
+        setTimeout(() => window.print(), 250);
+    };
 
     const handleReengageArtisan = async (artisan) => {
         if (reengagingId) return;
@@ -74,7 +87,7 @@ export default function Insights({
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-2xl border border-stone-200/80 shadow-2xs print:hidden mb-6">
                 <h2 className="text-sm font-bold text-stone-900">Platform Analytics & Insights</h2>
                 <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-                    <ExportButton onClick={() => setTimeout(() => window.print(), 150)} icon={Printer} variant="secondary" className="h-[38px] min-h-[38px] px-3.5 rounded-xl shadow-2xs font-bold text-xs">
+                    <ExportButton onClick={handlePrintReport} icon={Printer} variant="secondary" className="h-[38px] min-h-[38px] px-3.5 rounded-xl shadow-2xs font-bold text-xs">
                         <span className="hidden sm:inline">Print Report</span>
                         <span className="sm:hidden">Print</span>
                     </ExportButton>
@@ -546,17 +559,21 @@ export default function Insights({
             </div>
         </div>
 
-        {/* Dedicated Executive Print Report (Standard 2-Page Layout) */}
-        <AdminPrintReportView
-            transactions={transactions}
-            churn={churn}
-            categories={categories}
-            health={health}
-            topArtisans={topArtisans}
-            chartFilter={chartFilter}
-            currentChartData={currentChartData}
-            pieData={pieData}
-        />
+        {/* Dedicated Executive Print Report (Standard 2-Page Layout — lazy-loaded on print) */}
+        {isPrintReportReady && (
+            <Suspense fallback={null}>
+                <AdminPrintReportView
+                    transactions={transactions}
+                    churn={churn}
+                    categories={categories}
+                    health={health}
+                    topArtisans={topArtisans}
+                    chartFilter={chartFilter}
+                    currentChartData={currentChartData}
+                    pieData={pieData}
+                />
+            </Suspense>
+        )}
         </>
     );
 }

@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { MapPin, Loader2, ShieldAlert, AlertTriangle, RefreshCw, CheckCircle2, Navigation, ShieldCheck } from 'lucide-react';
-import StaffGeofenceMap from '../StaffGeofenceMap';
+
+const StaffGeofenceMap = lazy(() => import('../StaffGeofenceMap'));
 
 export default function ClockInGeofenceCard({
     activeMobileTab,
@@ -33,17 +34,26 @@ export default function ClockInGeofenceCard({
 
             {/* Read-Only Visual Geofence Map Feedback */}
             {isLocationVerified && workplaceLat !== undefined && workplaceLat !== null ? (
-                <StaffGeofenceMap
-                    workplaceLat={workplaceLat}
-                    workplaceLng={workplaceLng}
-                    radiusMeters={radiusLimit}
-                    staffLat={location.lat}
-                    staffLng={location.lng}
-                    distanceMeters={distanceMeters}
-                    isWithin={isWithinGeofence}
-                    locationName={locationName}
-                    height="160px"
-                />
+                <Suspense
+                    fallback={
+                        <div className="h-[160px] rounded-2xl border border-stone-200 bg-stone-50 flex items-center justify-center gap-2 text-xs font-semibold text-stone-500">
+                            <Loader2 size={16} className="animate-spin text-clay-600" />
+                            <span>Loading store map...</span>
+                        </div>
+                    }
+                >
+                    <StaffGeofenceMap
+                        workplaceLat={workplaceLat}
+                        workplaceLng={workplaceLng}
+                        radiusMeters={radiusLimit}
+                        staffLat={location.lat}
+                        staffLng={location.lng}
+                        distanceMeters={distanceMeters}
+                        isWithin={isWithinGeofence}
+                        locationName={locationName}
+                        height="160px"
+                    />
+                </Suspense>
             ) : (
                 <div className="h-[160px] rounded-2xl border border-stone-200 bg-stone-50 flex flex-col items-center justify-center p-4 text-center">
                     <Loader2 size={24} className="animate-spin text-clay-600 mb-2" />

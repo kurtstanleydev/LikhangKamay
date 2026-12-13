@@ -1,9 +1,10 @@
-import React, { useState, useMemo, useCallback } from 'react';
-import { Truck, Bike, Car, Motorbike, ExternalLink, ChevronDown, ChevronRight, Hash, AlertTriangle, Map, Phone, MessageSquare, PackageCheck, Check } from 'lucide-react';
+import React, { useState, useMemo, useCallback, lazy, Suspense } from 'react';
+import { Truck, Bike, Car, Motorbike, ExternalLink, ChevronDown, ChevronRight, Hash, AlertTriangle, Map, Phone, MessageSquare, PackageCheck, Check, Loader2 } from 'lucide-react';
 import { buyerCourierTrackingState, humanizeAddressType, buyerProofLabel } from '@/utils/orderHelpers';
-import BuyerDeliveryTrackingMap from './BuyerDeliveryTrackingMap';
 import { copyToClipboard } from '@/utils/clipboard';
 import { useToast } from '@/Components/ToastContext';
+
+const BuyerDeliveryTrackingMap = lazy(() => import('./BuyerDeliveryTrackingMap'));
 
 export function getVehicleIcon(vehicleType) {
     const raw = String(vehicleType || '').toLowerCase();
@@ -197,7 +198,16 @@ export default function CourierTrackingCard({ order, isExpanded: controlledExpan
                 <div className="px-2.5 pb-2.5 pt-0 space-y-2">
                     {/* Live Delivery Map */}
                     {isMapVisible ? (
-                        <BuyerDeliveryTrackingMap order={order} delivery={delivery} />
+                        <Suspense
+                            fallback={
+                                <div className="h-[240px] rounded-xl border border-stone-200 bg-stone-50 flex items-center justify-center gap-2 text-xs font-semibold text-stone-500">
+                                    <Loader2 size={16} className="animate-spin text-clay-600" />
+                                    <span>Loading delivery map...</span>
+                                </div>
+                            }
+                        >
+                            <BuyerDeliveryTrackingMap order={order} delivery={delivery} />
+                        </Suspense>
                     ) : (
                         /* Compact driver contact strip when map is hidden */
                         driverPhone ? (
