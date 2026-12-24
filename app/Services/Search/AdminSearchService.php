@@ -1,9 +1,6 @@
 <?php
-
 declare(strict_types=1);
-
 namespace App\Services\Search;
-
 use App\Models\Category;
 use App\Models\Dispute;
 use App\Models\EmailTemplate;
@@ -15,14 +12,8 @@ use App\Models\Product;
 use App\Models\ReviewDispute;
 use App\Models\SponsorshipRequest;
 use App\Models\User;
-
-class AdminSearchService
-{
-    /**
-     * Perform exhaustive admin-level multi-domain search.
-     */
-    public function search(string $query, string $like): array
-    {
+class AdminSearchService {
+    public function search(string $query, string $like): array {
         return array_merge(
             $this->searchAdminUsers($query, $like),
             $this->searchAdminOrders($query, $like),
@@ -37,15 +28,9 @@ class AdminSearchService
             $this->searchAdminActivities($query, $like)
         );
     }
-
-    public function searchAdminOrders(string $query, string $like): array
-    {
+    public function searchAdminOrders(string $query, string $like): array {
         $cleanSearch = preg_replace('/^ORD-/i', '', $query);
-
-        return Order::select([
-                'id', 'order_number', 'customer_name', 'total_amount', 'status', 
-                'payment_method', 'payment_status', 'shipping_address', 'tracking_number', 'artisan_id'
-            ])
+        return Order::select(['id', 'order_number', 'customer_name', 'total_amount', 'status', 'payment_method', 'payment_status', 'shipping_address', 'tracking_number', 'artisan_id'])
             ->where(function ($q) use ($query, $cleanSearch, $like) {
                 $q->where('order_number', $like, "%{$query}%")
                     ->orWhere('order_number', $like, "%{$cleanSearch}%")
@@ -62,11 +47,7 @@ class AdminSearchService
                         $artisanQuery->where('shop_name', $like, "%{$query}%")
                                      ->orWhere('name', $like, "%{$query}%");
                     });
-            })
-            ->with(['artisan:id,name,shop_name'])
-            ->limit(5)
-            ->get()
-            ->map(fn ($o) => [
+            })->with(['artisan:id,name,shop_name'])->limit(5)->get()->map(fn ($o) => [
                 'id' => "admin-order-{$o->id}",
                 'title' => "Order: {$o->order_number}",
                 'subtitle' => "₱" . number_format((float) $o->total_amount, 2) . " • Customer: {$o->customer_name} • Shop: " . ($o->artisan?->shop_name ?? $o->artisan?->name ?? 'Artisan') . " • Status: {$o->status}",
@@ -75,17 +56,10 @@ class AdminSearchService
                 'icon' => 'shopping-cart',
             ])->toArray();
     }
-
-    public function searchAdminActivities(string $query, string $like): array
-    {
+    public function searchAdminActivities(string $query, string $like): array {
         return PlatformActivity::select(['id', 'user_id', 'action', 'description', 'created_at'])
             ->where('description', $like, "%{$query}%")
-            ->orWhere('action', $like, "%{$query}%")
-            ->with(['user:id,name,email'])
-            ->latest()
-            ->limit(3)
-            ->get()
-            ->map(fn ($a) => [
+            ->orWhere('action', $like, "%{$query}%")->with(['user:id,name,email'])->latest()->limit(3)->get()->map(fn ($a) => [
                 'id' => "admin-log-{$a->id}",
                 'title' => "Audit: {$a->description}",
                 'subtitle' => "Actor: " . ($a->user?->name ?? 'System') . " • " . ($a->created_at ? $a->created_at->diffForHumans() : 'Recent'),
@@ -94,9 +68,7 @@ class AdminSearchService
                 'icon' => 'activity',
             ])->toArray();
     }
-
-    public function searchAdminUsers(string $query, string $like): array
-    {
+    public function searchAdminUsers(string $query, string $like): array {
         return User::select(['id', 'name', 'first_name', 'last_name', 'email', 'role', 'shop_name', 'artisan_status', 'premium_tier', 'banned_at'])
             ->where(function ($q) use ($query, $like) {
                 $q->where('name', $like, "%{$query}%")
@@ -110,7 +82,6 @@ class AdminSearchService
             ->get()
             ->map(function ($u) {
                 $isPendingArtisan = $u->role === 'artisan' && $u->artisan_status === 'pending';
-                
                 if ($isPendingArtisan) {
                     return [
                         'id' => "artisan-app-{$u->id}",
@@ -121,14 +92,12 @@ class AdminSearchService
                         'icon' => 'award',
                     ];
                 }
-
                 $roleLabel = match($u->role) {
                     'artisan' => "Shop: " . ($u->shop_name ?: $u->name) . " (" . ucfirst($u->premium_tier ?? 'free') . ")",
                     'super_admin', 'admin' => 'Administrator',
                     'staff' => 'Seller Staff',
                     default => 'Buyer Customer',
                 };
-
                 return [
                     'id' => "user-{$u->id}",
                     'title' => $u->name,
@@ -139,20 +108,14 @@ class AdminSearchService
                 ];
             })->toArray();
     }
-
-    public function searchAdminProducts(string $query, string $like): array
-    {
+    public function searchAdminProducts(string $query, string $like): array {
         return Product::select(['id', 'name', 'sku', 'price', 'stock', 'status', 'category', 'user_id'])
             ->where(function ($q) use ($query, $like) {
                 $q->where('name', $like, "%{$query}%")
                     ->orWhere('sku', $like, "%{$query}%")
                     ->orWhere('category', $like, "%{$query}%")
                     ->orWhere('description', $like, "%{$query}%");
-            })
-            ->with(['user:id,name,shop_name'])
-            ->limit(5)
-            ->get()
-            ->map(fn ($p) => [
+            })->with(['user:id,name,shop_name'])->limit(5)->get()->map(fn ($p) => [
                 'id' => "admin-prod-{$p->id}",
                 'title' => $p->name,
                 'subtitle' => "SKU: {$p->sku} • ₱" . number_format((float) $p->price, 2) . " • Shop: " . ($p->user?->shop_name ?? $p->user?->name ?? 'Artisan') . " • Status: {$p->status}",
@@ -161,9 +124,7 @@ class AdminSearchService
                 'icon' => 'package',
             ])->toArray();
     }
-
-    public function searchAdminDisputes(string $query, string $like): array
-    {
+    public function searchAdminDisputes(string $query, string $like): array {
         return Dispute::select(['id', 'order_id', 'reason', 'status', 'escalation_reason', 'created_at'])
             ->where(function ($q) use ($query, $like) {
                 $q->where('reason', $like, "%{$query}%")
@@ -176,11 +137,7 @@ class AdminSearchService
                                   ->orWhere('shop_name', $like, "%{$query}%");
                            });
                     });
-            })
-            ->with(['order:id,order_number,customer_name,artisan_id', 'order.artisan:id,name,shop_name'])
-            ->limit(4)
-            ->get()
-            ->map(fn ($d) => [
+            })->with(['order:id,order_number,customer_name,artisan_id', 'order.artisan:id,name,shop_name'])->limit(4)->get()->map(fn ($d) => [
                 'id' => "admin-disp-{$d->id}",
                 'title' => "Dispute: Order #" . ($d->order?->order_number ?? $d->order_id),
                 'subtitle' => "Reason: " . substr($d->reason, 0, 35) . "... • Status: " . ucfirst($d->status),
@@ -189,9 +146,7 @@ class AdminSearchService
                 'icon' => 'rotate-ccw',
             ])->toArray();
     }
-
-    public function searchAdminReviewDisputes(string $query, string $like): array
-    {
+    public function searchAdminReviewDisputes(string $query, string $like): array {
         return ReviewDispute::select(['id', 'review_id', 'seller_owner_id', 'status', 'reason', 'details', 'created_at'])
             ->where(function ($q) use ($query, $like) {
                 $q->where('reason', $like, "%{$query}%")
@@ -200,11 +155,7 @@ class AdminSearchService
                         $sq->where('name', $like, "%{$query}%")
                            ->orWhere('shop_name', $like, "%{$query}%");
                     });
-            })
-            ->with(['sellerOwner:id,name,shop_name', 'review:id,rating,product_id', 'review.product:id,name'])
-            ->limit(4)
-            ->get()
-            ->map(fn ($rd) => [
+            })->with(['sellerOwner:id,name,shop_name', 'review:id,rating,product_id', 'review.product:id,name'])->limit(4)->get()->map(fn ($rd) => [
                 'id' => "admin-rev-disp-{$rd->id}",
                 'title' => "Review Dispute #" . $rd->id . ": " . ($rd->review?->product?->name ?? 'Product'),
                 'subtitle' => "Shop: " . ($rd->sellerOwner?->shop_name ?? $rd->sellerOwner?->name ?? 'Artisan') . " • Reason: " . substr($rd->reason, 0, 30) . "... • Status: " . ucfirst($rd->status),
@@ -213,9 +164,7 @@ class AdminSearchService
                 'icon' => 'message-square',
             ])->toArray();
     }
-
-    public function searchAdminPayouts(string $query, string $like): array
-    {
+    public function searchAdminPayouts(string $query, string $like): array {
         return Payout::select(['id', 'user_id', 'amount', 'reference_number', 'payout_method', 'status', 'created_at'])
             ->where(function ($q) use ($query, $like) {
                 $q->where('reference_number', $like, "%{$query}%")
@@ -226,11 +175,7 @@ class AdminSearchService
                            ->orWhere('shop_name', $like, "%{$query}%")
                            ->orWhere('email', $like, "%{$query}%");
                     });
-            })
-            ->with(['user:id,name,shop_name'])
-            ->limit(4)
-            ->get()
-            ->map(fn ($p) => [
+            })->with(['user:id,name,shop_name'])->limit(4)->get()->map(fn ($p) => [
                 'id' => "admin-payout-{$p->id}",
                 'title' => "Payout: ₱" . number_format((float) $p->amount, 2) . " (" . ($p->reference_number ?: "Ref #{$p->id}") . ")",
                 'subtitle' => "Artisan: " . ($p->user?->shop_name ?? $p->user?->name ?? 'Artisan') . " • Method: {$p->payout_method} • Status: {$p->status}",
@@ -239,9 +184,7 @@ class AdminSearchService
                 'icon' => 'trending-up',
             ])->toArray();
     }
-
-    public function searchAdminSponsorships(string $query, string $like): array
-    {
+    public function searchAdminSponsorships(string $query, string $like): array {
         return SponsorshipRequest::select(['id', 'product_id', 'user_id', 'status', 'created_at'])
             ->whereHas('product', function($q) use ($query, $like) {
                 $q->where('name', $like, "%{$query}%");
@@ -249,11 +192,7 @@ class AdminSearchService
             ->orWhereHas('user', function($uq) use ($query, $like) {
                 $uq->where('name', $like, "%{$query}%")
                    ->orWhere('shop_name', $like, "%{$query}%");
-            })
-            ->with(['product:id,name', 'user:id,name,shop_name'])
-            ->limit(4)
-            ->get()
-            ->map(fn ($s) => [
+            })->with(['product:id,name', 'user:id,name,shop_name'])->limit(4)->get()->map(fn ($s) => [
                 'id' => "spons-{$s->id}",
                 'title' => "Sponsorship: " . ($s->product?->name ?? 'Product'),
                 'subtitle' => "Artisan: " . ($s->user?->shop_name ?? $s->user?->name ?? 'Artisan') . " • Status: " . ucfirst($s->status),
@@ -262,17 +201,12 @@ class AdminSearchService
                 'icon' => 'star',
             ])->toArray();
     }
-
-    public function searchAdminEmailTemplates(string $query, string $like): array
-    {
+    public function searchAdminEmailTemplates(string $query, string $like): array {
         return EmailTemplate::select(['id', 'name', 'subject', 'slug', 'category', 'is_active'])
             ->where('name', $like, "%{$query}%")
             ->orWhere('subject', $like, "%{$query}%")
             ->orWhere('slug', $like, "%{$query}%")
-            ->orWhere('category', $like, "%{$query}%")
-            ->limit(3)
-            ->get()
-            ->map(fn ($et) => [
+            ->orWhere('category', $like, "%{$query}%")->limit(3)->get()->map(fn ($et) => [
                 'id' => "admin-mail-{$et->id}",
                 'title' => "Email Template: {$et->name}",
                 'subtitle' => "Subject: {$et->subject} • Category: {$et->category}" . ($et->is_active ? ' • Active' : ' • Inactive'),
@@ -281,14 +215,9 @@ class AdminSearchService
                 'icon' => 'mail',
             ])->toArray();
     }
-
-    public function searchAdminCategories(string $query, string $like): array
-    {
+    public function searchAdminCategories(string $query, string $like): array {
         return Category::select(['id', 'name', 'slug'])
-            ->where('name', $like, "%{$query}%")
-            ->limit(3)
-            ->get()
-            ->map(fn ($c) => [
+            ->where('name', $like, "%{$query}%")->limit(3)->get()->map(fn ($c) => [
                 'id' => "admin-cat-{$c->id}",
                 'title' => "Taxonomy: {$c->name}",
                 'subtitle' => "Category Taxonomy & Marketplace Attribute",
@@ -297,15 +226,10 @@ class AdminSearchService
                 'icon' => 'folder',
             ])->toArray();
     }
-
-    public function searchAdminModeration(string $query, string $like): array
-    {
+    public function searchAdminModeration(string $query, string $like): array {
         return FlaggedContent::select(['id', 'reason', 'status', 'reportable_type', 'reportable_id', 'created_at'])
             ->where('reason', $like, "%{$query}%")
-            ->orWhere('status', $like, "%{$query}%")
-            ->limit(3)
-            ->get()
-            ->map(fn ($r) => [
+            ->orWhere('status', $like, "%{$query}%")->limit(3)->get()->map(fn ($r) => [
                 'id' => "admin-rep-{$r->id}",
                 'title' => "Flagged Content #{$r->id}: " . substr($r->reason, 0, 30) . "...",
                 'subtitle' => "Status: " . ucfirst($r->status) . " • Type: " . class_basename($r->reportable_type),

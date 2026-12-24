@@ -1,18 +1,13 @@
 <?php
-
 declare(strict_types=1);
-
 namespace App\Http\Controllers\Core;
-
 use App\Http\Controllers\Controller;
 use App\Models\PlatformPolicy;
 use App\Services\PolicyService;
 use Illuminate\Http\JsonResponse;
 use Inertia\Inertia;
 use Inertia\Response;
-
-class LegalPolicyController extends Controller
-{
+class LegalPolicyController extends Controller {
     private const TYPE_MAP = [
         'terms' => PlatformPolicy::TYPE_TERMS_OF_SERVICE,
         'terms_of_service' => PlatformPolicy::TYPE_TERMS_OF_SERVICE,
@@ -45,66 +40,25 @@ class LegalPolicyController extends Controller
         PlatformPolicy::TYPE_SUPPLIER_PRIVACY => PlatformPolicy::TYPE_SUPPLIER_PRIVACY,
         PlatformPolicy::TYPE_RETURN_REFUND => PlatformPolicy::TYPE_RETURN_REFUND,
     ];
-
-    public function __construct(
-        protected PolicyService $policyService
-    ) {}
-
-    public function terms(): Response
-    {
-        return Inertia::render('Consumer/Legal/TermsOfService', [
-            'policy' => $this->policyService->getSerializedActivePolicy(PlatformPolicy::TYPE_TERMS_OF_SERVICE),
-        ]);
+    public function __construct(protected PolicyService $policyService) {}
+    public function terms(): Response { return Inertia::render('Consumer/Legal/TermsOfService', ['policy' => $this->policyService->getSerializedActivePolicy(PlatformPolicy::TYPE_TERMS_OF_SERVICE)]); }
+    public function privacy(): Response { return Inertia::render('Consumer/Legal/GeneralPrivacy', ['policy' => $this->policyService->getSerializedActivePolicy(PlatformPolicy::TYPE_PRIVACY_POLICY)]); }
+    public function sellerAgreement(): Response {
+        return Inertia::render('Consumer/Legal/SellerAgreement', ['policy' => $this->policyService->getSerializedActivePolicy(PlatformPolicy::TYPE_SELLER_AGREEMENT)]);
     }
-
-    public function privacy(): Response
-    {
-        return Inertia::render('Consumer/Legal/GeneralPrivacy', [
-            'policy' => $this->policyService->getSerializedActivePolicy(PlatformPolicy::TYPE_PRIVACY_POLICY),
-        ]);
+    public function sellerPrivacy(): Response {
+        return Inertia::render('Consumer/Legal/SellerPrivacy', ['policy' => $this->policyService->getSerializedActivePolicy(PlatformPolicy::TYPE_SELLER_PRIVACY)]);
     }
-
-    public function sellerAgreement(): Response
-    {
-        return Inertia::render('Consumer/Legal/SellerAgreement', [
-            'policy' => $this->policyService->getSerializedActivePolicy(PlatformPolicy::TYPE_SELLER_AGREEMENT),
-        ]);
+    public function supplierAgreement(): Response {
+        return Inertia::render('Consumer/Legal/SellerAgreement', ['policy' => $this->policyService->getSerializedActivePolicy(PlatformPolicy::TYPE_SUPPLIER_AGREEMENT)]);
     }
-
-    public function sellerPrivacy(): Response
-    {
-        return Inertia::render('Consumer/Legal/SellerPrivacy', [
-            'policy' => $this->policyService->getSerializedActivePolicy(PlatformPolicy::TYPE_SELLER_PRIVACY),
-        ]);
+    public function supplierPrivacy(): Response {
+        return Inertia::render('Consumer/Legal/SellerPrivacy', ['policy' => $this->policyService->getSerializedActivePolicy(PlatformPolicy::TYPE_SUPPLIER_PRIVACY)]);
     }
-
-    public function supplierAgreement(): Response
-    {
-        return Inertia::render('Consumer/Legal/SellerAgreement', [
-            'policy' => $this->policyService->getSerializedActivePolicy(PlatformPolicy::TYPE_SUPPLIER_AGREEMENT),
-        ]);
-    }
-
-    public function supplierPrivacy(): Response
-    {
-        return Inertia::render('Consumer/Legal/SellerPrivacy', [
-            'policy' => $this->policyService->getSerializedActivePolicy(PlatformPolicy::TYPE_SUPPLIER_PRIVACY),
-        ]);
-    }
-
-    public function show(string $type): JsonResponse
-    {
+    public function show(string $type): JsonResponse {
         $normalizedType = self::TYPE_MAP[$type] ?? null;
-
-        if (!$normalizedType || !in_array($normalizedType, PlatformPolicy::ALL_TYPES, true)) {
-            return response()->json(['message' => 'Policy not found.'], 404);
-        }
-
+        if (!$normalizedType || !in_array($normalizedType, PlatformPolicy::ALL_TYPES, true)) { return response()->json(['message' => 'Policy not found.'], 404); }
         $policy = $this->policyService->getSerializedActivePolicy($normalizedType);
-
-        return response()->json([
-            'policy' => $policy,
-            'type' => $normalizedType,
-        ]);
+        return response()->json(['policy' => $policy, 'type' => $normalizedType]);
     }
 }

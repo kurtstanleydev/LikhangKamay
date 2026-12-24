@@ -1,26 +1,15 @@
 <?php
-
 namespace App\Mail;
-
 use App\Models\Order;
 use App\Services\EmailTemplateService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
-
-class RefundProcessed extends Mailable
-{
+class RefundProcessed extends Mailable {
     use Queueable, SerializesModels;
-
     public Order $order;
-
-    public function __construct(Order $order)
-    {
-        $this->order = $order;
-    }
-
-    public function build()
-    {
+    public function __construct(Order $order) { $this->order = $order; }
+    public function build() {
         return EmailTemplateService::apply(
             mailable: $this,
             slug: 'refund_processed',

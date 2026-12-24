@@ -1,9 +1,6 @@
 <?php
-
 declare(strict_types=1);
-
 namespace App\Services;
-
 use App\Models\Order;
 use App\Models\SellerLocation;
 use App\Models\SellerPickupSchedule;
@@ -11,52 +8,22 @@ use App\Models\User;
 use App\Support\StructuredAddress;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
-
-class PickupScheduleService
-{
-    /**
-     * Get or initialize effective pickup schedule for an artisan.
-     */
-    public function getEffectiveSchedule(?User $seller): SellerPickupSchedule
-    {
+class PickupScheduleService {
+    public function getEffectiveSchedule(?User $seller): SellerPickupSchedule {
         if (!$seller) {
             $schedule = new SellerPickupSchedule();
             $schedule->is_enabled = false;
             $schedule->operating_days = [];
             return $schedule;
         }
-
         return $seller->getPickupSchedule();
     }
-
-    /**
-     * Resolve the pickup location with structured snapshot data.
-     *
-     * @return array<string, mixed>|null
-     */
-    public function getResolvedLocation(?User $seller): ?array
-    {
-        if (!$seller) {
-            return null;
-        }
-
+    public function getResolvedLocation(?User $seller): ?array {
+        if (!$seller) { return null; }
         $schedule = $this->getEffectiveSchedule($seller);
-
-        /** @var SellerLocation|null $location */
         $location = null;
-
-        if ($schedule->pickup_location_id) {
-            $location = SellerLocation::where('id', $schedule->pickup_location_id)
-                ->where('user_id', $seller->id)
-                ->first();
-        }
-
-        if (!$location) {
-            $location = SellerLocation::where('user_id', $seller->id)
-                ->active()
-                ->first();
-        }
-
+        if ($schedule->pickup_location_id) { $location = SellerLocation::where('id', $schedule->pickup_location_id)->where('user_id', $seller->id)->first(); }
+        if (!$location) { $location = SellerLocation::where('user_id', $seller->id)->active()->first(); }
         if ($location) {
             return [
                 'id' => $location->id,
@@ -68,8 +35,6 @@ class PickupScheduleService
                 'source' => 'seller_location',
             ];
         }
-
-        // Fallback to seller primary address
         $defaultAddress = $seller->getDefaultAddress();
         if ($defaultAddress) {
             $formatted = StructuredAddress::formatPhilippineAddress([
@@ -79,7 +44,6 @@ class PickupScheduleService
                 'region' => $defaultAddress->region,
                 'postal_code' => $defaultAddress->postal_code,
             ]);
-
             return [
                 'id' => null,
                 'name' => $seller->shop_name ?: ($seller->name . "'s Studio"),
@@ -90,7 +54,6 @@ class PickupScheduleService
                 'source' => 'user_address',
             ];
         }
-
         $formattedShopAddress = StructuredAddress::formatPhilippineAddress([
             'street_address' => $seller->street_address,
             'barangay' => $seller->barangay,
@@ -98,7 +61,6 @@ class PickupScheduleService
             'region' => $seller->region,
             'postal_code' => $seller->zip_code,
         ]);
-
         return [
             'id' => null,
             'name' => $seller->shop_name ?: ($seller->name . "'s Studio"),
@@ -109,130 +71,70 @@ class PickupScheduleService
             'source' => 'shop_profile',
         ];
     }
-
-    /**
-     * Calculate earliest selectable pickup date respecting lead time and operating days.
-     */
-    public function calculateEarliestPickupDate(?User $seller, int $leadTimeDays = 0, ?Carbon $fromDate = null): Carbon
-    {
+    public function calculateEarliestPickupDate(?User $seller, int $leadTimeDays = 0, ?Carbon $fromDate = null): Carbon {
         $timezone = self::TIMEZONE;
         $current = $fromDate ? Carbon::parse($fromDate->toDateString(), $timezone)->startOfDay() : Carbon::now($timezone)->startOfDay();
-
-        if (!$seller) {
-            return $current->copy()->addDays(max(0, $leadTimeDays))->startOfDay();
-        }
-
+        if (!$seller) { return $current->copy()->addDays(max(0, $leadTimeDays))->startOfDay(); }
         $schedule = $this->getEffectiveSchedule($seller);
         $operatingDays = $schedule->getEffectiveOperatingDays();
-        if (empty($operatingDays) || !$schedule->is_enabled) {
-            return $current->copy()->addDays(max(0, $leadTimeDays))->startOfDay();
-        }
-
+        if (empty($operatingDays) || !$schedule->is_enabled) { return $current->copy()->addDays(max(0, $leadTimeDays))->startOfDay(); }
         if ($leadTimeDays <= 0) {
-            // If today is operating day and has slots remaining
             if ($schedule->isOperatingOnDay($current->dayOfWeekIso)) {
                 $todaySlots = $this->getAvailableSlotsForDate($seller, $current);
                 $hasAvailableSlot = collect($todaySlots)->contains('is_available', true);
-                if ($hasAvailableSlot) {
-                    return $current->startOfDay();
-                }
+                if ($hasAvailableSlot) { return $current->startOfDay(); }
             }
-
-            // Move to next operating day
             $next = $current->copy()->addDay()->startOfDay();
             $guard = 0;
-            while (!$schedule->isOperatingOnDay($next->dayOfWeekIso) && ++$guard < 365) {
-                $next->addDay();
-            }
-
+            while (!$schedule->isOperatingOnDay($next->dayOfWeekIso) && ++$guard < 365) { $next->addDay(); }
             return $next;
         }
-
-        // Advance by leadTimeDays operating days
         $target = $current->copy()->startOfDay();
         $daysAccumulated = 0;
         $guard = 0;
-
         while ($daysAccumulated < $leadTimeDays && ++$guard < 365) {
             $target->addDay();
-            if ($schedule->isOperatingOnDay($target->dayOfWeekIso)) {
-                $daysAccumulated++;
-            }
+            if ($schedule->isOperatingOnDay($target->dayOfWeekIso)) { $daysAccumulated++; }
         }
-
-        // Ensure target is an operating day
         $guard = 0;
-        while (!$schedule->isOperatingOnDay($target->dayOfWeekIso) && ++$guard < 365) {
-            $target->addDay();
-        }
-
+        while (!$schedule->isOperatingOnDay($target->dayOfWeekIso) && ++$guard < 365) { $target->addDay(); }
         return $target;
     }
-
     public const TIMEZONE = 'Asia/Manila';
-
-    /**
-     * Get slot availability for a specific date.
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    public function getAvailableSlotsForDate(?User $seller, Carbon|string $date): array
-    {
-        if (!$seller) {
-            return [];
-        }
-
+    public function getAvailableSlotsForDate(?User $seller, Carbon|string $date): array {
+        if (!$seller) { return []; }
         $timezone = self::TIMEZONE;
         $carbonDate = is_string($date)
             ? Carbon::parse($date, $timezone)->startOfDay()
             : Carbon::parse($date->toDateString(), $timezone)->startOfDay();
         $now = Carbon::now($timezone);
         $isToday = $carbonDate->isSameDay($now);
-
         $schedule = $this->getEffectiveSchedule($seller);
-
-        // Not an operating day
-        if (!$schedule->isOperatingOnDay($carbonDate->dayOfWeekIso)) {
-            return [];
-        }
-
-        // Active orders booked for this date
+        if (!$schedule->isOperatingOnDay($carbonDate->dayOfWeekIso)) { return []; }
         $bookedCounts = rescue(fn() => Order::query()
             ->where('artisan_id', $seller->id)
             ->whereDate('pickup_date', $carbonDate->toDateString())
             ->where('shipping_method', 'Pick Up')
-            ->whereNotIn('status', ['Cancelled', 'Rejected'])
-            ->select('pickup_time_slot', DB::raw('count(*) as aggregate'))
-            ->groupBy('pickup_time_slot')
-            ->pluck('aggregate', 'pickup_time_slot')
-            ->all(), []);
-
+            ->whereNotIn('status', ['Cancelled', 'Rejected'])->select('pickup_time_slot', DB::raw('count(*) as aggregate'))->groupBy('pickup_time_slot')->pluck('aggregate', 'pickup_time_slot')->all(), []);
         $slots = $schedule->getEffectiveTimeSlotsForDay($carbonDate->dayOfWeekIso);
         $results = [];
-
         foreach ($slots as $slot) {
             $slotId = (string) ($slot['id'] ?? uniqid('slot_'));
             $slotLabel = (string) ($slot['label'] ?? ($slot['start_time'] . ' - ' . $slot['end_time']));
             $maxCapacity = max(1, (int) ($slot['max_capacity'] ?? 5));
             $booked = (int) ($bookedCounts[$slotLabel] ?? ($bookedCounts[$slotId] ?? 0));
             $remaining = max(0, $maxCapacity - $booked);
-
             $isPast = false;
             if ($isToday && !empty($slot['end_time'])) {
                 try {
-                    $endTime = Carbon::createFromTimeString($slot['end_time'], $timezone)
-                        ->setDate($carbonDate->year, $carbonDate->month, $carbonDate->day);
-                    if ($now->greaterThanOrEqualTo($endTime)) {
-                        $isPast = true;
-                    }
+                    $endTime = Carbon::createFromTimeString($slot['end_time'], $timezone)->setDate($carbonDate->year, $carbonDate->month, $carbonDate->day);
+                    if ($now->greaterThanOrEqualTo($endTime)) { $isPast = true; }
                 } catch (\Throwable) {
                     $isPast = false;
                 }
             }
-
             $isFull = $remaining <= 0;
             $isAvailable = !$isPast && !$isFull;
-
             $results[] = [
                 'id' => $slotId,
                 'label' => $slotLabel,
@@ -246,17 +148,9 @@ class PickupScheduleService
                 'is_available' => $isAvailable,
             ];
         }
-
         return $results;
     }
-
-    /**
-     * Provide comprehensive pickup overview for the buyer checkout scheduler.
-     *
-     * @return array<string, mixed>
-     */
-    public function getScheduleOverviewForBuyer(?User $seller, int $leadTimeDays = 0, ?int $daysAhead = null): array
-    {
+    public function getScheduleOverviewForBuyer(?User $seller, int $leadTimeDays = 0, ?int $daysAhead = null): array {
         if (!$seller) {
             return [
                 'pickup_enabled' => false,
@@ -267,11 +161,9 @@ class PickupScheduleService
                 'days' => [],
             ];
         }
-
         try {
             $timezone = self::TIMEZONE;
             $schedule = $this->getEffectiveSchedule($seller);
-
             if (!$schedule->is_enabled) {
                 return [
                     'pickup_enabled' => false,
@@ -282,15 +174,12 @@ class PickupScheduleService
                     'days' => [],
                 ];
             }
-
             $effectiveDaysAhead = $daysAhead !== null ? max(1, $daysAhead) : (int) ($schedule->max_advance_days ?: 30);
             $location = $this->getResolvedLocation($seller);
             $earliestDate = $this->calculateEarliestPickupDate($seller, $leadTimeDays);
             $operatingDays = $schedule->getEffectiveOperatingDays();
-
             $days = [];
             $cursor = Carbon::now($timezone)->startOfDay();
-
             for ($i = 0; $i < $effectiveDaysAhead; $i++) {
                 $dateStr = $cursor->toDateString();
                 $dayOfWeek = $cursor->dayOfWeekIso;
@@ -299,7 +188,6 @@ class PickupScheduleService
                 $slots = $isOperating ? $this->getAvailableSlotsForDate($seller, $cursor) : [];
                 $hasAvailableSlot = collect($slots)->contains('is_available', true);
                 $isSelectable = $isOperating && !$isBeforeEarliest && $hasAvailableSlot;
-
                 $statusReason = '';
                 if (!$isOperating) {
                     $statusReason = 'Shop closed';
@@ -308,7 +196,6 @@ class PickupScheduleService
                 } elseif (!$hasAvailableSlot) {
                     $statusReason = 'Fully booked';
                 }
-
                 $days[] = [
                     'date' => $dateStr,
                     'year' => (int) $cursor->format('Y'),
@@ -325,10 +212,8 @@ class PickupScheduleService
                     'status_reason' => $statusReason,
                     'slots' => $slots,
                 ];
-
                 $cursor->addDay();
             }
-
             return [
                 'pickup_enabled' => true,
                 'seller_id' => $seller->id,
@@ -353,29 +238,14 @@ class PickupScheduleService
             ];
         }
     }
-
-    /**
-     * Validate requested pickup date and slot.
-     *
-     * @return array{valid: bool, error: string|null, slot: array<string, mixed>|null}
-     */
-    public function validateSlotSelection(?User $seller, string $dateString, string $slotIdentifier, int $leadTimeDays = 0): array
-    {
-        if (!$seller) {
-            return [
-                'valid' => false,
-                'error' => 'Workshop pickup is unavailable for this artisan.',
-                'slot' => null,
-            ];
-        }
+    public function validateSlotSelection(?User $seller, string $dateString, string $slotIdentifier, int $leadTimeDays = 0): array {
+        if (!$seller) { return ['valid' => false, 'error' => 'Workshop pickup is unavailable for this artisan.', 'slot' => null]; }
         $timezone = self::TIMEZONE;
-
         try {
             $date = Carbon::parse($dateString, $timezone)->startOfDay();
         } catch (\Throwable) {
             return ['valid' => false, 'error' => 'Invalid pickup date selected.', 'slot' => null];
         }
-
         $earliest = $this->calculateEarliestPickupDate($seller, $leadTimeDays);
         if ($date->lessThan($earliest)) {
             return [
@@ -384,7 +254,6 @@ class PickupScheduleService
                 'slot' => null,
             ];
         }
-
         $schedule = $this->getEffectiveSchedule($seller);
         $maxAdvance = (int) ($schedule->max_advance_days ?: 30);
         $latest = Carbon::now($timezone)->startOfDay()->addDays($maxAdvance);
@@ -395,52 +264,24 @@ class PickupScheduleService
                 'slot' => null,
             ];
         }
-
         $slots = $this->getAvailableSlotsForDate($seller, $date);
         $matched = null;
-
         foreach ($slots as $slot) {
             if ($slot['id'] === $slotIdentifier || $slot['label'] === $slotIdentifier) {
                 $matched = $slot;
                 break;
             }
         }
-
-        if (!$matched) {
-            return ['valid' => false, 'error' => 'Selected pickup time slot does not exist.', 'slot' => null];
-        }
-
-        if ($matched['is_past']) {
-            return ['valid' => false, 'error' => 'Selected pickup time slot has already passed.', 'slot' => null];
-        }
-
-        if ($matched['is_full']) {
-            return ['valid' => false, 'error' => 'Selected pickup time slot is fully booked. Please choose another slot.', 'slot' => null];
-        }
-
+        if (!$matched) { return ['valid' => false, 'error' => 'Selected pickup time slot does not exist.', 'slot' => null]; }
+        if ($matched['is_past']) { return ['valid' => false, 'error' => 'Selected pickup time slot has already passed.', 'slot' => null]; }
+        if ($matched['is_full']) { return ['valid' => false, 'error' => 'Selected pickup time slot is fully booked. Please choose another slot.', 'slot' => null]; }
         return ['valid' => true, 'error' => null, 'slot' => $matched];
     }
-
-    /**
-     * Generate secure 4-digit numeric pickup PIN.
-     */
-    public function generatePickupPin(): string
-    {
-        return str_pad((string) random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
-    }
-
-    /**
-     * Verify buyer PIN for order handoff.
-     */
-    public function verifyPickupPin(Order $order, string $inputPin): bool
-    {
+    public function generatePickupPin(): string { return str_pad((string) random_int(1000, 9999), 4, '0', STR_PAD_LEFT); }
+    public function verifyPickupPin(Order $order, string $inputPin): bool {
         $actualPin = trim((string) ($order->pickup_pin ?? ''));
         $testedPin = trim($inputPin);
-
-        if ($actualPin === '' || $testedPin === '') {
-            return false;
-        }
-
+        if ($actualPin === '' || $testedPin === '') { return false; }
         return hash_equals($actualPin, $testedPin);
     }
 }

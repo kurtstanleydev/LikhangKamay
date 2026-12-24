@@ -1,9 +1,6 @@
 <?php
-
 namespace App\Http\Controllers\Seller;
-
 use App\Http\Controllers\Controller;
-
 use App\Http\Controllers\Concerns\InteractsWithSellerContext;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -13,39 +10,23 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Cache;
 use App\Services\Analytics\ShopAnalyticsMetricsService;
-
-class DashboardController extends Controller
-{
+class DashboardController extends Controller {
     use InteractsWithSellerContext;
-
-    public function index(Request $request, ShopAnalyticsMetricsService $metricsService)
-    {
+    public function index(Request $request, ShopAnalyticsMetricsService $metricsService) {
         try {
-            /** @var \App\Models\User $user */
             $user = $request->user();
-
-            if ($redirect = $this->resolveOnboardingRedirect($user)) {
-                return $redirect;
-            }
-
+            if ($redirect = $this->resolveOnboardingRedirect($user)) { return $redirect; }
             $seller = $user->getEffectiveSeller() ?? $user;
             $userId = $seller->id;
-
             $cachedMetrics = $metricsService->getSellerDashboardMetrics($userId);
             extract($cachedMetrics);
-
             $recentOrders = $this->getRecentOrders($userId, $request);
-
-            $stockRequestSummary = \App\Models\StockRequest::where('user_id', $userId)
-                ->selectRaw("
+            $stockRequestSummary = \App\Models\StockRequest::where('user_id', $userId)->selectRaw("
                     SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_count,
                     SUM(CASE WHEN status IN ('accounting_approved', 'ordered', 'partially_received', 'received', 'completed') THEN total_cost ELSE 0 END) as total_deductions
-                ")
-                ->first();
-
+                ")->first();
             $pendingRequests = (int) ($stockRequestSummary->pending_count ?? 0);
             $totalDeductions = (float) ($stockRequestSummary->total_deductions ?? 0);
-
             return Inertia::render('Seller/Layout/Dashboard', [
                 'metrics' => [
                     'revenue' => $revenueData['value'] ?? 0,
@@ -62,11 +43,7 @@ class DashboardController extends Controller
                     'stalled_orders' => $stalledOrders ?? 0,
                     'low_stock_count' => $lowStockProducts ?? 0,
                 ],
-                'subscription' => [
-                    'plan' => $seller->premium_tier ?? 'Basic',
-                    'activeCount' => 0,
-                    'limit' => 5,
-                ],
+                'subscription' => ['plan' => $seller->premium_tier ?? 'Basic', 'activeCount' => 0, 'limit' => 5],
                 'chartData' => ['monthly' => $monthlyData ?? [], 'yearly' => $yearlyData ?? []],
                 'categoryData' => $categoryData ?? [],
                 'recentOrders' => $recentOrders,
@@ -77,73 +54,33 @@ class DashboardController extends Controller
             return $this->renderFallbackDashboard();
         }
     }
-
-    private function resolveOnboardingRedirect($user)
-    {
-        if ($user->isAdmin()) {
-            return redirect()->route('admin.dashboard');
-        }
-
+    private function resolveOnboardingRedirect($user) {
+        if ($user->isAdmin()) { return redirect()->route('admin.dashboard'); }
         if ($user->isStaff()) {
-            if ($user->sellerOwner && !$user->sellerOwner->hasActiveSubscription()) {
-                return redirect()->route('staff.subscription.locked');
-            }
-
-            if (!$user->canAccessSellerWorkspace()) {
-                return redirect()->route('staff.home');
-            }
-
+            if ($user->sellerOwner && !$user->sellerOwner->hasActiveSubscription()) { return redirect()->route('staff.subscription.locked'); }
+            if (!$user->canAccessSellerWorkspace()) { return redirect()->route('staff.home'); }
             return redirect()->route('staff.dashboard');
         }
-
         if ($user->isSupplier()) {
-            if ($user->isApproved()) {
-                return redirect()->route('supplier.dashboard');
-            }
-
-            if (is_null($user->setup_completed_at) || $user->isRejected()) {
-                return redirect()->route('supplier.setup');
-            }
-
-            if ($user->isPendingApproval()) {
-                return redirect()->route('supplier.pending');
-            }
-
+            if ($user->isApproved()) { return redirect()->route('supplier.dashboard'); }
+            if (is_null($user->setup_completed_at) || $user->isRejected()) { return redirect()->route('supplier.setup'); }
+            if ($user->isPendingApproval()) { return redirect()->route('supplier.pending'); }
             return redirect()->route('supplier.dashboard');
         }
-
-        if (!$user->isArtisan()) {
-            return redirect('/shop');
-        }
-
+        if (!$user->isArtisan()) { return redirect('/shop'); }
         if ($user->isArtisan() && !$user->isApproved()) {
-            if (is_null($user->setup_completed_at) || $user->isRejected()) {
-                return redirect()->route('artisan.setup');
-            }
-
-            if ($user->isPendingApproval()) {
-                return redirect()->route('artisan.pending');
-            }
+            if (is_null($user->setup_completed_at) || $user->isRejected()) { return redirect()->route('artisan.setup'); }
+            if ($user->isPendingApproval()) { return redirect()->route('artisan.pending'); }
         }
-
-        if ($user->isArtisan() && $user->isApproved() && !$user->hasActiveSubscription()) {
-            return redirect()->route('seller.subscription');
-        }
-
+        if ($user->isArtisan() && $user->isApproved() && !$user->hasActiveSubscription()) { return redirect()->route('seller.subscription'); }
         return null;
     }
-
-    private function getRecentOrders(int $userId, Request $request): array
-    {
-        $query = Order::where('artisan_id', $userId)
-            ->with(['items', 'user'])
-            ->orderBy('created_at', 'desc');
-
+    private function getRecentOrders(int $userId, Request $request): array {
+        $query = Order::where('artisan_id', $userId)->with(['items', 'user'])->orderBy('created_at', 'desc');
         if ($request->filled('search')) {
             $search = trim((string) $request->search);
             $cleanSearch = preg_replace('/^ORD-/i', '', $search);
             $like = DB::connection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'like';
-
             $query->where(function ($q) use ($search, $cleanSearch, $like) {
                 $q->where('order_number', $like, "%{$search}%")
                     ->orWhere('order_number', $like, "%{$cleanSearch}%")
@@ -163,22 +100,15 @@ class DashboardController extends Controller
                     });
             });
         }
-
-        if ($request->filled('status') && $request->status !== 'All') {
-            $query->where('status', $request->status);
-        }
-
+        if ($request->filled('status') && $request->status !== 'All') { $query->where('status', $request->status); }
         if ($request->filled('date')) {
             try {
                 $date = Carbon::parse($request->date);
                 $query->whereDate('created_at', $date);
             } catch (\Exception $e) {
-                // Ignore invalid date.
             }
         }
-
         $recentOrdersPaginator = $query->paginate(5)->withQueryString();
-
         return [
             'data' => collect($recentOrdersPaginator->items())->map(function ($order) {
                 return [
@@ -197,9 +127,7 @@ class DashboardController extends Controller
             'total' => $recentOrdersPaginator->total(),
         ];
     }
-
-    private function renderFallbackDashboard(): \Inertia\Response
-    {
+    private function renderFallbackDashboard(): \Inertia\Response {
         return Inertia::render('Seller/Layout/Dashboard', [
             'metrics' => [
                 'revenue' => 0, 'revenue_growth' => 0, 'orders' => 0, 'orders_growth' => 0,
@@ -212,8 +140,7 @@ class DashboardController extends Controller
             'categoryData' => [],
             'recentOrders' => ['data' => [], 'links' => [], 'current_page' => 1, 'last_page' => 1, 'total' => 0],
             'filters' => [],
-            'db_error' => true 
+            'db_error' => true
         ]);
     }
-
 }

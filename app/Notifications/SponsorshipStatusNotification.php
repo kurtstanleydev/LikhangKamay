@@ -1,53 +1,28 @@
 <?php
-
 namespace App\Notifications;
-
 use App\Models\SponsorshipRequest;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
-
-class SponsorshipStatusNotification extends Notification
-{
+class SponsorshipStatusNotification extends Notification {
     use Queueable;
-
-    public function __construct(
-        protected SponsorshipRequest $requestRecord
-    ) {
+    public function __construct(protected SponsorshipRequest $requestRecord) {
     }
-
-    public function via(object $notifiable): array
-    {
+    public function via(object $notifiable): array {
         $channels = ['database'];
-        if ($this->isNotifiableInactive($notifiable)) {
-            $channels[] = 'mail';
-        }
+        if ($this->isNotifiableInactive($notifiable)) { $channels[] = 'mail'; }
         return $channels;
     }
-
-    protected function isNotifiableInactive(object $notifiable): bool
-    {
+    protected function isNotifiableInactive(object $notifiable): bool {
         if ($notifiable instanceof \App\Models\User) {
-            if ($notifiable->isStaff()) {
-                return !$notifiable->isWorkspaceAccessEnabled() || $notifiable->isPlanWorkspaceSuspended();
-            }
-            if ($notifiable->isArtisan()) {
-                return $notifiable->artisan_status !== 'approved';
-            }
+            if ($notifiable->isStaff()) { return !$notifiable->isWorkspaceAccessEnabled() || $notifiable->isPlanWorkspaceSuspended(); }
+            if ($notifiable->isArtisan()) { return $notifiable->artisan_status !== 'approved'; }
         }
         return false;
     }
-
-    public function toMail(object $notifiable): \App\Mail\SponsorshipStatusUpdated
-    {
-        return (new \App\Mail\SponsorshipStatusUpdated($this->requestRecord))
-            ->to($notifiable->email);
-    }
-
-    public function toArray(object $notifiable): array
-    {
+    public function toMail(object $notifiable): \App\Mail\SponsorshipStatusUpdated { return (new \App\Mail\SponsorshipStatusUpdated($this->requestRecord))->to($notifiable->email); }
+    public function toArray(object $notifiable): array {
         $isApproved = $this->requestRecord->status === 'approved';
         $productName = $this->requestRecord->product?->name ?? 'your product';
-
         return [
             'type' => 'sponsorship_status',
             'title' => $isApproved ? 'Sponsorship Approved' : 'Sponsorship Needs Revision',

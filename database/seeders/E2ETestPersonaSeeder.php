@@ -1,7 +1,5 @@
 <?php
-
 namespace Database\Seeders;
-
 use App\Models\Category;
 use App\Models\Employee;
 use App\Models\Order;
@@ -12,34 +10,14 @@ use App\Models\User;
 use App\Models\UserAddress;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
-
-class E2ETestPersonaSeeder extends Seeder
-{
+class E2ETestPersonaSeeder extends Seeder {
     public const TEST_PASSWORD = 'LikhangKamayTest2026!';
-
-    /**
-     * Run the database seeds.
-     */
-    public function run(): void
-    {
+    public function run(): void {
         $passwordHash = Hash::make(self::TEST_PASSWORD);
-
-        // 1. Super Admin Persona
         $admin = User::withTrashed()->updateOrCreate(
             ['email' => 'test.admin@likhangkamay.local'],
-            [
-                'name' => 'Test Super Administrator',
-                'first_name' => 'Test',
-                'last_name' => 'Admin',
-                'password' => $passwordHash,
-                'role' => 'super_admin',
-                'email_verified_at' => now(),
-                'is_test' => true,
-                'deleted_at' => null,
-            ]
+            ['name' => 'Test Super Administrator', 'first_name' => 'Test', 'last_name' => 'Admin', 'password' => $passwordHash, 'role' => 'super_admin', 'email_verified_at' => now(), 'is_test' => true, 'deleted_at' => null]
         );
-
-        // 2. Artisan Persona (Cavite Workshop Studio)
         $artisan = User::withTrashed()->updateOrCreate(
             ['email' => 'test.artisan@likhangkamay.local'],
             [
@@ -65,8 +43,6 @@ class E2ETestPersonaSeeder extends Seeder
                 'deleted_at' => null,
             ]
         );
-
-        // Workshop Address
         UserAddress::updateOrCreate(
             ['user_id' => $artisan->id, 'address_type' => 'office'],
             [
@@ -84,30 +60,14 @@ class E2ETestPersonaSeeder extends Seeder
                 'is_default' => true,
             ]
         );
-
-        // Pickup Schedule
         SellerPickupSchedule::updateOrCreate(
             ['user_id' => $artisan->id],
-            [
-                'is_enabled' => true,
-                'schedule_mode' => 'uniform',
-                'operating_days' => SellerPickupSchedule::DEFAULT_OPERATING_DAYS,
-                'time_slots' => SellerPickupSchedule::DEFAULT_TIME_SLOTS,
-                'max_advance_days' => 14,
-            ]
+            ['is_enabled' => true, 'schedule_mode' => 'uniform', 'operating_days' => SellerPickupSchedule::DEFAULT_OPERATING_DAYS, 'time_slots' => SellerPickupSchedule::DEFAULT_TIME_SLOTS, 'max_advance_days' => 14]
         );
-
-        // Seller Compliance Agreement (Seller Terms)
         \App\Models\SellerComplianceAgreement::updateOrCreate(
             ['user_id' => $artisan->id, 'document_type' => 'seller_terms'],
-            [
-                'accepted_at' => now(),
-                'ip_address' => '127.0.0.1',
-                'user_agent' => 'E2E-Seeder',
-            ]
+            ['accepted_at' => now(), 'ip_address' => '127.0.0.1', 'user_agent' => 'E2E-Seeder']
         );
-
-        // Artisan Test Product (Synthetic ₱1 Item)
         $category = Category::first();
         $bambooProduct = Product::withTrashed()->updateOrCreate(
             ['sku' => 'TEST-BAMBOO-01'],
@@ -124,16 +84,10 @@ class E2ETestPersonaSeeder extends Seeder
                 'lead_time' => 1,
                 'description' => 'Synthetic test product for automated E2E lifecycle and verification.',
                 'cover_photo_path' => '/images/demo/products/espresso-cup-cover.jpg',
-                'gallery_paths' => [
-                    '/images/demo/products/mug-1.png',
-                    '/images/demo/products/mug-2.png',
-                    '/images/demo/products/mug-3.png',
-                ],
+                'gallery_paths' => ['/images/demo/products/mug-1.png', '/images/demo/products/mug-2.png', '/images/demo/products/mug-3.png'],
                 'deleted_at' => null,
             ]
         );
-
-        // Artisan B2B Wholesale Supply Product
         Product::withTrashed()->updateOrCreate(
             ['sku' => 'B2B-CLAY-62'],
             [
@@ -155,8 +109,6 @@ class E2ETestPersonaSeeder extends Seeder
                 'deleted_at' => null,
             ]
         );
-
-        // 3. Buyer Persona (Cavite Resident)
         $buyer = User::withTrashed()->updateOrCreate(
             ['email' => 'test.buyer@likhangkamay.local'],
             [
@@ -171,8 +123,6 @@ class E2ETestPersonaSeeder extends Seeder
                 'deleted_at' => null,
             ]
         );
-
-        // Buyer Delivery Address (Imus Cavite)
         UserAddress::updateOrCreate(
             ['user_id' => $buyer->id, 'address_type' => 'home'],
             [
@@ -190,8 +140,6 @@ class E2ETestPersonaSeeder extends Seeder
                 'is_default' => true,
             ]
         );
-
-        // Buyer Seeded Completed Test Order (Enables customer review lifecycle verification)
         $completedTestOrder = Order::withTrashed()->updateOrCreate(
             ['order_number' => 'ORD-TEST-E2E-COMPLETED-01'],
             [
@@ -217,19 +165,7 @@ class E2ETestPersonaSeeder extends Seeder
                 'deleted_at' => null,
             ]
         );
-
-        OrderItem::updateOrCreate(
-            ['order_id' => $completedTestOrder->id, 'product_id' => $bambooProduct->id],
-            [
-                'product_name' => $bambooProduct->name,
-                'price' => 1.00,
-                'cost' => 0.50,
-                'quantity' => 1,
-                'is_b2b_supply' => false,
-            ]
-        );
-
-        // 4. HR & Operations Staff Persona
+        OrderItem::updateOrCreate(['order_id' => $completedTestOrder->id, 'product_id' => $bambooProduct->id], ['product_name' => $bambooProduct->name, 'price' => 1.00, 'cost' => 0.50, 'quantity' => 1, 'is_b2b_supply' => false]);
         $hrEmployee = Employee::withTrashed()->updateOrCreate(
             ['user_id' => $artisan->id, 'name' => 'Test HR Operations Staff'],
             [
@@ -244,16 +180,7 @@ class E2ETestPersonaSeeder extends Seeder
                 'deleted_at' => null,
             ]
         );
-
-        $staffPermissions = [
-            'workspace_access' => true,
-            'hr' => 'can_edit',
-            'orders' => 'can_edit',
-            'products' => 'can_edit',
-            'team_messages' => 'can_edit',
-            'reviews' => 'can_edit',
-        ];
-
+        $staffPermissions = ['workspace_access' => true, 'hr' => 'can_edit', 'orders' => 'can_edit', 'products' => 'can_edit', 'team_messages' => 'can_edit', 'reviews' => 'can_edit'];
         User::withTrashed()->updateOrCreate(
             ['email' => 'test.staff@likhangkamay.local'],
             [
@@ -272,8 +199,6 @@ class E2ETestPersonaSeeder extends Seeder
                 'deleted_at' => null,
             ]
         );
-
-        // 5. In-House Driver Persona
         $driverEmployee = Employee::withTrashed()->updateOrCreate(
             ['user_id' => $artisan->id, 'name' => 'Test Logistics Rider'],
             [
@@ -294,7 +219,6 @@ class E2ETestPersonaSeeder extends Seeder
                 'deleted_at' => null,
             ]
         );
-
         User::withTrashed()->updateOrCreate(
             ['email' => 'test.driver@likhangkamay.local'],
             [
@@ -313,8 +237,6 @@ class E2ETestPersonaSeeder extends Seeder
                 'deleted_at' => null,
             ]
         );
-
-        // 6. Buyer Artisan Persona (Silang Terracotta Works for B2B Sourcing Relay)
         $buyerArtisan = User::withTrashed()->updateOrCreate(
             ['email' => 'artisan.silang@likhangkamay.com'],
             [
@@ -340,7 +262,6 @@ class E2ETestPersonaSeeder extends Seeder
                 'deleted_at' => null,
             ]
         );
-
         UserAddress::updateOrCreate(
             ['user_id' => $buyerArtisan->id, 'address_type' => 'office'],
             [
@@ -358,7 +279,6 @@ class E2ETestPersonaSeeder extends Seeder
                 'is_default' => true,
             ]
         );
-
         $this->command?->info('E2E Test Personas successfully seeded (all flagged is_test=true):');
         $this->command?->info('- Admin:   test.admin@likhangkamay.local');
         $this->command?->info('- Artisan: test.artisan@likhangkamay.local');
@@ -368,4 +288,3 @@ class E2ETestPersonaSeeder extends Seeder
         $this->command?->info('- Buyer Artisan: artisan.silang@likhangkamay.com');
     }
 }
-

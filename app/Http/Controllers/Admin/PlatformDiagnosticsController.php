@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Http\Controllers\Admin;
-
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Product;
@@ -17,21 +15,10 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-
-class PlatformDiagnosticsController extends Controller
-{
-    /**
-     * Platform Operations Control Center Dashboard (Activity History)
-     */
-    public function operations(Request $request)
-    {
+class PlatformDiagnosticsController extends Controller {
+    public function operations(Request $request) {
         Gate::authorize('admin-action');
-
-        $admins = User::whereIn('role', ['admin', 'super_admin'])
-            ->select(['id', 'name'])
-            ->orderBy('name')
-            ->get();
-
+        $admins = User::whereIn('role', ['admin', 'super_admin'])->select(['id', 'name'])->orderBy('name')->get();
         return Inertia::render('Admin/Layout/PlatformOperations', [
             'activities' => $this->getActivityLogs($request),
             'filters' => $request->only(['search', 'action_type', 'admin_id', 'start_date', 'end_date']),
@@ -39,20 +26,13 @@ class PlatformDiagnosticsController extends Controller
             'admins' => $admins,
         ]);
     }
-
-    /**
-     * Export platform activity/activity history to CSV streamed response.
-     */
-    public function export(Request $request): StreamedResponse
-    {
+    public function export(Request $request): StreamedResponse {
         Gate::authorize('admin-action');
-
         $search = $request->input('search');
         $actionType = $request->input('action_type');
         $adminId = $request->input('admin_id');
         $startDate = $request->input('start_date');
         $endDate = $request->input('end_date');
-
         $activities = PlatformActivity::query()
             ->with('user:id,name,role')
             ->when($search, function ($query, $search) {
@@ -76,12 +56,8 @@ class PlatformDiagnosticsController extends Controller
             })
             ->when($endDate, function ($query, $endDate) {
                 $query->where('created_at', '<=', $endDate . ' 23:59:59');
-            })
-            ->latest()
-            ->get();
-
+            })->latest()->get();
         $filename = 'platform_activity_log_' . date('Y-m-d_H-i-s') . '.csv';
-
         $headers = [
             'Content-Type' => 'text/csv',
             'Content-Disposition' => "attachment; filename=\"{$filename}\"",
@@ -89,37 +65,23 @@ class PlatformDiagnosticsController extends Controller
             'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
             'Expires' => '0',
         ];
-
         $callback = function () use ($activities) {
             $file = fopen('php://output', 'w');
             fputcsv($file, ['ID', 'Action', 'Description', 'User', 'Role', 'Metadata', 'Timestamp']);
-
             foreach ($activities as $a) {
                 $metadataStr = $a->metadata ? json_encode($a->metadata) : '';
-                fputcsv($file, [
-                    $a->id,
-                    $a->action,
-                    $a->description,
-                    $a->user?->name ?? 'System',
-                    $a->user?->role ?? 'N/A',
-                    $metadataStr,
-                    $a->created_at->toIso8601String(),
-                ]);
+                fputcsv($file, [$a->id, $a->action, $a->description, $a->user?->name ?? 'System', $a->user?->role ?? 'N/A', $metadataStr, $a->created_at->toIso8601String()]);
             }
             fclose($file);
         };
-
         return response()->stream($callback, 200, $headers);
     }
-
-    private function getActivityLogs(Request $request)
-    {
+    private function getActivityLogs(Request $request) {
         $search = $request->input('search');
         $actionType = $request->input('action_type');
         $adminId = $request->input('admin_id');
         $startDate = $request->input('start_date');
         $endDate = $request->input('end_date');
-
         return PlatformActivity::query()
             ->with('user:id,name,role,avatar')
             ->when($search, function ($query, $search) {
@@ -143,140 +105,71 @@ class PlatformDiagnosticsController extends Controller
             })
             ->when($endDate, function ($query, $endDate) {
                 $query->where('created_at', '<=', $endDate . ' 23:59:59');
-            })
-            ->latest()
-            ->paginate(50)
-            ->withQueryString()
-            ->through(fn($a) => [
+            })->latest()->paginate(50)->withQueryString()->through(fn($a) => [
                 'id' => $a->id,
                 'action' => $a->action,
                 'description' => $a->description,
                 'metadata' => $a->metadata,
                 'created_at' => $a->created_at->toIso8601String(),
-                'user' => [
-                    'name' => $a->user?->name ?? 'System',
-                    'role' => $a->user?->role ?? 'N/A',
-                    'avatar' => $a->user?->avatar ?? null,
-                    'avatar_url' => $a->user?->avatar_url,
-                ]
+                'user' => ['name' => $a->user?->name ?? 'System', 'role' => $a->user?->role ?? 'N/A', 'avatar' => $a->user?->avatar ?? null, 'avatar_url' => $a->user?->avatar_url]
             ]);
     }
-
-    private function getAvailableActions(): array
-    {
+    private function getAvailableActions(): array {
         return Cache::remember('platform_activity_actions', 300, function () {
-            return PlatformActivity::select('action')
-                ->distinct()
-                ->pluck('action')
-                ->all();
+            return PlatformActivity::select('action')->distinct()->pluck('action')->all();
         });
     }
-
-    /**
-     * Get activity history for a specific subject model (e.g. Order, User, Payout).
-     */
-    public function subjectHistory(Request $request)
-    {
+    public function subjectHistory(Request $request) {
         Gate::authorize('admin-action');
-
-        $validated = $request->validate([
-            'subject_type' => 'required|string',
-            'subject_id' => 'required',
-        ]);
-
-        $activities = PlatformActivity::query()
-            ->with('user:id,name,role,avatar')
-            ->forSubject($validated['subject_type'], (string) $validated['subject_id'])
-            ->latest()
-            ->take(30)
-            ->get()
-            ->map(fn($a) => [
+        $validated = $request->validate(['subject_type' => 'required|string', 'subject_id' => 'required']);
+        $activities = PlatformActivity::query()->with('user:id,name,role,avatar')->forSubject($validated['subject_type'], (string) $validated['subject_id'])->latest()->take(30)->get()->map(fn($a) => [
                 'id' => $a->id,
                 'action' => $a->action,
                 'description' => $a->description,
                 'metadata' => $a->metadata,
                 'created_at' => $a->created_at->toIso8601String(),
-                'user' => [
-                    'name' => $a->user?->name ?? 'System',
-                    'role' => $a->user?->role ?? 'N/A',
-                ],
+                'user' => ['name' => $a->user?->name ?? 'System', 'role' => $a->user?->role ?? 'N/A'],
             ]);
-
         return response()->json(['activities' => $activities]);
     }
-
-
-
-    /**
-     * Restore a soft-deleted item from the trash.
-     */
-    public function restoreItem(Request $request)
-    {
+    public function restoreItem(Request $request) {
         Gate::authorize('admin-action');
-        $validated = $request->validate([
-            'id' => 'required',
-            'type' => 'required|in:Product,Category,Order',
-        ]);
-
+        $validated = $request->validate(['id' => 'required', 'type' => 'required|in:Product,Category,Order']);
         $model = match($validated['type']) {
             'Product' => Product::class,
             'Category' => Category::class,
             'Order' => Order::class,
             default => null
         };
-
-        if (!$model) {
-            return back()->with('error', 'Invalid item type.');
-        }
-
+        if (!$model) { return back()->with('error', 'Invalid item type.'); }
         $item = $model::onlyTrashed()->findOrFail($validated['id']);
         $item->restore();
-
         app(RecordAuditActivity::class)->execute(
             action: 'item_restored',
             description: "Super Admin restored soft-deleted {$validated['type']} (ID: {$validated['id']}).",
             subject: $item,
             diff: ['id' => $validated['id'], 'type' => $validated['type']]
         );
-
         return back()->with('success', "{$validated['type']} restored successfully.");
     }
-
-    /**
-     * Permanently delete an item from the trash.
-     */
-    public function permanentDeleteItem(Request $request)
-    {
+    public function permanentDeleteItem(Request $request) {
         Gate::authorize('admin-action');
-        $validated = $request->validate([
-            'id' => 'required',
-            'type' => 'required|in:Product,Category,Order',
-        ]);
-
+        $validated = $request->validate(['id' => 'required', 'type' => 'required|in:Product,Category,Order']);
         $model = match($validated['type']) {
             'Product' => Product::class,
             'Category' => Category::class,
             default => null
         };
-
-        if ($validated['type'] === 'Order') {
-            return back()->with('error', 'Customer orders cannot be permanently deleted to preserve legal, financial, and tax audit compliance.');
-        }
-
-        if (!$model) {
-            return back()->with('error', 'Invalid item type.');
-        }
-
+        if ($validated['type'] === 'Order') { return back()->with('error', 'Customer orders cannot be permanently deleted to preserve legal, financial, and tax audit compliance.'); }
+        if (!$model) { return back()->with('error', 'Invalid item type.'); }
         $item = $model::onlyTrashed()->findOrFail($validated['id']);
         $item->forceDelete();
-
         app(RecordAuditActivity::class)->execute(
             action: 'item_permanently_deleted',
             description: "Super Admin permanently deleted {$validated['type']} (ID: {$validated['id']}).",
             subject: $item,
             diff: ['id' => $validated['id'], 'type' => $validated['type']]
         );
-
         return back()->with('success', "{$validated['type']} permanently deleted.");
     }
 }

@@ -1,46 +1,24 @@
 <?php
-
 namespace App\Http\Requests\Seller;
-
 use App\Http\Controllers\Concerns\InteractsWithSellerContext;
 use App\Models\EmployeeDocument;
 use App\Services\SellerEntitlementService;
 use App\Support\HRWorkflowHelper;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-
-class StoreEmployeeRequest extends FormRequest
-{
+class StoreEmployeeRequest extends FormRequest {
     use InteractsWithSellerContext;
-
-    public function authorize(): bool
-    {
+    public function authorize(): bool {
         $actor = $this->sellerActor();
         abort_unless(HRWorkflowHelper::canEditHrRecords($actor), 403, 'Read-only people access can only view records.');
-
-        if ($this->boolean('create_login_account')) {
-            abort_unless($actor->canCreateStaffAccounts(), 403, 'Only the shop owner or a user with editable Employees & Payroll access can create staff login accounts.');
-        }
-
+        if ($this->boolean('create_login_account')) { abort_unless($actor->canCreateStaffAccounts(), 403, 'Only the shop owner or a user with editable Employees & Payroll access can create staff login accounts.'); }
         return true;
     }
-
-    protected function prepareForValidation(): void
-    {
-        HRWorkflowHelper::sanitizeAndPrepareProvisionRequest($this);
-    }
-
-    public function withValidator($validator): void
-    {
+    protected function prepareForValidation(): void { HRWorkflowHelper::sanitizeAndPrepareProvisionRequest($this); }
+    public function withValidator($validator): void {
         $validator->after(function ($validator) {
             if ($this->boolean('create_login_account')) {
-                if (!HRWorkflowHelper::supportsStaffProvisioningSchema()) {
-                    $validator->errors()->add(
-                        'create_login_account',
-                        'Staff login provisioning needs the latest database migration before it can be used.'
-                    );
-                }
-
+                if (!HRWorkflowHelper::supportsStaffProvisioningSchema()) { $validator->errors()->add('create_login_account', 'Staff login provisioning needs the latest database migration before it can be used.'); }
                 if (!$this->sellerOwner()->canAddMoreStaff()) {
                     $limit = $this->sellerOwner()->getActiveStaffLimit();
                     $validator->errors()->add(
@@ -49,25 +27,18 @@ class StoreEmployeeRequest extends FormRequest
                     );
                 }
             }
-
             $stagedFiles = collect($this->file('staged_documents', []))->pluck('file')->filter();
             if ($stagedFiles->isNotEmpty()) {
                 $totalBytes = $stagedFiles->sum(fn ($file) => (int) ($file->getSize() ?? 0));
                 if ($totalBytes > 4 * 1024 * 1024) {
-                    $validator->errors()->add(
-                        'staged_documents',
-                        'Combined initial document uploads must stay under 4MB. Save the employee first and upload extra documents separately.'
-                    );
+                    $validator->errors()->add('staged_documents', 'Combined initial document uploads must stay under 4MB. Save the employee first and upload extra documents separately.');
                 }
             }
         });
     }
-
-    public function rules(SellerEntitlementService $entitlementService): array
-    {
+    public function rules(SellerEntitlementService $entitlementService): array {
         $sellerOwnerId = $this->sellerOwnerId();
         $keyPattern = '#^employee_documents/' . preg_quote((string) $sellerOwnerId, '#') . '/[A-Za-z0-9\-]+\.(jpg|jpeg|png|webp|pdf)$#i';
-
         return array_merge(
             HRWorkflowHelper::getProvisionValidationRules(
                 $this->sellerOwner(),
@@ -88,11 +59,5 @@ class StoreEmployeeRequest extends FormRequest
             ]
         );
     }
-
-    public function messages(): array
-    {
-        return [
-            'email.regex' => 'Staff login accounts must use a Gmail address.',
-        ];
-    }
+    public function messages(): array { return ['email.regex' => 'Staff login accounts must use a Gmail address.']; }
 }

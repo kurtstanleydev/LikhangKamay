@@ -1,23 +1,12 @@
 <?php
-
 namespace App\Http\Requests\Seller;
-
 use Illuminate\Foundation\Http\FormRequest;
-
-class StorePosOrderRequest extends FormRequest
-{
-    public function authorize(): bool
-    {
+class StorePosOrderRequest extends FormRequest {
+    public function authorize(): bool {
         $user = $this->user();
-
         return (bool) ($user && $user->canEditSellerModule('orders'));
     }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function rules(): array
-    {
+    public function rules(): array {
         return [
             'items' => ['required', 'array', 'min:1', 'max:100'],
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
@@ -28,16 +17,7 @@ class StorePosOrderRequest extends FormRequest
             'customer_name' => ['nullable', 'string', 'max:120'],
         ];
     }
-
-    /**
-     * @return array<string, string>
-     */
-    public function messages(): array
-    {
-        return [
-            'items.required' => 'Add at least one product to the walk-in cart.',
-            'items.min' => 'Add at least one product to the walk-in cart.',
-            'cash_tendered.required_if' => 'Enter the cash amount tendered by the customer.',
-        ];
+    public function messages(): array {
+        return ['items.required' => 'Add at least one product to the walk-in cart.', 'items.min' => 'Add at least one product to the walk-in cart.', 'cash_tendered.required_if' => 'Enter the cash amount tendered by the customer.'];
     }
 }

@@ -1,88 +1,43 @@
 <?php
-
 namespace App\Http\Controllers\Consumer;
-
 use App\Http\Controllers\Controller;
-
 use App\Support\StructuredAddress;
 use Illuminate\Http\Request;
 use App\Models\UserAddress;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
-
-class UserAddressController extends Controller
-{
-    // POST /user-addresses
-    public function store(Request $request) 
-    {
+class UserAddressController extends Controller {
+    public function store(Request $request) {
         $validated = $this->validateAddress($request);
-
-        /** @var \App\Models\User $user */
         $user = Auth::user();
         $validated = $this->normalizeAddressPayload($validated);
         $address = $user->addresses()->create($validated);
-
-        // If it's the first address, make it default
-        if ($user->addresses()->count() === 1) {
-            $address->update(['is_default' => \Illuminate\Support\Facades\DB::raw('true')]);
-        }
-
+        if ($user->addresses()->count() === 1) { $address->update(['is_default' => \Illuminate\Support\Facades\DB::raw('true')]); }
         return redirect()->back()->with('success', 'Address added.');
     }
-
-    // PATCH /user-addresses/{address}
-    public function update(Request $request, $id)
-    {
+    public function update(Request $request, $id) {
         $validated = $this->validateAddress($request);
-
-        /** @var \App\Models\User $user */
         $user = Auth::user();
         $address = $user->addresses()->findOrFail($id);
-
         $address->update($this->normalizeAddressPayload($validated));
-
         return redirect()->back()->with('success', 'Address updated.');
     }
-
-    // PATCH /user-addresses/{address}/set-default
-    public function setDefault($id)
-    {
-        /** @var \App\Models\User $user */
+    public function setDefault($id) {
         $user = Auth::user();
         $address = $user->addresses()->findOrFail($id);
-        
-        // Remove default from others
         $user->addresses()->update(['is_default' => \Illuminate\Support\Facades\DB::raw('false')]);
-        
-        // Set new default
         $address->update(['is_default' => \Illuminate\Support\Facades\DB::raw('true')]);
-
         return redirect()->back();
     }
-
-    // DELETE /user-addresses/{address}
-    public function destroy($id)
-    {
-        /** @var \App\Models\User $user */
+    public function destroy($id) {
         $user = Auth::user();
         $address = $user->addresses()->findOrFail($id);
         $address->delete();
-
-        // If we deleted the default, set another one as default?
-        // Logic: if user has other addresses, pick the last one
         $lastAddress = $user->addresses()->latest()->first();
-        if ($lastAddress) {
-            $lastAddress->update(['is_default' => \Illuminate\Support\Facades\DB::raw('true')]);
-        }
-
+        if ($lastAddress) { $lastAddress->update(['is_default' => \Illuminate\Support\Facades\DB::raw('true')]); }
         return redirect()->back()->with('success', 'Address deleted.');
     }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function validateAddress(Request $request): array
-    {
+    private function validateAddress(Request $request): array {
         return $request->validate([
             'label' => 'required|string|max:50',
             'address_type' => 'required|string|in:home,office,other',
@@ -103,81 +58,35 @@ class UserAddressController extends Controller
             'longitude.required_with' => 'Both latitude and longitude coordinates must be provided together.',
         ]);
     }
-
-    /**
-     * @param  array<string, mixed>  $validated
-     * @return array<string, mixed>
-     */
-    private function normalizeAddressPayload(array $validated): array
-    {
+    private function normalizeAddressPayload(array $validated): array {
         $validated['label'] = trim((string) ($validated['label'] ?? '')) !== ''
             ? $validated['label']
             : ucfirst((string) ($validated['address_type'] ?? 'home'));
-
         $streetAddress = StructuredAddress::clean($validated['street_address'] ?? null);
         $barangay = StructuredAddress::clean($validated['barangay'] ?? null);
         $city = StructuredAddress::clean($validated['city'] ?? null);
         $region = StructuredAddress::clean($validated['region'] ?? null);
         $postalCode = StructuredAddress::clean($validated['postal_code'] ?? null);
         $legacyFullAddress = trim((string) ($validated['full_address'] ?? ''));
-
         if ($region !== null) {
             if (\App\Support\CaviteAddress::isCaviteRegion($region)) {
-                if ($city !== null && !\App\Support\CaviteAddress::isValidCity($city)) {
-                    throw ValidationException::withMessages([
-                        'city' => 'Please select a valid city or municipality within Cavite.',
-                    ]);
-                }
+                if ($city !== null && !\App\Support\CaviteAddress::isValidCity($city)) { throw ValidationException::withMessages(['city' => 'Please select a valid city or municipality within Cavite.']); }
                 $region = \App\Support\CaviteAddress::PROVINCE;
-                if ($city !== null) {
-                    $city = \App\Support\CaviteAddress::resolveCanonicalCity($city) ?? $city;
-                }
+                if ($city !== null) { $city = \App\Support\CaviteAddress::resolveCanonicalCity($city) ?? $city; }
             } elseif (\App\Support\RegionalDeliveryAddress::isSupportedDeliveryProvince($region)) {
                 $region = \App\Support\RegionalDeliveryAddress::canonicalizeProvince($region);
-            } else {
-                throw ValidationException::withMessages([
-                    'region' => 'LikhangKamay courier delivery is currently available within Cavite and Greater Luzon.',
-                ]);
-            }
+            } else { throw ValidationException::withMessages(['region' => 'LikhangKamay courier delivery is currently available within Cavite and Greater Luzon.']); }
         }
-
-        $structuredAddress = StructuredAddress::formatPhilippineAddress([
-            'street_address' => $streetAddress,
-            'barangay' => $barangay,
-            'city' => $city,
-            'region' => $region,
-            'postal_code' => $postalCode,
-        ]);
-
-        if ($streetAddress === null && $legacyFullAddress !== '') {
-            $structuredAddress = $legacyFullAddress;
-        }
-
-        if ($structuredAddress === '') {
-            $structuredAddress = $legacyFullAddress;
-        }
-
-        if ($structuredAddress === '') {
-            throw ValidationException::withMessages([
-                'street_address' => 'A complete address is required.',
-            ]);
-        }
-
+        $structuredAddress = StructuredAddress::formatPhilippineAddress(['street_address' => $streetAddress, 'barangay' => $barangay, 'city' => $city, 'region' => $region, 'postal_code' => $postalCode]);
+        if ($streetAddress === null && $legacyFullAddress !== '') { $structuredAddress = $legacyFullAddress; }
+        if ($structuredAddress === '') { $structuredAddress = $legacyFullAddress; }
+        if ($structuredAddress === '') { throw ValidationException::withMessages(['street_address' => 'A complete address is required.']); }
         $lat = isset($validated['latitude']) && is_numeric($validated['latitude']) ? (float) $validated['latitude'] : null;
         $lng = isset($validated['longitude']) && is_numeric($validated['longitude']) ? (float) $validated['longitude'] : null;
-
-        if (($lat !== null || $lng !== null) && ($lat === null || $lng === null)) {
-            throw ValidationException::withMessages([
-                'latitude' => 'Both latitude and longitude coordinates must be provided together.',
-            ]);
-        }
-
+        if (($lat !== null || $lng !== null) && ($lat === null || $lng === null)) { throw ValidationException::withMessages(['latitude' => 'Both latitude and longitude coordinates must be provided together.']); }
         if ($lat !== null && $lng !== null && !\App\Support\CaviteAddress::isWithinPhilippinesBounds($lat, $lng)) {
-            throw ValidationException::withMessages([
-                'latitude' => 'Pinned location coordinates must be within the Philippines.',
-            ]);
+            throw ValidationException::withMessages(['latitude' => 'Pinned location coordinates must be within the Philippines.']);
         }
-
         $validated['street_address'] = $streetAddress;
         $validated['barangay'] = $barangay;
         $validated['city'] = $city;
@@ -186,7 +95,6 @@ class UserAddressController extends Controller
         $validated['full_address'] = $structuredAddress;
         $validated['latitude'] = $lat;
         $validated['longitude'] = $lng;
-
         return $validated;
     }
 }

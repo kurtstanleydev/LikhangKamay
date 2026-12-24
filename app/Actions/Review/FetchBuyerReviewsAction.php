@@ -1,23 +1,11 @@
 <?php
-
 declare(strict_types=1);
-
 namespace App\Actions\Review;
-
 use App\Models\Review;
 use App\Services\StorageUrl;
 use Illuminate\Support\Collection;
-
-class FetchBuyerReviewsAction
-{
-    /**
-     * Fetch and present the buyer's reviews with moderation and reply metadata.
-     *
-     * @param int $userId
-     * @return Collection<int, array<string, mixed>>
-     */
-    public function execute(int $userId): Collection
-    {
+class FetchBuyerReviewsAction {
+    public function execute(int $userId): Collection {
         return Review::where('user_id', $userId)
             ->with(['product.user', 'disputes'])
             ->latest()
@@ -26,11 +14,9 @@ class FetchBuyerReviewsAction
                 $latestDispute = $review->disputes->first();
                 $isHidden = (bool) $review->is_hidden_from_marketplace;
                 $hasActiveDispute = $latestDispute && in_array($latestDispute->status, ['pending', 'under_review'], true);
-
                 $statusLabel = 'Public Review';
                 $statusTone = 'success';
                 $notice = null;
-
                 if ($isHidden) {
                     $statusLabel = 'Hidden from Storefront';
                     $statusTone = 'danger';
@@ -46,7 +32,6 @@ class FetchBuyerReviewsAction
                         ? "Platform moderation reviewed this report and confirmed your review complies with platform guidelines. Admin note: {$latestDispute->resolution_notes}"
                         : 'Platform moderation reviewed this report and confirmed your review complies with platform guidelines.';
                 }
-
                 return [
                     'id' => $review->id,
                     'rating' => (int) $review->rating,

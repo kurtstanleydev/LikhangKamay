@@ -1,17 +1,9 @@
 <?php
-
 namespace App\Observers;
-
 use App\Actions\Audit\RecordAuditActivity;
 use App\Models\Order;
-
-class OrderAuditObserver
-{
-    /**
-     * Handle the Order "updated" event for status tracking.
-     */
-    public function updated(Order $order): void
-    {
+class OrderAuditObserver {
+    public function updated(Order $order): void {
         if ($order->wasChanged('status')) {
             app(RecordAuditActivity::class)->execute(
                 action: 'order.status_changed',
@@ -27,7 +19,6 @@ class OrderAuditObserver
                 actorId: auth()->id() ?? $order->artisan_id,
             );
         }
-
         if ($order->wasChanged('payment_status')) {
             app(RecordAuditActivity::class)->execute(
                 action: 'order.payment_status_changed',

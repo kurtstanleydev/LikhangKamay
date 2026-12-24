@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Http\Controllers\Seller;
-
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Concerns\InteractsWithSellerContext;
 use App\Models\Product;
@@ -14,15 +12,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
-
-class ReviewController extends Controller
-{
+class ReviewController extends Controller {
     use InteractsWithSellerContext;
-
-    public function index()
-    {
+    public function index() {
         $sellerId = $this->sellerOwnerId();
-
         $reviews = Review::whereHas('product', function ($query) use ($sellerId) {
             $query->where('user_id', $sellerId);
         })
@@ -31,7 +24,6 @@ class ReviewController extends Controller
             ->get()
             ->map(function ($review) {
                 $latestDispute = $review->disputes->first();
-
                 return [
                     'id' => $review->id,
                     'rating' => (int) $review->rating,
@@ -56,14 +48,11 @@ class ReviewController extends Controller
                     ] : null,
                 ];
             });
-
-        $products = Product::where('user_id', $sellerId)
-            ->withCount([
+        $products = Product::where('user_id', $sellerId)->withCount([
                 'reviews',
                 'reviews as unreplied_reviews_count' => function ($q) {
                     $q->where(function ($sub) {
-                        $sub->whereNull('seller_reply')
-                            ->orWhere('seller_reply', '');
+                        $sub->whereNull('seller_reply')->orWhere('seller_reply', '');
                     });
                 },
             ])
@@ -84,7 +73,6 @@ class ReviewController extends Controller
                     'status' => $product->status,
                 ];
             });
-
         $stats = [
             'total' => $reviews->count(),
             'average' => $reviews->count() > 0 ? round((float) $reviews->avg('rating'), 1) : 0,
@@ -97,72 +85,33 @@ class ReviewController extends Controller
             ],
             'unreplied_total' => $products->sum('unreplied_reviews_count'),
         ];
-
-        return Inertia::render('Seller/Chat/Reviews', [
-            'reviews' => $reviews,
-            'products' => $products,
-            'stats' => $stats,
-        ]);
+        return Inertia::render('Seller/Chat/Reviews', ['reviews' => $reviews, 'products' => $products, 'stats' => $stats]);
     }
-
-    public function reply(Request $request, int $id)
-    {
-        $request->validate([
-            'seller_reply' => 'required|string|max:2000',
-        ]);
-
+    public function reply(Request $request, int $id) {
+        $request->validate(['seller_reply' => 'required|string|max:2000']);
         $review = Review::with(['product.user', 'user'])->findOrFail($id);
         $this->authorizeSellerOwnership($review->product->user_id);
-
         $sanitizedReply = RichTextSanitizer::sanitize($request->seller_reply);
-        $review->update([
-            'seller_reply' => $sanitizedReply,
-        ]);
-
+        $review->update(['seller_reply' => $sanitizedReply]);
         if ($review->user && $review->user->id !== auth()->id()) {
             $shopName = $review->product?->user?->shop_name ?: ($review->product?->user?->name ?: 'Artisan');
             $productName = $review->product?->name ?? 'Handcrafted Item';
-            $review->user->notify(new ArtisanReviewReplyNotification(
-                $review,
-                $shopName,
-                $productName
-            ));
+            $review->user->notify(new ArtisanReviewReplyNotification($review, $shopName, $productName));
         }
-
         return back()->with('success', 'Reply posted successfully!');
     }
-
-    public function destroyReply(int $id)
-    {
+    public function destroyReply(int $id) {
         $review = Review::with('product')->findOrFail($id);
         $this->authorizeSellerOwnership($review->product->user_id);
-
-        $review->update([
-            'seller_reply' => null,
-        ]);
-
+        $review->update(['seller_reply' => null]);
         return back()->with('success', 'Reply deleted successfully!');
     }
-
-    public function dispute(Request $request, int $id)
-    {
-        $validated = $request->validate([
-            'reason' => 'required|string|max:120',
-            'details' => 'nullable|string|max:1500',
-        ]);
-
+    public function dispute(Request $request, int $id) {
+        $validated = $request->validate(['reason' => 'required|string|max:120', 'details' => 'nullable|string|max:1500']);
         $review = Review::with('product')->findOrFail($id);
         $this->authorizeSellerOwnership($review->product->user_id);
-
-        $existingOpenDispute = ReviewDispute::query()
-            ->where('review_id', $review->id)
-            ->whereIn('status', ['pending', 'under_review'])
-            ->first();
-
-        if ($existingOpenDispute) {
-            return back()->with('error', 'This review already has an open moderation request.');
-        }
-
+        $existingOpenDispute = ReviewDispute::query()->where('review_id', $review->id)->whereIn('status', ['pending', 'under_review'])->first();
+        if ($existingOpenDispute) { return back()->with('error', 'This review already has an open moderation request.'); }
         ReviewDispute::create($this->buildReviewDisputePayload([
             'review_id' => $review->id,
             'seller_owner_id' => $review->product->user_id,
@@ -171,89 +120,44 @@ class ReviewController extends Controller
             'reason' => $validated['reason'],
             'details' => $validated['details'] ?? null,
         ]));
-
         return back()->with('success', 'Moderation request sent to the admin review queue.');
     }
-
-    public function updateDispute(Request $request, ReviewDispute $reviewDispute)
-    {
-        $validated = $request->validate([
-            'reason' => 'required|string|max:120',
-            'details' => 'nullable|string|max:1500',
-        ]);
-
+    public function updateDispute(Request $request, ReviewDispute $reviewDispute) {
+        $validated = $request->validate(['reason' => 'required|string|max:120', 'details' => 'nullable|string|max:1500']);
         $reviewDispute->loadMissing('review.product');
-
         abort_if(!$reviewDispute->review || !$reviewDispute->review->product, 404);
         $this->authorizeSellerOwnership($reviewDispute->review->product->user_id);
-
-        if (!in_array($reviewDispute->status, ['pending', 'under_review'], true)) {
-            return back()->with('error', 'Only open moderation requests can be edited.');
-        }
-
+        if (!in_array($reviewDispute->status, ['pending', 'under_review'], true)) { return back()->with('error', 'Only open moderation requests can be edited.'); }
         $reviewDispute->update($this->buildReviewDisputePayload([
             'reason' => $validated['reason'],
             'details' => $validated['details'] ?? null,
         ]));
-
         return back()->with('success', 'Moderation request updated.');
     }
-
-    public function destroyDispute(Request $request, ReviewDispute $reviewDispute)
-    {
+    public function destroyDispute(Request $request, ReviewDispute $reviewDispute) {
         $reviewDispute->loadMissing('review.product');
-
         abort_if(!$reviewDispute->review || !$reviewDispute->review->product, 404);
         $this->authorizeSellerOwnership($reviewDispute->review->product->user_id);
-
-        if (!in_array($reviewDispute->status, ['pending', 'under_review'], true)) {
-            return back()->with('error', 'Only open moderation requests can be removed.');
-        }
-
+        if (!in_array($reviewDispute->status, ['pending', 'under_review'], true)) { return back()->with('error', 'Only open moderation requests can be removed.'); }
         $reviewDispute->delete();
-
         return back()->with('success', 'Moderation request removed.');
     }
-
-    private function buildReviewDisputePayload(array $payload): array
-    {
-        if ($this->reviewDisputesHasColumn('seller_id')) {
-            $payload['seller_id'] = $payload['seller_owner_id'] ?? null;
-        }
-
-        if ($this->reviewDisputesHasColumn('explanation')) {
-            $payload['explanation'] = $payload['details'] ?? null;
-        }
-
+    private function buildReviewDisputePayload(array $payload): array {
+        if ($this->reviewDisputesHasColumn('seller_id')) { $payload['seller_id'] = $payload['seller_owner_id'] ?? null; }
+        if ($this->reviewDisputesHasColumn('explanation')) { $payload['explanation'] = $payload['details'] ?? null; }
         return $payload;
     }
-
-    private function reviewDisputesHasColumn(string $column): bool
-    {
-        return \App\Support\SchemaCapabilities::hasColumn('review_disputes', $column);
-    }
-
-    public function togglePin(int $id)
-    {
+    private function reviewDisputesHasColumn(string $column): bool { return \App\Support\SchemaCapabilities::hasColumn('review_disputes', $column); }
+    public function togglePin(int $id) {
         $review = Review::with('product')->findOrFail($id);
         $this->authorizeSellerOwnership($review->product->user_id);
-
-        if ($review->is_hidden_from_marketplace) {
-            return back()->with('error', 'Hidden reviews cannot be pinned.');
-        }
-
+        if ($review->is_hidden_from_marketplace) { return back()->with('error', 'Hidden reviews cannot be pinned.'); }
         if ($review->is_pinned) {
             $review->update(['is_pinned' => false]);
-
             return back()->with('success', 'Review unpinned.');
         }
-
-        Review::where('product_id', $review->product_id)
-            ->where('is_pinned', \App\Casts\PostgresCompatibleBoolean::dbVal(true))
-            ->update(['is_pinned' => \App\Casts\PostgresCompatibleBoolean::dbVal(false)]);
-
+        Review::where('product_id', $review->product_id)->where('is_pinned', \App\Casts\PostgresCompatibleBoolean::dbVal(true))->update(['is_pinned' => \App\Casts\PostgresCompatibleBoolean::dbVal(false)]);
         $review->update(['is_pinned' => true]);
-
         return back()->with('success', 'Review pinned to top!');
     }
 }

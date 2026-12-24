@@ -1,7 +1,5 @@
 <?php
-
 namespace Database\Seeders;
-
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payout;
@@ -9,45 +7,24 @@ use App\Models\Product;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-
-class PayoutSampleDataSeeder extends Seeder
-{
-    public function run(): void
-    {
+class PayoutSampleDataSeeder extends Seeder {
+    public function run(): void {
         $kurt = User::where('email', 'kurtapexlegends@gmail.com')->first();
         $bulacan = User::where('email', 'bulacanclayworks@example.com')->first();
         $terracotta = User::where('email', 'terracottamanila@example.com')->first();
         $vigan = User::where('email', 'viganpottery@example.com')->first();
-
-        // 1. Configure Kurt's Artisan Studio with GCash
         if ($kurt) {
-            $kurt->update([
-                'payout_method' => 'GCash',
-                'payout_account_name' => 'Kurt Acosta',
-                'payout_account_number' => '09175551234',
-                'artisan_status' => 'approved',
-            ]);
-
-            // Sample Customer User
+            $kurt->update(['payout_method' => 'GCash', 'payout_account_name' => 'Kurt Acosta', 'payout_account_number' => '09175551234', 'artisan_status' => 'approved']);
             $customer = User::firstOrCreate(
                 ['email' => 'maria.customer@example.com'],
-                [
-                    'name' => 'Maria Clara',
-                    'password' => bcrypt('password'),
-                    'role' => 'buyer',
-                    'email_verified_at' => now(),
-                ]
+                ['name' => 'Maria Clara', 'password' => bcrypt('password'), 'role' => 'buyer', 'email_verified_at' => now()]
             );
-
-            // Clean previous test sample orders for this seeder to be idempotent
             $oldOrders = Order::withTrashed()->whereIn('order_number', ['LK-ORD-8821', 'LK-ORD-8822', 'LK-ORD-8823', 'LK-ORD-8824'])->get();
             foreach ($oldOrders as $oldOrd) {
                 OrderItem::where('order_id', $oldOrd->id)->delete();
                 $oldOrd->forceDelete();
             }
-
-            // Fetch real products from Kurt's shop or fallback
-            $prodPedestal = Product::where('user_id', $kurt->id)->where('name', 'like', '%Pedestal%')->first() 
+            $prodPedestal = Product::where('user_id', $kurt->id)->where('name', 'like', '%Pedestal%')->first()
                 ?? Product::where('user_id', $kurt->id)->first();
             $prodLumina = Product::where('user_id', $kurt->id)->where('name', 'like', '%Lumina%')->first()
                 ?? Product::where('user_id', $kurt->id)->skip(1)->first()
@@ -58,8 +35,6 @@ class PayoutSampleDataSeeder extends Seeder
             $prodWabi = Product::where('user_id', $kurt->id)->where('name', 'like', '%Wabi%')->first()
                 ?? Product::where('user_id', $kurt->id)->skip(3)->first()
                 ?? $prodPedestal;
-
-            // Order 1: Completed (Ready for Payout)
             $ord1 = Order::create([
                 'order_number' => 'LK-ORD-8821',
                 'user_id' => $customer->id,
@@ -79,7 +54,6 @@ class PayoutSampleDataSeeder extends Seeder
                 'received_at' => now()->subDays(2),
                 'created_at' => now()->subDays(4),
             ]);
-
             OrderItem::create([
                 'order_id' => $ord1->id,
                 'product_id' => $prodPedestal?->id,
@@ -90,8 +64,6 @@ class PayoutSampleDataSeeder extends Seeder
                 'quantity' => 4,
                 'product_img' => $prodPedestal?->img ?? 'products/covers/eYzPNFOGU5k96pavp9SCX1vndpbLpBohTDULYmtG.jpg',
             ]);
-
-            // Order 2: Completed (Ready for Payout)
             $ord2 = Order::create([
                 'order_number' => 'LK-ORD-8822',
                 'user_id' => $customer->id,
@@ -111,7 +83,6 @@ class PayoutSampleDataSeeder extends Seeder
                 'received_at' => now()->subDay(),
                 'created_at' => now()->subDays(3),
             ]);
-
             OrderItem::create([
                 'order_id' => $ord2->id,
                 'product_id' => $prodLumina?->id,
@@ -122,8 +93,6 @@ class PayoutSampleDataSeeder extends Seeder
                 'quantity' => 3,
                 'product_img' => $prodLumina?->img ?? 'products/covers/iZIGrbe948MoR59SmCSySMHAxQ7nF1mLhgDrql7S.jpg',
             ]);
-
-            // Order 3: Shipped (Orders in Progress)
             $ord3 = Order::create([
                 'order_number' => 'LK-ORD-8823',
                 'user_id' => $customer->id,
@@ -142,7 +111,6 @@ class PayoutSampleDataSeeder extends Seeder
                 'shipped_at' => now()->subHours(6),
                 'created_at' => now()->subDay(),
             ]);
-
             OrderItem::create([
                 'order_id' => $ord3->id,
                 'product_id' => $prodOlive?->id,
@@ -153,8 +121,6 @@ class PayoutSampleDataSeeder extends Seeder
                 'quantity' => 2,
                 'product_img' => $prodOlive?->img ?? 'products/covers/yus5szQXbN1xC11l52LWEDQdf3sYRsnEuLxM3kL0.jpg',
             ]);
-
-            // Order 4: Return in progress (Dispute / Return Hold)
             $ord4 = Order::create([
                 'order_number' => 'LK-ORD-8824',
                 'user_id' => $customer->id,
@@ -174,7 +140,6 @@ class PayoutSampleDataSeeder extends Seeder
                 'delivered_at' => now()->subDays(3),
                 'created_at' => now()->subDays(5),
             ]);
-
             OrderItem::create([
                 'order_id' => $ord4->id,
                 'product_id' => $prodWabi?->id,
@@ -185,8 +150,6 @@ class PayoutSampleDataSeeder extends Seeder
                 'quantity' => 2,
                 'product_img' => $prodWabi?->img ?? 'products/covers/fPXqNrGKVdNl2rM9wfbzK9GST0lCYuT9Yxfb2BOI.png',
             ]);
-
-            // Payout record: Previous settlement
             Payout::where('reference_number', 'GCASH-REF-89210928')->delete();
             Payout::create([
                 'user_id' => $kurt->id,
@@ -199,29 +162,18 @@ class PayoutSampleDataSeeder extends Seeder
                 'created_at' => now()->subDays(7),
             ]);
         }
-
-        // 2. Configure Bulacan Heritage Ceramics with Maya
         if ($bulacan) {
-            $bulacan->update([
-                'payout_method' => 'Maya',
-                'payout_account_name' => 'Bulacan Pottery Co',
-                'payout_account_number' => '09187779988',
-                'artisan_status' => 'approved',
-            ]);
-
+            $bulacan->update(['payout_method' => 'Maya', 'payout_account_name' => 'Bulacan Pottery Co', 'payout_account_number' => '09187779988', 'artisan_status' => 'approved']);
             $customer = User::firstOrCreate(
                 ['email' => 'maria.customer@example.com'],
                 ['name' => 'Maria Clara', 'password' => bcrypt('password'), 'role' => 'buyer']
             );
-
             $oldBulacanOrders = Order::withTrashed()->where('order_number', 'LK-ORD-9901')->get();
             foreach ($oldBulacanOrders as $oldOrd) {
                 OrderItem::where('order_id', $oldOrd->id)->delete();
                 $oldOrd->forceDelete();
             }
-
             $bulacanProd = Product::where('user_id', $bulacan->id)->first();
-
             $ordBulacan = Order::create([
                 'order_number' => 'LK-ORD-9901',
                 'user_id' => $customer->id,
@@ -241,7 +193,6 @@ class PayoutSampleDataSeeder extends Seeder
                 'received_at' => now()->subDay(),
                 'created_at' => now()->subDays(2),
             ]);
-
             OrderItem::create([
                 'order_id' => $ordBulacan->id,
                 'product_id' => $bulacanProd?->id,
@@ -253,29 +204,18 @@ class PayoutSampleDataSeeder extends Seeder
                 'product_img' => $bulacanProd?->img ?? 'products/covers/eYzPNFOGU5k96pavp9SCX1vndpbLpBohTDULYmtG.jpg',
             ]);
         }
-
-        // 3. Configure Terra Cotta Manila without payout account (Needs Setup demo)
         if ($terracotta) {
-            $terracotta->update([
-                'payout_method' => null,
-                'payout_account_name' => null,
-                'payout_account_number' => null,
-                'artisan_status' => 'approved',
-            ]);
-
+            $terracotta->update(['payout_method' => null, 'payout_account_name' => null, 'payout_account_number' => null, 'artisan_status' => 'approved']);
             $customer = User::firstOrCreate(
                 ['email' => 'maria.customer@example.com'],
                 ['name' => 'Maria Clara', 'password' => bcrypt('password'), 'role' => 'buyer']
             );
-
             $oldTerraOrders = Order::withTrashed()->where('order_number', 'LK-ORD-7701')->get();
             foreach ($oldTerraOrders as $oldOrd) {
                 OrderItem::where('order_id', $oldOrd->id)->delete();
                 $oldOrd->forceDelete();
             }
-
             $terraProd = Product::where('user_id', $terracotta->id)->first();
-
             $ordTerra = Order::create([
                 'order_number' => 'LK-ORD-7701',
                 'user_id' => $customer->id,
@@ -295,7 +235,6 @@ class PayoutSampleDataSeeder extends Seeder
                 'received_at' => now()->subDay(),
                 'created_at' => now()->subDays(2),
             ]);
-
             OrderItem::create([
                 'order_id' => $ordTerra->id,
                 'product_id' => $terraProd?->id,
@@ -307,15 +246,6 @@ class PayoutSampleDataSeeder extends Seeder
                 'product_img' => $terraProd?->img ?? 'products/covers/SXFZvRpvenV1fGkWTW9T6ijVfxgpyPDq97PiuRyE.jpg',
             ]);
         }
-
-        // 4. Configure Vigan Heritage Pottery as fully settled (₱0.00)
-        if ($vigan) {
-            $vigan->update([
-                'payout_method' => 'Maya',
-                'payout_account_name' => 'Vigan Heritage Clay Inc',
-                'payout_account_number' => '09181234567',
-                'artisan_status' => 'approved',
-            ]);
-        }
+        if ($vigan) { $vigan->update(['payout_method' => 'Maya', 'payout_account_name' => 'Vigan Heritage Clay Inc', 'payout_account_number' => '09181234567', 'artisan_status' => 'approved']); }
     }
 }

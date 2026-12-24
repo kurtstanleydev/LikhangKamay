@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Console\Commands;
-
 use Illuminate\Console\Command;
 use App\Models\Order;
 use App\Models\SubscriptionTransaction;
@@ -9,34 +7,11 @@ use App\Services\OrderPaymentReconciliationService;
 use App\Services\PayMongoService;
 use App\Services\SubscriptionService;
 use Illuminate\Support\Facades\Log;
-
-class VerifyPaymongoPayments extends Command
-{
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
+class VerifyPaymongoPayments extends Command {
     protected $signature = 'paymongo:verify';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
     protected $description = 'Verify pending PayMongo payments to safely mark them as paid.';
-
-    /**
-     * Execute the console command.
-     */
-    public function handle(
-        PayMongoService $payMongoService,
-        SubscriptionService $subscriptionService,
-        OrderPaymentReconciliationService $reconciliationService
-    ) {
+    public function handle(PayMongoService $payMongoService, SubscriptionService $subscriptionService, OrderPaymentReconciliationService $reconciliationService) {
         $this->info('Starting PayMongo verification...');
-
-        // 1. Verify Orders
         Order::where('payment_status', 'pending')
             ->whereNotNull('paymongo_session_id')
             ->where('created_at', '>=', now()->subHours(24))
@@ -47,7 +22,6 @@ class VerifyPaymongoPayments extends Command
                             $fresh = $order->fresh();
                             $isCancelled = in_array($fresh->status, [Order::STATUS_CANCELLED, Order::STATUS_REJECTED], true)
                                 || strcasecmp((string) $fresh->status, Order::STATUS_CANCELLED) === 0;
-
                             if ($isCancelled) {
                                 $this->warn("Cancelled Order #{$fresh->order_number} confirmed as paid. Flagged for admin/artisan reconciliation.");
                             } else {
@@ -59,8 +33,6 @@ class VerifyPaymongoPayments extends Command
                     }
                 }
             });
-
-        // 2. Verify Subscriptions
         SubscriptionTransaction::where('status', 'pending')
             ->whereNotNull('paymongo_session_id')
             ->where('created_at', '>=', now()->subHours(24))
@@ -69,17 +41,12 @@ class VerifyPaymongoPayments extends Command
                     try {
                         $session = $payMongoService->retrieveCheckoutSession($transaction->paymongo_session_id);
                         $attributes = $session['attributes'] ?? [];
-
                         $isPaid = ($attributes['payment_status'] ?? 'unpaid') === 'paid';
-                        $hasPaidPayment = collect($session['included'] ?? [])
-                            ->contains(fn (array $included) => ($included['type'] ?? null) === 'payment'
+                        $hasPaidPayment = collect($session['included'] ?? [])->contains(fn (array $included) => ($included['type'] ?? null) === 'payment'
                                 && (($included['attributes']['status'] ?? null) === 'paid'));
-
                         if (!$hasPaidPayment && !empty($attributes['payments']) && is_array($attributes['payments'])) {
-                            $hasPaidPayment = collect($attributes['payments'])
-                                ->contains(fn ($payment) => ($payment['status'] ?? ($payment['attributes']['status'] ?? null)) === 'paid');
+                            $hasPaidPayment = collect($attributes['payments'])->contains(fn ($payment) => ($payment['status'] ?? ($payment['attributes']['status'] ?? null)) === 'paid');
                         }
-
                         if ($isPaid || $hasPaidPayment) {
                             $subscriptionService->activateSubscription($transaction);
                             $this->info("Subscription Transaction #{$transaction->id} marked as paid.");
@@ -90,7 +57,6 @@ class VerifyPaymongoPayments extends Command
                     }
                 }
             });
-
         $this->info('PayMongo verification complete.');
     }
 }

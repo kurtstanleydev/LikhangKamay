@@ -1,9 +1,6 @@
 <?php
-
 declare(strict_types=1);
-
 namespace App\Services\Admin;
-
 use App\Mail\CustomDynamicMail;
 use App\Models\PlatformActivity;
 use App\Models\User;
@@ -17,31 +14,12 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-
-class SuperAdminService
-{
-    private const ARTISAN_DOCUMENT_FIELDS = [
-        'business_permit',
-        'dti_registration',
-        'valid_id',
-        'tin_id',
-    ];
-
-    public function __construct(
-        protected AdminMetricsService $metrics,
-        protected AdminAnalyticsService $analytics
-    ) {}
-
-    /**
-     * Retrieve platform dashboard overview data.
-     */
-    public function getDashboardData(): array
-    {
+class SuperAdminService {
+    private const ARTISAN_DOCUMENT_FIELDS = ['business_permit', 'dti_registration', 'valid_id', 'tin_id'];
+    public function __construct(protected AdminMetricsService $metrics, protected AdminAnalyticsService $analytics) {}
+    public function getDashboardData(): array {
         $cutoff = now()->subDays(30)->toDateTimeString();
-
-        // Single-pass user counts (replaces 9 separate COUNT(*) queries)
-        $userAgg = User::query()
-            ->selectRaw("
+        $userAgg = User::query()->selectRaw("
                 SUM(CASE WHEN role = 'artisan' THEN 1 ELSE 0 END) as artisan_current,
                 SUM(CASE WHEN role = 'artisan' AND created_at <= ? THEN 1 ELSE 0 END) as artisan_previous,
                 SUM(CASE WHEN (role = 'buyer' OR role IS NULL) THEN 1 ELSE 0 END) as buyer_current,
@@ -49,20 +27,13 @@ class SuperAdminService
                 SUM(CASE WHEN role = 'artisan' AND artisan_status = 'pending' THEN 1 ELSE 0 END) as pending_current,
                 SUM(CASE WHEN role = 'artisan' AND artisan_status = 'approved' THEN 1 ELSE 0 END) as approved_current,
                 SUM(CASE WHEN role = 'artisan' AND artisan_status = 'rejected' THEN 1 ELSE 0 END) as rejected_current
-            ", [$cutoff, $cutoff])
-            ->first();
-
-        // Single-pass status log transitions (replaces 4 separate COUNT(*) queries)
-        $logAgg = \App\Models\ArtisanStatusLog::query()
-            ->where('created_at', '>', $cutoff)
-            ->selectRaw("
+            ", [$cutoff, $cutoff])->first();
+        $logAgg = \App\Models\ArtisanStatusLog::query()->where('created_at', '>', $cutoff)->selectRaw("
                 SUM(CASE WHEN new_status = 'pending' THEN 1 ELSE 0 END) as pending_arrivals,
                 SUM(CASE WHEN previous_status = 'pending' THEN 1 ELSE 0 END) as pending_departures,
                 SUM(CASE WHEN new_status = 'approved' THEN 1 ELSE 0 END) as approved_arrivals,
                 SUM(CASE WHEN previous_status = 'approved' THEN 1 ELSE 0 END) as approved_departures
-            ")
-            ->first();
-
+            ")->first();
         $buildGrowthMetric = static function (int $current, int $previous): array {
             $growth = 0.0;
             if ($previous > 0) {
@@ -70,14 +41,8 @@ class SuperAdminService
             } elseif ($current > 0) {
                 $growth = 100.0;
             }
-
-            return [
-                'value' => $current,
-                'growth' => round($growth, 1),
-                'trend' => $growth > 0 ? 'up' : ($growth < 0 ? 'down' : 'neutral'),
-            ];
+            return ['value' => $current, 'growth' => round($growth, 1), 'trend' => $growth > 0 ? 'up' : ($growth < 0 ? 'down' : 'neutral')];
         };
-
         $artisanCurrent = (int) ($userAgg->artisan_current ?? 0);
         $artisanPrevious = (int) ($userAgg->artisan_previous ?? 0);
         $buyerCurrent = (int) ($userAgg->buyer_current ?? 0);
@@ -85,10 +50,8 @@ class SuperAdminService
         $currentPending = (int) ($userAgg->pending_current ?? 0);
         $currentApproved = (int) ($userAgg->approved_current ?? 0);
         $rejectedArtisans = (int) ($userAgg->rejected_current ?? 0);
-
         $previousPending = max(0, $currentPending - ((int) ($logAgg->pending_arrivals ?? 0) - (int) ($logAgg->pending_departures ?? 0)));
         $previousApproved = max(0, $currentApproved - ((int) ($logAgg->approved_arrivals ?? 0) - (int) ($logAgg->approved_departures ?? 0)));
-
         $stats = [
             'totalArtisans' => $buildGrowthMetric($artisanCurrent, $artisanPrevious),
             'totalBuyers' => $buildGrowthMetric($buyerCurrent, $buyerPrevious),
@@ -96,14 +59,12 @@ class SuperAdminService
             'approvedArtisans' => $buildGrowthMetric($currentApproved, $previousApproved),
             'rejectedArtisans' => $rejectedArtisans,
         ];
-
         $recentUsers = User::with('sellerOwner:id,name,shop_name')
             ->orderBy('created_at', 'desc')
             ->limit(15)
             ->get(['id', 'name', 'email', 'role', 'artisan_status', 'created_at', 'shop_name', 'avatar', 'premium_tier', 'seller_owner_id', 'email_verified_at', 'must_change_password', 'staff_module_permissions', 'staff_plan_suspended_at'])
             ->map(function (User $user) {
                 [$accountState, $accountStateTone] = $this->resolveAdminAccountState($user);
-
                 return [
                     'id' => $user->id,
                     'name' => $user->name,
@@ -120,23 +81,11 @@ class SuperAdminService
                     'account_state_tone' => $accountStateTone,
                     'seller_shop_name' => $user->sellerOwner?->shop_name,
                 ];
-            })
-            ->values();
-
+            })->values();
         $activities = PlatformActivity::with('user:id,name,shop_name')->latest()->take(10)->get();
-
-        return [
-            'stats' => $stats,
-            'recentUsers' => $recentUsers,
-            'activities' => $activities,
-        ];
+        return ['stats' => $stats, 'recentUsers' => $recentUsers, 'activities' => $activities];
     }
-
-    /**
-     * Retrieve user directory and approvals center dataset.
-     */
-    public function getUserManagerData(Request $request): array
-    {
+    public function getUserManagerData(Request $request): array {
         $tab = $request->get('tab', 'directory');
         $search = trim((string) $request->get('search', ''));
         $roleFilter = in_array($request->get('role'), ['all', 'artisan', 'supplier', 'buyer', 'super_admin'], true) ? $request->get('role') : 'all';
@@ -144,54 +93,28 @@ class SuperAdminService
         $verificationFilter = in_array($request->get('verification'), ['verified', 'unverified'], true) ? $request->get('verification') : 'all';
         $startDate = $request->get('start_date');
         $endDate = $request->get('end_date');
-
         $query = $this->buildUserQuery($roleFilter, $search, $statusFilter, $verificationFilter, $startDate, $endDate);
         $users = $query->orderBy('created_at', 'desc')->paginate(10)->through(fn($user) => $this->mapAdminPrimaryAccount($user, $search));
-
         $orphanedStaff = $this->getOrphanedStaff();
         $artisans = $this->getPendingArtisansList();
-
         return [
             'users' => $users,
-            'filters' => [
-                'role' => $roleFilter,
-                'search' => $search,
-                'tab' => $tab,
-                'status' => $statusFilter,
-                'verification' => $verificationFilter,
-                'start_date' => $startDate,
-                'end_date' => $endDate,
-            ],
-            'unlinkedStaffGroup' => [
-                'staff_members' => $orphanedStaff,
-                'staff_count' => $orphanedStaff->count(),
-            ],
+            'filters' => ['role' => $roleFilter, 'search' => $search, 'tab' => $tab, 'status' => $statusFilter, 'verification' => $verificationFilter, 'start_date' => $startDate, 'end_date' => $endDate],
+            'unlinkedStaffGroup' => ['staff_members' => $orphanedStaff, 'staff_count' => $orphanedStaff->count()],
             'artisans' => $artisans,
         ];
     }
-
-    /**
-     * Mark an artisan compliance document as viewed in session.
-     */
-    public function markArtisanDocumentViewed(int|string $id, string $documentKey): array
-    {
+    public function markArtisanDocumentViewed(int|string $id, string $documentKey): array {
         $reviewerId = auth()->id();
-
         return ArtisanDocumentReviews::mark($id, $documentKey, $reviewerId === null ? null : (int) $reviewerId);
     }
-
-    /**
-     * Dispatch 1-click re-engagement notification and email.
-     */
-    public function reengageArtisan(User $user): void
-    {
+    public function reengageArtisan(User $user): void {
         $replacements = [
             '{user_name}' => $user->name,
             '{shop_name}' => $user->shop_name ?? 'your storefront',
             '{site_name}' => 'LikhangKamay',
             '{action_url}' => route('dashboard'),
         ];
-
         try {
             $mailer = Mail::to($user->email);
             $mailable = new CustomDynamicMail(
@@ -204,30 +127,20 @@ class SuperAdminService
             );
             if (app()->environment('production') && config('queue.default') !== 'sync') {
                 $mailer->queue($mailable);
-            } else {
-                $mailer->send($mailable);
-            }
+            } else { $mailer->send($mailable); }
         } catch (\Throwable $e) {
             report($e);
             \Illuminate\Support\Facades\Log::warning('Failed to dispatch artisan re-engagement mail: ' . $e->getMessage());
         }
-
         Notification::send($user, new ArtisanReengagementNotification());
-
         PlatformActivity::log(
             'ARTISAN_REENGAGED',
             "Sent 1-click re-engagement email and platform notification to artisan {$user->name} ({$user->email})"
         );
     }
-
-    /**
-     * Toggle account banned/reactivated status and bust public catalogs.
-     */
-    public function toggleUserStatus(User $user, int $adminId): void
-    {
+    public function toggleUserStatus(User $user, int $adminId): void {
         $user->banned_at = $user->banned_at ? null : now();
         $user->save();
-
         if ($user->isArtisan()) {
             \App\Services\CatalogService::clearCatalogDefaultCache();
             Cache::forget("seller_{$user->id}_products");
@@ -240,31 +153,17 @@ class SuperAdminService
             Cache::forget('home_featured_products_pool');
             Cache::forget('home_top_sellers');
         }
-
         PlatformActivity::create([
             'user_id' => $adminId,
             'action' => $user->banned_at ? 'suspend_user' : 'reactivate_user',
             'description' => ($user->banned_at ? 'Suspended' : 'Reactivated') . " account: {$user->email} ({$user->name})",
         ]);
     }
-
-    /**
-     * Check if a shop slug is already taken.
-     */
-    public function checkArtisanSlug(string $slug, int|string|null $excludeId = null): bool
-    {
-        return User::where('shop_slug', $slug)
-            ->when($excludeId, fn($q) => $q->where('id', '!=', $excludeId))
-            ->exists();
+    public function checkArtisanSlug(string $slug, int|string|null $excludeId = null): bool {
+        return User::where('shop_slug', $slug)->when($excludeId, fn($q) => $q->where('id', '!=', $excludeId))->exists();
     }
-
-    /**
-     * Retrieve artisan detail for review modal/page.
-     */
-    public function getArtisanDetail(int|string $id): array
-    {
+    public function getArtisanDetail(int|string $id): array {
         $user = User::whereIn('role', ['artisan', 'supplier'])->findOrFail($id);
-
         return [
             'id' => $user->id,
             'role' => $user->role,
@@ -278,22 +177,15 @@ class SuperAdminService
             'setup_completed_at' => $user->setup_completed_at?->format('M d, Y'),
         ];
     }
-
-    public function resolveAdminRoleLabel(User $user): string
-    {
+    public function resolveAdminRoleLabel(User $user): string {
         if ($user->isAdmin()) return 'Admin';
         if ($user->isArtisan()) return 'Artisan';
         if ($user->isSupplier()) return 'Supplier';
         if ($user->isStaff()) return 'Staff';
         return 'Buyer';
     }
-
-    public function resolveAdminAccountState(User $user): array
-    {
-        if ($user->banned_at !== null) {
-            return ['Access Suspended', 'danger'];
-        }
-
+    public function resolveAdminAccountState(User $user): array {
+        if ($user->banned_at !== null) { return ['Access Suspended', 'danger']; }
         if ($user->isArtisan() || $user->isSupplier()) {
             return match ($user->artisan_status) {
                 'approved' => ['Approved', 'success'],
@@ -301,22 +193,14 @@ class SuperAdminService
                 default => ['Pending', 'warning'],
             };
         }
-        
         if ($user->isStaff()) {
-            if (!$user->isWorkspaceAccessEnabled()) {
-                return ['Access Suspended', 'danger'];
-            }
-            if ($user->must_change_password) {
-                return ['Password Reset Required', 'warning'];
-            }
+            if (!$user->isWorkspaceAccessEnabled()) { return ['Access Suspended', 'danger']; }
+            if ($user->must_change_password) { return ['Password Reset Required', 'warning']; }
             return ['Access Active', 'success'];
         }
-
         return [$user->hasVerifiedEmail() ? 'Verified' : 'Unverified', $user->hasVerifiedEmail() ? 'success' : 'warning'];
     }
-
-    public function mapAdminStaffMember(User $s): array
-    {
+    public function mapAdminStaffMember(User $s): array {
         [$sState, $sTone] = $this->resolveAdminAccountState($s);
         return [
             'id' => $s->id,
@@ -335,28 +219,19 @@ class SuperAdminService
             'banned_at' => $s->banned_at ? $s->banned_at->toIso8601String() : null,
         ];
     }
-
-    public function mapAdminPrimaryAccount(User $user, string $search): array
-    {
+    public function mapAdminPrimaryAccount(User $user, string $search): array {
         [$state, $tone] = $this->resolveAdminAccountState($user);
-        
         $allStaff = $user->staffMembers ?? collect([]);
         $staffMembers = $allStaff;
         $matchedStaffCount = 0;
-
         if ($search !== '') {
             $matchingStaff = $allStaff->filter(function($s) use ($search) {
                 return Str::contains(strtolower((string)$s->name), strtolower($search))
                     || Str::contains(strtolower((string)$s->email), strtolower($search));
             });
-            
             $matchedStaffCount = $matchingStaff->count();
-
-            if ($matchingStaff->isNotEmpty()) {
-                $staffMembers = $matchingStaff;
-            }
+            if ($matchingStaff->isNotEmpty()) { $staffMembers = $matchingStaff; }
         }
-
         return [
             'id' => $user->id,
             'name' => $user->name,
@@ -390,7 +265,6 @@ class SuperAdminService
                 $logs = $user->relationLoaded('disciplinaryLogs')
                     ? $user->getRelation('disciplinaryLogs')->take(10)
                     : $user->disciplinaryLogs()->with('admin:id,name')->take(10)->get();
-
                 return $logs->map(fn($log) => [
                     'id' => $log->id,
                     'action_type' => $log->action_type,
@@ -403,32 +277,14 @@ class SuperAdminService
             }, collect([])),
         ];
     }
-
-    public function getOrphanedStaff()
-    {
-        return User::where('role', 'staff')
-            ->whereNull('seller_owner_id')
-            ->with('employee')
-            ->get()
-            ->map(fn($s) => $this->mapAdminStaffMember($s));
-    }
-
-    public function getPendingArtisansList()
-    {
+    public function getOrphanedStaff() { return User::where('role', 'staff')->whereNull('seller_owner_id')->with('employee')->get()->map(fn($s) => $this->mapAdminStaffMember($s)); }
+    public function getPendingArtisansList() {
         $hasRevisionsTable = \App\Support\SchemaCapabilities::hasTable('revision_requests');
-
         $pendingUsers = User::whereIn('role', ['artisan', 'supplier'])
-            ->where('artisan_status', 'pending')
-            ->whereNotNull('setup_completed_at')
-            ->when($hasRevisionsTable, fn ($q) => $q->with('latestRevision.reviewer:id,name'))
-            ->orderBy('setup_completed_at', 'asc')
-            ->get();
-
+            ->where('artisan_status', 'pending')->whereNotNull('setup_completed_at')->when($hasRevisionsTable, fn ($q) => $q->with('latestRevision.reviewer:id,name'))->orderBy('setup_completed_at', 'asc')->get();
         $viewedDocsByUser = ArtisanDocumentReviews::keysForMany($pendingUsers->pluck('id')->all());
-
         return $pendingUsers->map(function ($user) use ($viewedDocsByUser) {
             $viewedDocs = $viewedDocsByUser[$user->id] ?? [];
-
             return [
                 'id' => $user->id,
                 'role' => $user->role,
@@ -466,31 +322,13 @@ class SuperAdminService
             ];
         });
     }
-
-    public function artisanDocumentReviewSessionKey(int|string $id): string
-    {
-        return ArtisanDocumentReviews::sessionKey($id);
-    }
-
-    public function getViewedArtisanDocumentKeys(int|string $id): array
-    {
-        return ArtisanDocumentReviews::keysFor($id);
-    }
-
-    public function buildUserQuery(
-        string $roleFilter = 'all',
-        string $search = '',
-        string $statusFilter = 'all',
-        string $verificationFilter = 'all',
-        ?string $startDate = null,
-        ?string $endDate = null
-    ) {
+    public function artisanDocumentReviewSessionKey(int|string $id): string { return ArtisanDocumentReviews::sessionKey($id); }
+    public function getViewedArtisanDocumentKeys(int|string $id): array { return ArtisanDocumentReviews::keysFor($id); }
+    public function buildUserQuery(string $roleFilter = 'all', string $search = '', string $statusFilter = 'all', string $verificationFilter = 'all', ?string $startDate = null, ?string $endDate = null) {
         $query = User::query()
             ->where(function ($q) {
                 $q->whereIn('role', ['artisan', 'supplier', 'buyer', 'super_admin'])->orWhereNull('role');
-            })
-            ->withCount('staffMembers')
-            ->with([
+            })->withCount('staffMembers')->with([
                 'staffMembers' => function ($q) {
                     $q->with('employee');
                 },
@@ -498,7 +336,6 @@ class SuperAdminService
                     $q->with('admin:id,name')->latest('created_at');
                 },
             ]);
-
         if ($roleFilter === 'artisan') {
             $query->where('role', 'artisan');
         } elseif ($roleFilter === 'buyer') {
@@ -508,7 +345,6 @@ class SuperAdminService
         } elseif ($roleFilter === 'supplier') {
             $query->where('role', 'supplier');
         }
-
         if ($statusFilter === 'active') {
             $query->whereNull('banned_at');
         } elseif ($statusFilter === 'suspended') {
@@ -516,20 +352,13 @@ class SuperAdminService
         } elseif ($statusFilter === 'pending_artisan') {
             $query->whereIn('role', ['artisan', 'supplier'])->where('artisan_status', 'pending');
         }
-
         if ($verificationFilter === 'verified') {
             $query->whereNotNull('email_verified_at');
         } elseif ($verificationFilter === 'unverified') {
             $query->whereNull('email_verified_at');
         }
-
-        if ($startDate) {
-            $query->where('created_at', '>=', $startDate . ' 00:00:00');
-        }
-        if ($endDate) {
-            $query->where('created_at', '<=', $endDate . ' 23:59:59');
-        }
-
+        if ($startDate) { $query->where('created_at', '>=', $startDate . ' 00:00:00'); }
+        if ($endDate) { $query->where('created_at', '<=', $endDate . ' 23:59:59'); }
         if ($search !== '') {
             $like = DB::connection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'like';
             $query->where(function ($q) use ($search, $like) {
@@ -548,28 +377,13 @@ class SuperAdminService
                     });
             });
         }
-
         return $query;
     }
-
-    /**
-     * Stream a CSV export of insights, overview metrics, velocity, and top artisans.
-     */
-    public function exportInsightsReport(): StreamedResponse
-    {
+    public function exportInsightsReport(): StreamedResponse {
         $data = $this->analytics->getInsightsData();
-
-        $headers = [
-            'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="insights_report.csv"',
-            'Pragma' => 'no-cache',
-            'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
-            'Expires' => '0',
-        ];
-
+        $headers = ['Content-Type' => 'text/csv', 'Content-Disposition' => 'attachment; filename="insights_report.csv"', 'Pragma' => 'no-cache', 'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0', 'Expires' => '0'];
         $callback = function () use ($data) {
             $file = fopen('php://output', 'w');
-
             fputcsv($file, ['PLATFORM OVERVIEW METRICS']);
             fputcsv($file, ['Metric', 'Value']);
             fputcsv($file, ['Total GMV', 'PHP ' . number_format($data['transactions']['currentGmv'] ?? 0, 2)]);
@@ -582,7 +396,6 @@ class SuperAdminService
             fputcsv($file, ['Artisans At Risk', $data['churn']['atRisk'] ?? 0]);
             fputcsv($file, ['Churned Artisans', $data['churn']['churned'] ?? 0]);
             fputcsv($file, []);
-
             fputcsv($file, ['TRANSACTION VELOCITY (12-MONTH TRENDS)']);
             fputcsv($file, ['Month', 'Orders Count', 'GMV']);
             foreach ($data['transactions']['monthly'] ?? [] as $month) {
@@ -593,7 +406,6 @@ class SuperAdminService
                 ]);
             }
             fputcsv($file, []);
-
             fputcsv($file, ['CATEGORY GMV PERFORMANCE']);
             fputcsv($file, ['Category', 'Item Quantity Sold', 'GMV']);
             foreach ($data['categories'] ?? [] as $cat) {
@@ -604,7 +416,6 @@ class SuperAdminService
                 ]);
             }
             fputcsv($file, []);
-
             fputcsv($file, ['TOP PERFORMING ARTISANS']);
             fputcsv($file, ['Rank', 'Artisan Name', 'Shop Name', 'Tier', 'Orders Count', 'Total GMV']);
             foreach ($data['topArtisans'] ?? [] as $idx => $artisan) {
@@ -617,10 +428,8 @@ class SuperAdminService
                     'PHP ' . number_format($artisan['total_gmv'] ?? 0, 2),
                 ]);
             }
-
             fclose($file);
         };
-
         return response()->stream($callback, 200, $headers);
     }
 }

@@ -1,9 +1,6 @@
 <?php
-
 declare(strict_types=1);
-
 namespace App\Http\Controllers\Consumer;
-
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\User;
@@ -24,54 +21,32 @@ use App\Actions\Consumer\CancelOrder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
-
-class BuyerOrderController extends Controller
-{
-    /**
-     * BUYER: Checkout page - prepare order
-     */
-    public function create(Request $request, PrepareCheckout $prepareCheckout)
-    {
-        if (!Auth::check()) {
-            return redirect()->route('login')->with('info', 'Please sign in to proceed with checkout.');
-        }
-
-        if (in_array(Auth::user()->role, ['super_admin', 'admin'], true)) {
-            abort(403, 'Administrators are not permitted to make purchases.');
-        }
-
+class BuyerOrderController extends Controller {
+    public function create(Request $request, PrepareCheckout $prepareCheckout) {
+        if (!Auth::check()) { return redirect()->route('login')->with('info', 'Please sign in to proceed with checkout.'); }
+        if (in_array(Auth::user()->role, ['super_admin', 'admin'], true)) { abort(403, 'Administrators are not permitted to make purchases.'); }
         if (Auth::user()->isSuspended()) {
             $days = Auth::user()->daysRemainingSuspension();
             $reason = Auth::user()->suspension_reason ?: 'Policy violation';
             abort(403, "Your account is temporarily suspended for {$days} day(s) until " . Auth::user()->suspended_until->format('M d, Y') . ". Reason: {$reason}. You cannot place new orders at this time.");
         }
-
         $items = $prepareCheckout->execute($request);
-
-        if (empty($items)) {
-            return redirect()->route('cart.index')->with('error', 'Your cart is empty.');
-        }
-
-        /** @var \App\Models\User|null $user */
+        if (empty($items)) { return redirect()->route('cart.index')->with('error', 'Your cart is empty.'); }
         $user = Auth::user();
-
         $pickupScheduleService = app(\App\Services\PickupScheduleService::class);
         $pickupConfigs = [];
         $subtotalsBySeller = [];
         $sellerItems = collect($items)->groupBy('artisan_id');
-
         $sellerIds = $sellerItems->keys()->map(fn ($id) => (int) $id)->filter()->values()->all();
         $sellersById = !empty($sellerIds)
             ? User::withTrashed()->whereIn('id', $sellerIds)->get()->keyBy('id')
             : collect();
-
         foreach ($sellerItems as $artisanId => $sellerGroupItems) {
             $seller = $sellersById->get((int) $artisanId);
             $isSubscriptionInactive = $seller && $seller->isArtisan() && !$seller->hasActiveSubscription();
             if (!$seller || $seller->trashed() || $seller->role !== 'artisan' || $seller->artisan_status !== 'approved' || $seller->isBanned() || $seller->isSuspended() || $isSubscriptionInactive) {
                 return redirect()->route('cart.index')->with('error', 'One or more items in your cart belong to an inactive workshop. Please update your cart to proceed.');
             }
-
             $maxLeadTime = (int) $sellerGroupItems->max('lead_time');
             $subtotalsBySeller[(string) $artisanId] = (float) $sellerGroupItems->sum(fn ($it) => ((float) ($it['price'] ?? 0)) * ((int) ($it['qty'] ?? 1)));
             $pickupConfigs[(string) $artisanId] = rescue(
@@ -80,14 +55,11 @@ class BuyerOrderController extends Controller
                 false
             );
         }
-
         $availableVouchers = rescue(
             fn () => app(VoucherService::class)->getAvailableVouchersForCheckout($user, $subtotalsBySeller, $items),
             ['shops' => []]
         );
-
         $policiesSummary = $prepareCheckout->getPoliciesSummary();
-
         return Inertia::render('Consumer/Shop/Checkout', [
             'items' => $items,
             'pricing' => OrderFinanceService::getPricingData(),
@@ -98,17 +70,10 @@ class BuyerOrderController extends Controller
             'compliance' => $policiesSummary,
             'returnWindowSummary' => $policiesSummary['return_window_summary'] ?? '24-hour return inspection window',
             'returnWindowHours' => $policiesSummary['return_window_hours'] ?? 24,
-            'auth' => [
-                'user' => rescue(fn() => $user?->load('addresses'), $user),
-            ]
+            'auth' => ['user' => rescue(fn() => $user?->load('addresses'), $user)]
         ]);
     }
-
-    /**
-     * BUYER: Validate promo code / voucher at checkout
-     */
-    public function validateVoucher(ValidateVoucherRequest $request, VoucherService $voucherService)
-    {
+    public function validateVoucher(ValidateVoucherRequest $request, VoucherService $voucherService) {
         $validated = $voucherService->validateVoucher(
             (string) $request->input('code'),
             $request->user(),
@@ -117,51 +82,23 @@ class BuyerOrderController extends Controller
             false,
             (array) $request->input('items', [])
         );
-
         unset($validated['voucher']);
-
-        return response()->json([
-            'valid' => true,
-            'voucher' => $validated,
-        ]);
+        return response()->json(['valid' => true, 'voucher' => $validated]);
     }
-
-    /**
-     * BUYER: Get shipping quote for checkout items
-     */
-    public function quoteShipping(QuoteShippingRequest $request, QuoteCheckoutShipping $quoteCheckoutShipping)
-    {
-        if (Auth::check() && in_array(Auth::user()->role, ['super_admin', 'admin'], true)) {
-            abort(403, 'Administrators are not permitted to make purchases.');
-        }
-
-        /** @var User $buyer */
+    public function quoteShipping(QuoteShippingRequest $request, QuoteCheckoutShipping $quoteCheckoutShipping) {
+        if (Auth::check() && in_array(Auth::user()->role, ['super_admin', 'admin'], true)) { abort(403, 'Administrators are not permitted to make purchases.'); }
         $buyer = $request->user();
-
         $result = $quoteCheckoutShipping->execute($request, $buyer);
-
         return response()->json($result);
     }
-
-    /**
-     * BUYER: Place a new order
-     */
-    public function store(CheckoutRequest $request, PlaceOrder $placeOrder)
-    {
-        if (!Auth::check()) {
-            return redirect()->route('login')->with('info', 'Please sign in to complete your purchase.');
-        }
-
-        if (in_array(Auth::user()->role, ['super_admin', 'admin'], true)) {
-            abort(403, 'Administrators are not permitted to make purchases.');
-        }
-
+    public function store(CheckoutRequest $request, PlaceOrder $placeOrder) {
+        if (!Auth::check()) { return redirect()->route('login')->with('info', 'Please sign in to complete your purchase.'); }
+        if (in_array(Auth::user()->role, ['super_admin', 'admin'], true)) { abort(403, 'Administrators are not permitted to make purchases.'); }
         if (Auth::user()->isSuspended()) {
             $days = Auth::user()->daysRemainingSuspension();
             $reason = Auth::user()->suspension_reason ?: 'Policy violation';
             abort(403, "Your account is temporarily suspended for {$days} day(s) until " . Auth::user()->suspended_until->format('M d, Y') . ". Reason: {$reason}. You cannot place new orders at this time.");
         }
-
         try {
             $placeOrder->execute($request, $request->user());
             return redirect()->route('my-orders.index')->with('success', 'Order placed successfully. The seller will confirm it and arrange delivery or pickup next.');
@@ -171,26 +108,12 @@ class BuyerOrderController extends Controller
             return redirect()->back()->with('error', $e->getMessage());
         }
     }
-
-    /**
-     * BUYER: View my orders
-     */
-    public function myOrders(GetBuyerOrders $getBuyerOrders)
-    {
+    public function myOrders(GetBuyerOrders $getBuyerOrders) {
         $orders = $getBuyerOrders->execute(Auth::user());
         $returnPolicy = app(\App\Services\PolicyService::class)->getSerializedActivePolicy(\App\Models\PlatformPolicy::TYPE_RETURN_REFUND);
-
-        return Inertia::render('Consumer/Buyer/MyOrders', [
-            'orders' => $orders,
-            'returnPolicy' => $returnPolicy,
-        ]);
+        return Inertia::render('Consumer/Buyer/MyOrders', ['orders' => $orders, 'returnPolicy' => $returnPolicy]);
     }
-
-    /**
-     * BUYER: Confirm order received - triggers 1-day warranty window
-     */
-    public function buyerReceiveOrder(string $id, ReceiveOrder $receiveOrder)
-    {
+    public function buyerReceiveOrder(string $id, ReceiveOrder $receiveOrder) {
         try {
             $successMessage = $receiveOrder->execute($id, Auth::user());
             return redirect()->back()->with('success', $successMessage);
@@ -198,12 +121,7 @@ class BuyerOrderController extends Controller
             return redirect()->back()->with('error', $e->getMessage());
         }
     }
-
-    /**
-     * BUYER: Request return/refund (within warranty period)
-     */
-    public function buyerRequestReturn(RequestReturnRequest $request, string $id, RequestOrderReturn $requestOrderReturn)
-    {
+    public function buyerRequestReturn(RequestReturnRequest $request, string $id, RequestOrderReturn $requestOrderReturn) {
         $photos = $request->file('proof_photos');
         if (empty($photos)) {
             $single = $request->file('return_proof_image') ?: $request->file('proof_photo');
@@ -211,15 +129,8 @@ class BuyerOrderController extends Controller
         } elseif (!is_array($photos)) {
             $photos = [$photos];
         }
-
         $reason = (string) ($request->input('return_reason') ?: $request->input('reason'));
-        $criteriaInput = $request->only([
-            'policy_id',
-            'damage_reason_code',
-            'checklist_confirmations',
-            'photo_angle_keys',
-        ]);
-
+        $criteriaInput = $request->only(['policy_id', 'damage_reason_code', 'checklist_confirmations', 'photo_angle_keys']);
         try {
             $requestOrderReturn->execute(
                 $id,
@@ -235,12 +146,7 @@ class BuyerOrderController extends Controller
             return redirect()->back()->with('error', $e->getMessage());
         }
     }
-
-    /**
-     * BUYER: Cancel Return Request -> Mark as Completed
-     */
-    public function buyerCancelReturn(string $id, CancelOrderReturn $cancelOrderReturn)
-    {
+    public function buyerCancelReturn(string $id, CancelOrderReturn $cancelOrderReturn) {
         try {
             $cancelOrderReturn->execute($id, Auth::user());
             return redirect()->back()->with('success', 'Return request cancelled. Order marked as Completed.');
@@ -248,17 +154,8 @@ class BuyerOrderController extends Controller
             return redirect()->back()->with('error', $e->getMessage());
         }
     }
-
-    /**
-     * BUYER: Cancel pending/accepted order
-     */
-    public function buyerCancelOrder(Request $request, string $id, CancelOrder $cancelOrder)
-    {
-        $validated = $request->validate([
-            'reason' => 'nullable|string|max:100',
-            'details' => 'nullable|string|max:500',
-        ]);
-
+    public function buyerCancelOrder(Request $request, string $id, CancelOrder $cancelOrder) {
+        $validated = $request->validate(['reason' => 'nullable|string|max:100', 'details' => 'nullable|string|max:500']);
         try {
             $reason = $validated['reason'] ?? 'buyer_cancelled';
             $details = $validated['details'] ?? null;
@@ -268,46 +165,24 @@ class BuyerOrderController extends Controller
             return redirect()->back()->with('error', $e->getMessage());
         }
     }
-
-    /**
-     * BUYER: 1-Click Change Address & Re-Order
-     */
-    public function changeAddressAndReorder(string $id, CancelOrder $cancelOrder)
-    {
-        /** @var \App\Models\User $buyer */
+    public function changeAddressAndReorder(string $id, CancelOrder $cancelOrder) {
         $buyer = Auth::user();
-
-        $order = Order::with('items')->where('id', $id)
-            ->where('user_id', $buyer->id)
-            ->firstOrFail();
-
+        $order = Order::with('items')->where('id', $id)->where('user_id', $buyer->id)->firstOrFail();
         $isPending = $order->status === 'Pending';
         $isWithinGracePeriod = $order->status === 'Accepted'
             && $order->accepted_at !== null
             && $order->accepted_at->greaterThanOrEqualTo(now()->subMinutes(15));
-
-        if (!$isPending && !$isWithinGracePeriod) {
-            return redirect()->back()->with('error', 'Orders can only be modified while pending or within 15 minutes of acceptance before processing begins.');
-        }
-
+        if (!$isPending && !$isWithinGracePeriod) { return redirect()->back()->with('error', 'Orders can only be modified while pending or within 15 minutes of acceptance before processing begins.'); }
         try {
-            // 1. Atomically cancel previous order and restore stock / refund
             $cancelOrder->execute($id, $buyer, 'change_delivery_address', 'Buyer initiated 1-click address change re-order');
-
-            // 2. Repopulate session cart with exact items & quantities
             $productIds = $order->items->pluck('product_id')->filter()->unique()->all();
             $products = \App\Models\Product::with('user')->whereIn('id', $productIds)->get()->keyBy('id');
-
             $cart = [];
             foreach ($order->items as $item) {
                 $product = $products->get($item->product_id);
-                if (!$product) {
-                    continue;
-                }
-
+                if (!$product) { continue; }
                 $variant = trim((string) ($item->variant ?? 'Standard')) ?: 'Standard';
                 $cartKey = $product->id . ':' . md5(strtolower($variant));
-
                 $cart[$cartKey] = [
                     'id' => $product->id,
                     'cart_key' => $cartKey,
@@ -326,20 +201,13 @@ class BuyerOrderController extends Controller
                     'location' => $product->user?->city ?? 'Cavite',
                 ];
             }
-
             \Illuminate\Support\Facades\Session::put('cart', $cart);
-
             return redirect()->route('checkout.create')->with('info', 'Previous order was cancelled. Please select or add your new delivery address below.');
         } catch (\Exception $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
     }
-
-    /**
-     * BUYER: Download order receipt as printable HTML
-     */
-    public function downloadReceipt(string $id)
-    {
+    public function downloadReceipt(string $id) {
         $order = Order::with([
             'items' => function ($query) {
                 $query->select('id', 'order_id', 'product_id', 'product_name', 'variant', 'quantity', 'price', 'product_img', 'is_b2b_supply', 'supply_unit');
@@ -351,38 +219,21 @@ class BuyerOrderController extends Controller
             ->where(function ($q) use ($id) {
                 if (is_numeric($id)) {
                     $q->where('id', (int) $id)->orWhere('order_number', (string) $id);
-                } else {
-                    $q->where('order_number', (string) $id);
-                }
-            })
-            ->where('user_id', Auth::id())
-            ->firstOrFail();
-
+                } else { $q->where('order_number', (string) $id); }
+            })->where('user_id', Auth::id())->firstOrFail();
         return view('pdf.receipt', ['order' => $order]);
     }
-
-    /**
-     * BUYER: Turn-by-turn road route preview for active delivery
-     */
-    public function routePreview(Request $request, string $id, \App\Services\OrderRoutePreviewService $routePreviewService)
-    {
-        /** @var \App\Models\User|null $buyer */
+    public function routePreview(Request $request, string $id, \App\Services\OrderRoutePreviewService $routePreviewService) {
         $buyer = $request->user();
-
         $order = null;
         if ($buyer) {
             $order = Order::with(['artisan', 'delivery', 'items'])
                 ->where(function ($q) use ($id) {
                     if (is_numeric($id)) {
                         $q->where('id', (int) $id)->orWhere('order_number', (string) $id);
-                    } else {
-                        $q->where('order_number', (string) $id);
-                    }
-                })
-                ->where('user_id', $buyer->id)
-                ->first();
+                    } else { $q->where('order_number', (string) $id); }
+                })->where('user_id', $buyer->id)->first();
         }
-
         $driverLat = $request->filled('driver_lat') ? (float) $request->input('driver_lat') : null;
         $driverLng = $request->filled('driver_lng') ? (float) $request->input('driver_lng') : null;
         $driverName = $request->input('driver_name');
@@ -391,20 +242,16 @@ class BuyerOrderController extends Controller
         $heading = $request->filled('heading') ? (float) $request->input('heading') : null;
         $speedKph = $request->filled('speed_kph') ? (float) $request->input('speed_kph') : null;
         $isDelivering = $request->has('is_delivering') ? $request->boolean('is_delivering') : null;
-
         if ($order && $order->artisan) {
             $preview = $routePreviewService->resolve($order, $order->artisan, $driverLat, $driverLng, $isDelivering);
             return response()->json($preview);
         }
-
-        // Resilient fallback for mock orders, local testing, or direct coordinates
         $pickupLat = (float) $request->input('pickup_lat', 14.3294);
         $pickupLng = (float) $request->input('pickup_lng', 120.9367);
         $dropoffLat = (float) $request->input('dropoff_lat', 14.4250);
         $dropoffLng = (float) $request->input('dropoff_lng', 120.9420);
         $vehicleType = (string) $request->input('vehicle_type', $request->input('vehicle', 'Motorcycle'));
         $resolvedIsDelivering = $isDelivering ?? ($driverLat !== null && $driverLng !== null);
-
         $preview = $routePreviewService->resolveDirectCoordinates(
             $pickupLat,
             $pickupLng,
@@ -421,7 +268,6 @@ class BuyerOrderController extends Controller
             $heading,
             $speedKph
         );
-
         return response()->json($preview);
     }
 }

@@ -1,46 +1,20 @@
 <?php
-
 namespace App\Notifications;
-
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 use App\Models\Review;
-
-class NewReviewNotification extends Notification
-{
+class NewReviewNotification extends Notification {
     use Queueable;
-
     protected $review;
     protected $productName;
     protected $buyerName;
-
-    /**
-     * Create a new notification instance.
-     */
-    public function __construct(Review $review, string $productName, string $buyerName)
-    {
+    public function __construct(Review $review, string $productName, string $buyerName) {
         $this->review = $review;
         $this->productName = $productName;
         $this->buyerName = $buyerName;
     }
-
-    /**
-     * Get the notification's delivery channels.
-     *
-     * @return array<int, string>
-     */
-    public function via(object $notifiable): array
-    {
-        return ['database'];
-    }
-
-    /**
-     * Get the array representation of the notification.
-     *
-     * @return array<string, mixed>
-     */
-    public function toArray(object $notifiable): array
-    {
+    public function via(object $notifiable): array { return ['database']; }
+    public function toArray(object $notifiable): array {
         return [
             'type' => 'new_review',
             'title' => 'New Review',

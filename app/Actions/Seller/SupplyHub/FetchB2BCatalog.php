@@ -1,9 +1,6 @@
 <?php
-
 declare(strict_types=1);
-
 namespace App\Actions\Seller\SupplyHub;
-
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
@@ -12,31 +9,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
-
-class FetchB2BCatalog
-{
-    public const SUPPLY_CATEGORIES = [
-        'All',
-        'Raw Clay & Slips',
-        'Glazes & Oxides',
-        'Kiln-Dried Wood',
-        'Unfinished Blanks',
-        'Packaging & Crates',
-        'Tools & Workshop',
-        'Other',
-    ];
-
-    public function __construct(
-        private readonly VehicleTypeResolver $vehicleTypeResolver
-    ) {}
-
-    /**
-     * Fetch, filter, and aggregate B2B wholesale material listings for an artisan.
-     */
-    public function execute(Request $request, User $actor): array
-    {
-        $query = Product::b2bSupplies()
-            ->select([
+class FetchB2BCatalog {
+    public const SUPPLY_CATEGORIES = ['All', 'Raw Clay & Slips', 'Glazes & Oxides', 'Kiln-Dried Wood', 'Unfinished Blanks', 'Packaging & Crates', 'Tools & Workshop', 'Other'];
+    public function __construct(private readonly VehicleTypeResolver $vehicleTypeResolver) {}
+    public function execute(Request $request, User $actor): array {
+        $query = Product::b2bSupplies()->select([
                 'products.id',
                 'products.user_id',
                 'products.sku',
@@ -60,14 +37,7 @@ class FetchB2BCatalog
                 'products.food_safe',
                 'products.lead_time',
                 'products.created_at',
-            ])
-            ->with([
-                'user:id,name,shop_name,city,avatar,role,artisan_status',
-                'discounts',
-            ])
-            ->where('user_id', '!=', $actor->id);
-
-        // Search Filter
+            ])->with(['user:id,name,shop_name,city,avatar,role,artisan_status', 'discounts'])->where('user_id', '!=', $actor->id);
         if ($request->filled('search')) {
             $like = DB::connection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'like';
             $search = trim((string) $request->search);
@@ -82,21 +52,9 @@ class FetchB2BCatalog
                   });
             });
         }
-
-        // Category Filter
-        if ($request->filled('category') && $request->category !== 'All') {
-            $query->where('category', $request->category);
-        }
-
-        // Price Min/Max Filters
-        if ($request->filled('price_min') && is_numeric($request->price_min)) {
-            $query->where('price', '>=', (float) $request->price_min);
-        }
-        if ($request->filled('price_max') && is_numeric($request->price_max)) {
-            $query->where('price', '<=', (float) $request->price_max);
-        }
-
-        // Location Filter
+        if ($request->filled('category') && $request->category !== 'All') { $query->where('category', $request->category); }
+        if ($request->filled('price_min') && is_numeric($request->price_min)) { $query->where('price', '>=', (float) $request->price_min); }
+        if ($request->filled('price_max') && is_numeric($request->price_max)) { $query->where('price', '<=', (float) $request->price_max); }
         if ($request->filled('locations')) {
             $locations = array_filter(explode(',', (string) $request->locations));
             if (!empty($locations)) {
@@ -105,13 +63,7 @@ class FetchB2BCatalog
                 });
             }
         }
-
-        // Bulk Tier Wholesale Discount Filter
-        if ($request->boolean('has_wholesale')) {
-            $query->whereNotNull('wholesale_price');
-        }
-
-        // Seller Type Filter: all, supplier (Factory Direct), artisan (Peer Workshop)
+        if ($request->boolean('has_wholesale')) { $query->whereNotNull('wholesale_price'); }
         if ($request->filled('seller_type') && $request->seller_type !== 'all') {
             if ($request->seller_type === 'supplier') {
                 $query->whereHas('user', fn($uq) => $uq->where('role', 'supplier'));
@@ -119,8 +71,6 @@ class FetchB2BCatalog
                 $query->whereHas('user', fn($uq) => $uq->where('role', 'artisan'));
             }
         }
-
-        // MOQ Tier Filter
         if ($request->filled('moq_tier') && $request->moq_tier !== 'all') {
             switch ($request->moq_tier) {
                 case 'low':
@@ -134,8 +84,6 @@ class FetchB2BCatalog
                     break;
             }
         }
-
-        // Sorting
         $sort = $request->input('sort', 'newest');
         switch ($sort) {
             case 'price_low':
@@ -154,16 +102,12 @@ class FetchB2BCatalog
                 $query->latest();
                 break;
         }
-
         $supplies = $query->paginate(12)->withQueryString();
-
-        // Transform collection to include vehicle estimate metadata
         $supplies->getCollection()->transform(function (Product $product) {
             $moq = max(1, (int) ($product->moq ?: 1));
             $unitWeight = (float) ($product->weight ?: 1.0);
             $moqTotalWeight = round($moq * $unitWeight * 1.10, 1);
             $vehicleInfo = $this->vehicleTypeResolver->mapWeightToVehicle($moqTotalWeight);
-
             return [
                 'id' => $product->id,
                 'name' => $product->name,
@@ -197,46 +141,23 @@ class FetchB2BCatalog
                 'vehicle_preview' => $vehicleInfo,
             ];
         });
-
-        // Cached Global Facet Aggregations (60s TTL)
         [$categoryCounts, $availableLocations, $locationCounts] = Cache::remember('b2b_supply_facets_v2', 60, function () {
-            $rawCategoryCounts = rescue(fn() => Product::b2bSupplies()
-                ->selectRaw('products.category, count(*) as count')
-                ->groupBy('products.category')
-                ->pluck('count', 'category')
-                ->toArray(), []);
-
+            $rawCategoryCounts = rescue(fn() => Product::b2bSupplies()->selectRaw('products.category, count(*) as count')->groupBy('products.category')->pluck('count', 'category')->toArray(), []);
             $catCounts = [];
             foreach (self::SUPPLY_CATEGORIES as $cat) {
                 if ($cat === 'All') continue;
                 $catCounts[$cat] = (int) ($rawCategoryCounts[$cat] ?? 0);
             }
-
             $cities = rescue(fn() => Product::b2bSupplies()
                 ->join('users', 'products.user_id', '=', 'users.id')
-                ->whereNotNull('users.city')
-                ->selectRaw('users.city as city_name, count(*) as count')
-                ->groupBy('users.city')
-                ->pluck('count', 'city_name')
-                ->toArray(), []);
-
+                ->whereNotNull('users.city')->selectRaw('users.city as city_name, count(*) as count')->groupBy('users.city')->pluck('count', 'city_name')->toArray(), []);
             return [$catCounts, array_keys($cities), $cities];
         });
-
-        $myPublishedCount = rescue(fn() => Product::where('user_id', $actor->id)
-            ->where('is_b2b_supply', DB::raw('true'))
-            ->count(), 0);
-
+        $myPublishedCount = rescue(fn() => Product::where('user_id', $actor->id)->where('is_b2b_supply', DB::raw('true'))->count(), 0);
         $activeOrdersCount = rescue(fn() => Order::where('user_id', $actor->id)
-            ->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')))
-            ->whereIn('status', ['Pending', 'Accepted', 'Processing', 'Shipped', 'Ready for Pickup', 'Delivered'])
-            ->count(), 0);
-
+            ->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')))->whereIn('status', ['Pending', 'Accepted', 'Processing', 'Shipped', 'Ready for Pickup', 'Delivered'])->count(), 0);
         $wholesaleSalesCount = rescue(fn() => Order::where('artisan_id', $actor->id)
-            ->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')))
-            ->whereIn('status', ['Pending', 'Accepted', 'Processing', 'Shipped', 'Ready for Pickup', 'Delivered'])
-            ->count(), 0);
-
+            ->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')))->whereIn('status', ['Pending', 'Accepted', 'Processing', 'Shipped', 'Ready for Pickup', 'Delivered'])->count(), 0);
         return [
             'supplies' => $supplies,
             'categories' => self::SUPPLY_CATEGORIES,

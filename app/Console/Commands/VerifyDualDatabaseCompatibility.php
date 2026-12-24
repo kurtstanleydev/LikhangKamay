@@ -1,48 +1,27 @@
 <?php
-
 namespace App\Console\Commands;
-
 use App\Services\Database\DualDatabaseVerificationService;
 use Illuminate\Console\Command;
-
-class VerifyDualDatabaseCompatibility extends Command
-{
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'db:verify-dual 
+class VerifyDualDatabaseCompatibility extends Command {
+    protected $signature = 'db:verify-dual
                             {--strict : Exit with code 1 if either database is unreachable or any verification fails}
                             {--all : Execute migrations and live assertions across both database connections}
                             {--inspect-only : Run static code compatibility and migration checks only}
                             {--spin-containers : Attempt to spin up Docker service containers if available}
                             {--mysql-connection=mysql : MySQL connection name}
                             {--pgsql-connection=pgsql : PostgreSQL connection name}';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
     protected $description = 'Verify dual-database (MySQL & PostgreSQL) compatibility, additive migrations, scopes, and fallback guards.';
-
-    public function handle(DualDatabaseVerificationService $verifier): int
-    {
+    public function handle(DualDatabaseVerificationService $verifier): int {
         $this->line('');
         $this->info('========================================================================');
         $this->info('   LikhangKamay | Dual-Database (MySQL & PostgreSQL) Verification       ');
         $this->info('========================================================================');
-
         $isStrict = (bool) $this->option('strict');
         $isInspectOnly = (bool) $this->option('inspect-only');
         $spinContainers = (bool) $this->option('spin-containers');
         $mysqlConn = (string) $this->option('mysql-connection');
         $pgsqlConn = (string) $this->option('pgsql-connection');
-
         $overallSuccess = true;
-
-        // Step 1: Container Lifecycle Management
         if ($spinContainers) {
             $this->info("\n[1/6] Checking Docker Service Containers...");
             $containerResults = $verifier->attemptSpinUpContainers();
@@ -53,15 +32,10 @@ class VerifyDualDatabaseCompatibility extends Command
                 $this->info("  * PostgreSQL: {$containerResults['postgres_container']}");
                 $this->info("  * MySQL: {$containerResults['mysql_container']}");
             }
-        } else {
-            $this->comment("\n[1/6] Container check skipped (pass --spin-containers to run).");
-        }
-
-        // Step 2: Codebase Static & AST Audit
+        } else { $this->comment("\n[1/6] Container check skipped (pass --spin-containers to run)."); }
         $this->info("\n[2/6] Auditing Codebase for Cross-DB Compatibility Anti-Patterns...");
         $audit = $verifier->auditCodebaseCompatibility();
         $this->line("  Scanned {$audit['scanned_files']} PHP files across app/, database/, config/, and routes/.");
-
         if (!$audit['passed']) {
             $overallSuccess = false;
             $this->error("  Found " . count($audit['violations']) . " cross-database or safety rule violations:");
@@ -74,17 +48,13 @@ class VerifyDualDatabaseCompatibility extends Command
             $this->info('  ✓ ZERO boolean integer comparison anti-patterns (where("is_...", 1)).');
             $this->info('  ✓ ZERO MySQL-only backtick quotes in raw query expressions.');
         }
-
         if ($isInspectOnly) {
             $this->displaySummary($overallSuccess);
             return $overallSuccess ? Command::SUCCESS : Command::FAILURE;
         }
-
-        // Step 3: Database Connectivity Diagnostics
         $this->info("\n[3/6] Verifying Target Database Connections...");
         $mysqlStatus = $verifier->verifyConnection($mysqlConn);
         $pgsqlStatus = $verifier->verifyConnection($pgsqlConn);
-
         $this->table(
             ['Connection', 'Reachable', 'Driver', 'Database', 'Server Version', 'Error'],
             [
@@ -106,15 +76,11 @@ class VerifyDualDatabaseCompatibility extends Command
                 ],
             ]
         );
-
         if ($isStrict && (!$mysqlStatus['reachable'] || !$pgsqlStatus['reachable'])) {
             $this->error("Strict mode enabled: Both MySQL and PostgreSQL connections must be reachable.");
             $overallSuccess = false;
         }
-
         $targetConnections = [$mysqlConn, $pgsqlConn];
-
-        // Step 4: Additive Migrations Check
         $this->info("\n[4/6] Verifying Additive Migrations Execution & PostgreSQL Schema Compilation...");
         foreach ($targetConnections as $conn) {
             $isLive = ($conn === $mysqlConn ? $mysqlStatus['reachable'] : $pgsqlStatus['reachable']);
@@ -141,15 +107,11 @@ class VerifyDualDatabaseCompatibility extends Command
                 $this->warn("  * [{$conn}] Connection offline. Live migrations skipped.");
             }
         }
-
-        // Step 5: Eloquent Scopes, Boolean Casts & JSON Queries
         $this->info("\n[5/6] Verifying Eloquent Scopes, Boolean Casts & JSON Queries...");
         foreach ($targetConnections as $conn) {
             $isLive = ($conn === $mysqlConn ? $mysqlStatus['reachable'] : $pgsqlStatus['reachable']);
             $modeLabel = $isLive ? 'Live Execution' : 'Driver Grammar Compilation';
             $this->comment("  --> Testing connection: [{$conn}] ({$modeLabel})");
-
-            // Scopes
             $scopeResults = $verifier->verifyEloquentScopes($conn);
             if ($scopeResults['passed']) {
                 $this->info("    ✓ 12/12 Core Eloquent scopes compiled/executed without SQL syntax errors.");
@@ -162,8 +124,6 @@ class VerifyDualDatabaseCompatibility extends Command
                 }
                 $overallSuccess = false;
             }
-
-            // Boolean Handling
             $boolResults = $verifier->verifyBooleanHandling($conn);
             if ($boolResults['passed']) {
                 $this->info("    ✓ Boolean queries (PostgresCompatibleBoolean::dbVal, DB::raw) passed.");
@@ -176,8 +136,6 @@ class VerifyDualDatabaseCompatibility extends Command
                 }
                 $overallSuccess = false;
             }
-
-            // JSON Queries
             $jsonResults = $verifier->verifyJsonQueries($conn);
             if ($jsonResults['passed']) {
                 $this->info("    ✓ JSON queries (whereJsonLength, whereJsonContains, arrow path) passed.");
@@ -190,8 +148,6 @@ class VerifyDualDatabaseCompatibility extends Command
                 }
                 $overallSuccess = false;
             }
-
-            // Analytics Date Expressions
             $dateResults = $verifier->verifyDateExpressions($conn);
             if ($dateResults['passed']) {
                 $this->info("    ✓ Analytics raw SQL date/time dialect expressions passed.");
@@ -205,8 +161,6 @@ class VerifyDualDatabaseCompatibility extends Command
                 $overallSuccess = false;
             }
         }
-
-        // Step 6: Graceful Schema Fallback Guards
         $this->info("\n[6/6] Verifying Graceful Schema Fallback Guards...");
         foreach ($targetConnections as $conn) {
             $guardResult = $verifier->verifyFallbackGuards($conn);
@@ -217,14 +171,10 @@ class VerifyDualDatabaseCompatibility extends Command
                 $overallSuccess = false;
             }
         }
-
         $this->displaySummary($overallSuccess);
-
         return $overallSuccess ? Command::SUCCESS : Command::FAILURE;
     }
-
-    protected function displaySummary(bool $success): void
-    {
+    protected function displaySummary(bool $success): void {
         $this->line('');
         if ($success) {
             $this->info('========================================================================');

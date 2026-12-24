@@ -1,23 +1,16 @@
 <?php
-
 namespace App\Actions\Seller\Catalog;
-
 use App\Models\Product;
 use App\Models\SellerActivityLog;
 use App\Models\User;
 use App\Services\OwnerApprovalService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-
-class ActivateProduct
-{
-    public function execute(Product $product, User $seller): array
-    {
+class ActivateProduct {
+    public function execute(Product $product, User $seller): array {
         $activationReadiness = $product->evaluateActivationReadiness();
-
         if (!$activationReadiness['canBeActive']) {
             $product->update(['status' => 'Draft']);
-
             return [
                 'success' => false,
                 'type' => 'error',
@@ -25,16 +18,7 @@ class ActivateProduct
                 'missing' => $activationReadiness['missing'],
             ];
         }
-
-        if (!$seller->canAddMoreProducts()) {
-            return [
-                'success' => false,
-                'type' => 'error',
-                'reason' => 'limit_reached',
-                'message' => 'You have reached your active products limit. Please upgrade your plan.',
-            ];
-        }
-
+        if (!$seller->canAddMoreProducts()) { return ['success' => false, 'type' => 'error', 'reason' => 'limit_reached', 'message' => 'You have reached your active products limit. Please upgrade your plan.']; }
         $actor = Auth::user();
         $approvalService = app(OwnerApprovalService::class);
         if (
@@ -48,29 +32,14 @@ class ActivateProduct
                 seller: $seller,
                 requester: $actor,
                 product: $product,
-                proposed: [
-                    'name' => $product->name,
-                    'category' => $product->category,
-                    'price' => $product->price,
-                    'cost_price' => $product->cost_price,
-                    'status' => 'Active',
-                    'stock' => $product->stock,
-                ],
+                proposed: ['name' => $product->name, 'category' => $product->category, 'price' => $product->price, 'cost_price' => $product->cost_price, 'status' => 'Active', 'stock' => $product->stock],
                 action: 'publish',
                 notes: 'Product activation submitted by staff for review.'
             );
-
-            return [
-                'success' => true,
-                'type' => 'success',
-                'pendingOwnerApproval' => true,
-                'message' => 'Product submitted for Shop Owner or Manager approval before publishing.',
-            ];
+            return ['success' => true, 'type' => 'success', 'pendingOwnerApproval' => true, 'message' => 'Product submitted for Shop Owner or Manager approval before publishing.'];
         }
-
         DB::transaction(function () use ($product, $seller) {
             $product->update(['status' => 'Active']);
-
             SellerActivityLog::recordEvent([
                 'seller_owner_id' => $seller->id,
                 'actor_user_id' => Auth::id(),
@@ -90,11 +59,6 @@ class ActivateProduct
                 'target_label' => 'Open Products',
             ]);
         });
-
-        return [
-            'success' => true,
-            'type' => 'success',
-            'message' => 'Product activated.',
-        ];
+        return ['success' => true, 'type' => 'success', 'message' => 'Product activated.'];
     }
 }

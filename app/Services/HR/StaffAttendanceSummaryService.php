@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Services\HR;
-
 use App\Models\Employee;
 use App\Models\EmployeeDocument;
 use App\Models\StaffAttendanceSession;
@@ -12,87 +10,39 @@ use App\Support\SchemaCapabilities;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
-
-class StaffAttendanceSummaryService
-{
-    /**
-     * @param  Collection<int, Employee>  $employees
-     * @param  callable(StaffAttendanceSession): int  $resolveWorkedMinutes
-     * @return array<int, array<string, mixed>>
-     */
-    public function buildEmployeeMonthlySummaries(
-        Collection $employees,
-        User $seller,
-        CarbonInterface $period,
-        CarbonInterface $workshopNow,
-        callable $resolveWorkedMinutes
-    ): array {
+class StaffAttendanceSummaryService {
+    public function buildEmployeeMonthlySummaries(Collection $employees, User $seller, CarbonInterface $period, CarbonInterface $workshopNow, callable $resolveWorkedMinutes): array {
         $today = $workshopNow->toDateString();
         $workingDays = (int) ($seller->payroll_working_days ?? 22);
         $employeeIds = $employees->pluck('id')->filter()->values();
-
         $sessions = $employeeIds->isEmpty()
             ? collect()
             : StaffAttendanceSession::query()
                 ->where('seller_owner_id', $seller->id)
-                ->whereIn('employee_id', $employeeIds)
-                ->whereBetween('attendance_date', [$period->copy()->startOfMonth()->toDateString(), $period->copy()->endOfMonth()->toDateString()])
-                ->orderBy('clock_in_at')
-                ->get();
-
+                ->whereIn('employee_id', $employeeIds)->whereBetween('attendance_date', [$period->copy()->startOfMonth()->toDateString(), $period->copy()->endOfMonth()->toDateString()])->orderBy('clock_in_at')->get();
         $sessionsByEmployee = $sessions->groupBy('employee_id');
-
         return $employees->mapWithKeys(function ($employee) use ($sessionsByEmployee, $today, $workingDays, $period, $seller, $workshopNow, $resolveWorkedMinutes) {
-            return [
-                $employee->id => $this->buildEmployeeSummary(
-                    $employee,
-                    $sessionsByEmployee->get($employee->id, collect()),
-                    $today,
-                    $workingDays,
-                    $period,
-                    $seller,
-                    $workshopNow,
-                    $resolveWorkedMinutes
-                ),
-            ];
+            return [$employee->id => $this->buildEmployeeSummary( $employee, $sessionsByEmployee->get($employee->id, collect()), $today, $workingDays, $period, $seller, $workshopNow, $resolveWorkedMinutes )];
         })->all();
     }
-
-    public function formatWorkedHoursLabel(int $workedMinutes): string
-    {
-        if ($workedMinutes <= 0) {
-            return '0h';
-        }
-
+    public function formatWorkedHoursLabel(int $workedMinutes): string {
+        if ($workedMinutes <= 0) { return '0h'; }
         $hours = intdiv($workedMinutes, 60);
         $minutes = $workedMinutes % 60;
-
         if ($hours === 0) {
             return "{$minutes}m";
         }
-
         if ($minutes === 0) {
             return "{$hours}h";
         }
-
         return "{$hours}h {$minutes}m";
     }
-
-    public function transformEmployeeRecords(Collection $employeeRecords, array $attendanceSummaries, string $monthLabel): Collection
-    {
+    public function transformEmployeeRecords(Collection $employeeRecords, array $attendanceSummaries, string $monthLabel): Collection {
         $supportsEmployeeLoginLinks = SchemaCapabilities::hasColumn('users', 'employee_id');
         $supportsMustChangePassword = SchemaCapabilities::hasColumn('users', 'must_change_password');
         $supportsRolePresetKey = SchemaCapabilities::hasColumn('users', 'staff_role_preset_key');
         $supportsStaffModulePermissions = SchemaCapabilities::hasColumn('users', 'staff_module_permissions');
-
-        return $employeeRecords->map(function (Employee $employee) use (
-            $supportsEmployeeLoginLinks,
-            $supportsMustChangePassword,
-            $supportsRolePresetKey,
-            $supportsStaffModulePermissions,
-            $attendanceSummaries,
-            $monthLabel
-        ) {
+        return $employeeRecords->map(function (Employee $employee) use ($supportsEmployeeLoginLinks, $supportsMustChangePassword, $supportsRolePresetKey, $supportsStaffModulePermissions, $attendanceSummaries, $monthLabel) {
             $loginAccount = $supportsEmployeeLoginLinks ? $employee->loginAccount : null;
             $attendanceSummary = $attendanceSummaries[$employee->id] ?? [
                 'current_state' => 'manual',
@@ -109,7 +59,6 @@ class StaffAttendanceSummaryService
                 'month_label' => $monthLabel,
                 'calendar_days' => [],
             ];
-
             return [
                 'id' => $employee->id,
                 'employee_id' => $employee->employee_id,
@@ -182,52 +131,28 @@ class StaffAttendanceSummaryService
             ];
         });
     }
-
-    /**
-     * @param  Employee  $employee
-     * @param  Collection<int, StaffAttendanceSession>  $employeeSessions
-     * @param  callable(StaffAttendanceSession): int  $resolveWorkedMinutes
-     * @return array<string, mixed>
-     */
-    private function buildEmployeeSummary(
-        $employee,
-        Collection $employeeSessions,
-        string $today,
-        int $workingDays,
-        CarbonInterface $period,
-        User $seller,
-        CarbonInterface $workshopNow,
-        callable $resolveWorkedMinutes
-    ): array {
+    private function buildEmployeeSummary($employee, Collection $employeeSessions, string $today, int $workingDays, CarbonInterface $period, User $seller, CarbonInterface $workshopNow, callable $resolveWorkedMinutes): array {
         $latestSession = $employeeSessions->last();
         $todaySessions = $employeeSessions->filter(
             fn (StaffAttendanceSession $session) => $session->attendance_date?->toDateString() === $today
         );
         $todayFirstClockIn = $todaySessions->sortBy('clock_in_at')->first()?->clock_in_at;
-
-        $dailyMinutes = $employeeSessions
-            ->groupBy(fn (StaffAttendanceSession $session) => $session->attendance_date?->toDateString())
-            ->map(fn (Collection $sessionsForDay) => $sessionsForDay->sum($resolveWorkedMinutes));
-
+        $dailyMinutes = $employeeSessions->groupBy(fn (StaffAttendanceSession $session) => $session->attendance_date?->toDateString())->map(fn (Collection $sessionsForDay) => $sessionsForDay->sum($resolveWorkedMinutes));
         $daysWorked = $dailyMinutes->filter(fn ($minutes) => $minutes > 0)->count();
         $standardWorkdayMinutes = (int) ((float) $employee->getEffectiveWorkdayHours($seller) * 60);
-
         $undertimeMinutes = $dailyMinutes->filter(fn ($m) => $m > 0)->map(fn ($m) => max(0, $standardWorkdayMinutes - $m))->sum();
         $overtimeMinutes = $dailyMinutes->filter(fn ($m) => $m > 0)->map(fn ($m) => max(0, $m - $standardWorkdayMinutes))->sum();
-
         $calendarDays = [];
         $cursor = $period->copy()->startOfMonth();
         $periodEnd = $period->copy()->endOfMonth();
         $sessionsByDate = $employeeSessions->groupBy(fn (StaffAttendanceSession $session) => $session->attendance_date?->toDateString());
         $workshopTz = config('app.workshop_timezone');
-
         while ($cursor->lte($periodEnd)) {
             $dateKey = $cursor->toDateString();
             $workedMinutes = (int) ($dailyMinutes->get($dateKey, 0) ?? 0);
             $daySessions = $sessionsByDate->get($dateKey, collect());
             $firstSession = $daySessions->first();
             $lastSession = $daySessions->last();
-
             $calendarDays[] = [
                 'date' => $dateKey,
                 'day_number' => (int) $cursor->format('j'),
@@ -252,14 +177,11 @@ class StaffAttendanceSummaryService
                 'clock_out_time' => $lastSession?->clock_out_at?->copy()->setTimezone($workshopTz)->format('h:i A'),
                 'sessions_count' => $daySessions->count(),
             ];
-
             $cursor->addDay();
         }
-
         $hasLinkedStaffLogin = (bool) optional($employee->loginAccount)->id;
         $latestAction = null;
         $currentState = 'manual';
-
         if ($hasLinkedStaffLogin) {
             if ($latestSession && !$latestSession->clock_out_at) {
                 $latestAction = 'Clocked in';
@@ -275,7 +197,6 @@ class StaffAttendanceSummaryService
                 $currentState = 'no_record';
             }
         }
-
         return [
             'current_state' => $currentState,
             'latest_action' => $latestAction,

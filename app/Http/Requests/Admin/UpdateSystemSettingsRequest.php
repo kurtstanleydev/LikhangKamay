@@ -1,29 +1,11 @@
 <?php
-
 declare(strict_types=1);
-
 namespace App\Http\Requests\Admin;
-
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
-
-class UpdateSystemSettingsRequest extends FormRequest
-{
-    /**
-     * Determine if the user is authorized to make this request.
-     */
-    public function authorize(): bool
-    {
-        return Gate::allows('admin-action');
-    }
-
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
-    public function rules(): array
-    {
+class UpdateSystemSettingsRequest extends FormRequest {
+    public function authorize(): bool { return Gate::allows('admin-action'); }
+    public function rules(): array {
         return [
             'platform_name' => 'sometimes|required|string|max:255',
             'platform_logo' => 'nullable|image|max:2048',
@@ -41,12 +23,9 @@ class UpdateSystemSettingsRequest extends FormRequest
             'social_links.facebook' => 'nullable|url|max:255',
             'social_links.instagram' => 'nullable|url|max:255',
             'social_links.twitter' => 'nullable|url|max:255',
-            // Operational Validation
             'convenience_fee' => 'required|numeric|min:0|max:100',
             'maintenance_mode' => 'required|boolean',
             'paymongo_enabled' => 'required|boolean',
-
-            // Subscription Tier Validation
             'tier_free_price' => 'sometimes|required|numeric|min:0',
             'tier_free_limit' => 'sometimes|required|integer|min:1',
             'tier_free_staff_limit' => 'sometimes|required|integer|min:0',
@@ -59,7 +38,6 @@ class UpdateSystemSettingsRequest extends FormRequest
             'tier_free_feature_labels.*' => 'nullable|string|max:255',
             'tier_free_custom_features' => 'nullable|array',
             'tier_free_custom_features.*' => 'nullable|string|max:255',
-
             'tier_premium_price' => 'sometimes|required|numeric|min:0',
             'tier_premium_limit' => 'sometimes|required|integer|min:1',
             'tier_premium_staff_limit' => 'sometimes|required|integer|min:1',
@@ -72,7 +50,6 @@ class UpdateSystemSettingsRequest extends FormRequest
             'tier_premium_feature_labels.*' => 'nullable|string|max:255',
             'tier_premium_custom_features' => 'nullable|array',
             'tier_premium_custom_features.*' => 'nullable|string|max:255',
-
             'tier_super_premium_price' => 'sometimes|required|numeric|min:0',
             'tier_super_premium_limit' => 'sometimes|required|integer|min:1',
             'tier_super_premium_staff_limit' => 'sometimes|required|integer|min:1',
@@ -85,12 +62,8 @@ class UpdateSystemSettingsRequest extends FormRequest
             'tier_super_premium_feature_labels.*' => 'nullable|string|max:255',
             'tier_super_premium_custom_features' => 'nullable|array',
             'tier_super_premium_custom_features.*' => 'nullable|string|max:255',
-
-            // Introductory Trial & Annual Discount Settings
             'subscription_trial_days' => 'nullable|integer|min:0|max:90',
             'subscription_annual_discount' => 'nullable|numeric|min:0|max:90',
-
-            // Mail Engine Validation
             'mail_driver' => 'nullable|string|in:resend,smtp,log',
             'resend_api_key' => 'nullable|string|max:255',
             'mail_from_address' => 'nullable|email|max:255',

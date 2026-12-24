@@ -1,34 +1,23 @@
 <?php
-
 namespace App\Services;
-
 use App\Models\Discount;
 use App\Models\Product;
 use App\Models\User;
 use App\Models\SellerActivityLog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
-
-class DiscountService
-{
-    /**
-     * Create discounts (global or per-product batch) for seller.
-     */
-    public function createDiscounts(User $seller, array $data): array
-    {
+class DiscountService {
+    public function createDiscounts(User $seller, array $data): array {
         return DB::transaction(function () use ($seller, $data) {
             $createdDiscounts = [];
             $allValidProductIds = [];
-
             if (!empty($data['items']) && is_array($data['items'])) {
-                // Group items by type & value to optimize discount records created
                 $grouped = [];
                 foreach ($data['items'] as $item) {
                     $pid = (int) $item['product_id'];
                     $type = $item['type'] ?? ($data['type'] ?? 'percentage');
                     $val = (float) ($item['value'] ?? ($data['value'] ?? 0));
                     $key = "{$type}_{$val}";
-
                     if (!isset($grouped[$key])) {
                         $grouped[$key] = [
                             'type' => $type,
@@ -38,17 +27,9 @@ class DiscountService
                     }
                     $grouped[$key]['product_ids'][] = $pid;
                 }
-
                 foreach ($grouped as $group) {
-                    $validProductIds = Product::where('user_id', $seller->id)
-                        ->whereIn('id', $group['product_ids'])
-                        ->pluck('id')
-                        ->all();
-
-                    if (empty($validProductIds)) {
-                        continue;
-                    }
-
+                    $validProductIds = Product::where('user_id', $seller->id)->whereIn('id', $group['product_ids'])->pluck('id')->all();
+                    if (empty($validProductIds)) { continue; }
                     $discount = Discount::create([
                         'user_id' => $seller->id,
                         'name' => $data['name'] ?? null,
@@ -61,11 +42,9 @@ class DiscountService
                         'is_active' => $data['is_active'] ?? true,
                         'is_followers_only' => (bool) ($data['is_followers_only'] ?? false),
                     ]);
-
                     $discount->products()->sync($validProductIds);
                     $createdDiscounts[] = $discount;
                     $allValidProductIds = array_merge($allValidProductIds, $validProductIds);
-
                     SellerActivityLog::recordEvent([
                         'seller_owner_id' => $seller->id,
                         'actor_user_id' => auth()->id() ?? $seller->id,
@@ -82,11 +61,7 @@ class DiscountService
                         'subject_label' => $discount->name ?: "Promo #{$discount->id}",
                         'reference' => "PROMO-{$discount->id}",
                         'amount_label' => $discount->type === 'percentage' ? "{$discount->value}%" : 'PHP ' . number_format((float) $discount->value, 2),
-                        'details' => [
-                            'type' => $discount->type,
-                            'value' => (float) $discount->value,
-                            'products_count' => count($validProductIds),
-                        ],
+                        'details' => ['type' => $discount->type, 'value' => (float) $discount->value, 'products_count' => count($validProductIds)],
                         'target_url' => route('discounts.index'),
                         'target_label' => 'View Discounts',
                     ]);
@@ -96,17 +71,11 @@ class DiscountService
                 $createdDiscounts[] = $discount;
                 $allValidProductIds = $discount->products()->pluck('products.id')->all();
             }
-
             $this->clearSellerProductCaches($seller->id, array_unique($allValidProductIds));
             return $createdDiscounts;
         });
     }
-
-    /**
-     * Create a single discount record and sync products.
-     */
-    public function createDiscount(User $seller, array $data, array $productIds): Discount
-    {
+    public function createDiscount(User $seller, array $data, array $productIds): Discount {
         $discount = Discount::create([
             'user_id' => $seller->id,
             'name' => $data['name'] ?? null,
@@ -119,14 +88,8 @@ class DiscountService
             'is_active' => $data['is_active'] ?? true,
             'is_followers_only' => (bool) ($data['is_followers_only'] ?? false),
         ]);
-
-        $validProductIds = Product::where('user_id', $seller->id)
-            ->whereIn('id', $productIds)
-            ->pluck('id')
-            ->all();
-
+        $validProductIds = Product::where('user_id', $seller->id)->whereIn('id', $productIds)->pluck('id')->all();
         $discount->products()->sync($validProductIds);
-
         SellerActivityLog::recordEvent([
             'seller_owner_id' => $seller->id,
             'actor_user_id' => auth()->id() ?? $seller->id,
@@ -143,23 +106,13 @@ class DiscountService
             'subject_label' => $discount->name ?: "Promo #{$discount->id}",
             'reference' => "PROMO-{$discount->id}",
             'amount_label' => $discount->type === 'percentage' ? "{$discount->value}%" : 'PHP ' . number_format((float) $discount->value, 2),
-            'details' => [
-                'type' => $discount->type,
-                'value' => (float) $discount->value,
-                'products_count' => count($validProductIds),
-            ],
+            'details' => ['type' => $discount->type, 'value' => (float) $discount->value, 'products_count' => count($validProductIds)],
             'target_url' => route('discounts.index'),
             'target_label' => 'View Discounts',
         ]);
-
         return $discount;
     }
-
-    /**
-     * Update an existing discount campaign and sync products.
-     */
-    public function updateDiscount(Discount $discount, array $data): Discount
-    {
+    public function updateDiscount(Discount $discount, array $data): Discount {
         return DB::transaction(function () use ($discount, $data) {
             $discount->update([
                 'name' => $data['name'] ?? null,
@@ -171,25 +124,16 @@ class DiscountService
                 'end_at' => $data['end_at'] ?? $discount->end_at,
                 'is_followers_only' => isset($data['is_followers_only']) ? (bool) $data['is_followers_only'] : $discount->is_followers_only,
             ]);
-
             if (isset($data['product_ids']) && is_array($data['product_ids'])) {
-                $validProductIds = Product::where('user_id', $discount->user_id)
-                    ->whereIn('id', $data['product_ids'])
-                    ->pluck('id')
-                    ->all();
+                $validProductIds = Product::where('user_id', $discount->user_id)->whereIn('id', $data['product_ids'])->pluck('id')->all();
                 $discount->products()->sync($validProductIds);
             } elseif (isset($data['items']) && is_array($data['items'])) {
                 $pids = array_column($data['items'], 'product_id');
-                $validProductIds = Product::where('user_id', $discount->user_id)
-                    ->whereIn('id', $pids)
-                    ->pluck('id')
-                    ->all();
+                $validProductIds = Product::where('user_id', $discount->user_id)->whereIn('id', $pids)->pluck('id')->all();
                 $discount->products()->sync($validProductIds);
             }
-
             $productIds = $discount->products()->pluck('products.id')->all();
             $this->clearSellerProductCaches($discount->user_id, $productIds);
-
             SellerActivityLog::recordEvent([
                 'seller_owner_id' => $discount->user_id,
                 'actor_user_id' => auth()->id() ?? $discount->user_id,
@@ -207,32 +151,19 @@ class DiscountService
                 'reference' => "PROMO-{$discount->id}",
                 'amount_label' => $discount->type === 'percentage' ? "{$discount->value}%" : 'PHP ' . number_format((float) $discount->value, 2),
                 'details' => [
-                    'after' => [
-                        'name' => $discount->name,
-                        'type' => $discount->type,
-                        'value' => (float) $discount->value,
-                        'is_active' => (bool) $discount->is_active,
-                    ],
+                    'after' => ['name' => $discount->name, 'type' => $discount->type, 'value' => (float) $discount->value, 'is_active' => (bool) $discount->is_active],
                 ],
                 'target_url' => route('discounts.index'),
                 'target_label' => 'View Discounts',
             ]);
-
             return $discount;
         });
     }
-
-    /**
-     * Deactivate or cancel a discount.
-     */
-    public function deactivateDiscount(Discount $discount): void
-    {
+    public function deactivateDiscount(Discount $discount): void {
         DB::transaction(function () use ($discount) {
             $discount->update(['is_active' => false]);
-
             $productIds = $discount->products()->pluck('products.id')->all();
             $this->clearSellerProductCaches($discount->user_id, $productIds);
-
             SellerActivityLog::recordEvent([
                 'seller_owner_id' => $discount->user_id,
                 'actor_user_id' => auth()->id() ?? $discount->user_id,
@@ -253,12 +184,7 @@ class DiscountService
             ]);
         });
     }
-
-    /**
-     * Clear caches associated with seller products.
-     */
-    public function clearSellerProductCaches(int $sellerId, array $productIds = []): void
-    {
+    public function clearSellerProductCaches(int $sellerId, array $productIds = []): void {
         \App\Services\CatalogService::clearCatalogDefaultCache();
         Cache::forget("seller_{$sellerId}_products");
         Cache::forget("seller_{$sellerId}_best_sellers");

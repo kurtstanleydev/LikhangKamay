@@ -1,100 +1,34 @@
 <?php
-
 namespace App\Traits;
-
 use App\Models\RevisionRequest;
 use App\Support\RevisionSchemaRegistry;
 use App\Support\SchemaCapabilities;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
-
-trait HasTargetedRevisions
-{
-    public function revisionRequests(): MorphMany
-    {
-        return $this->morphMany(RevisionRequest::class, 'revisable')->latest('id');
-    }
-
-    public function activeRevision(): MorphOne
-    {
-        return $this->morphOne(RevisionRequest::class, 'revisable')
-            ->whereNull('resolved_at')
-            ->latestOfMany();
-    }
-
-    public function latestRevision(): MorphOne
-    {
-        return $this->morphOne(RevisionRequest::class, 'revisable')->latestOfMany();
-    }
-
-    /**
-     * Record a targeted revision request for this entity and supersede any older unresolved ones.
-     */
-    public function recordRevision(
-        string $schemaKey,
-        array $rawItems,
-        ?string $summaryNote = null,
-        ?int $reviewerId = null
-    ): ?RevisionRequest {
-        if (!SchemaCapabilities::hasTable('revision_requests')) {
-            return null;
-        }
-
+trait HasTargetedRevisions {
+    public function revisionRequests(): MorphMany { return $this->morphMany(RevisionRequest::class, 'revisable')->latest('id'); }
+    public function activeRevision(): MorphOne { return $this->morphOne(RevisionRequest::class, 'revisable')->whereNull('resolved_at')->latestOfMany(); }
+    public function latestRevision(): MorphOne { return $this->morphOne(RevisionRequest::class, 'revisable')->latestOfMany(); }
+    public function recordRevision(string $schemaKey, array $rawItems, ?string $summaryNote = null, ?int $reviewerId = null): ?RevisionRequest {
+        if (!SchemaCapabilities::hasTable('revision_requests')) { return null; }
         $normalizedItems = RevisionSchemaRegistry::normalizeItems($schemaKey, $rawItems);
         $cleanNote = trim(strip_tags((string) $summaryNote));
-
-        if (empty($normalizedItems) && $cleanNote === '') {
-            return null;
-        }
-
-        // Attach snapshot of current values for deterministic diffing upon resubmission
+        if (empty($normalizedItems) && $cleanNote === '') { return null; }
         $normalizedItems = RevisionSchemaRegistry::attachSnapshots($this, $schemaKey, $normalizedItems);
-
-        $this->revisionRequests()
-            ->whereNull('resolved_at')
-            ->update(['resolved_at' => now()]);
-
-        return $this->revisionRequests()->create([
-            'reviewer_id' => $reviewerId,
-            'revision_items' => $normalizedItems,
-            'summary_note' => $cleanNote !== '' ? $cleanNote : null,
-            'resolved_at' => null,
-        ]);
+        $this->revisionRequests()->whereNull('resolved_at')->update(['resolved_at' => now()]);
+        return $this->revisionRequests()->create(['reviewer_id' => $reviewerId, 'revision_items' => $normalizedItems, 'summary_note' => $cleanNote !== '' ? $cleanNote : null, 'resolved_at' => null]);
     }
-
-    /**
-     * Mark all open revision requests on this entity as resolved (called upon resubmission or approval).
-     */
-    public function resolveActiveRevisions(): void
-    {
-        if (!SchemaCapabilities::hasTable('revision_requests')) {
-            return;
-        }
-
-        $this->revisionRequests()
-            ->whereNull('resolved_at')
-            ->update(['resolved_at' => now()]);
+    public function resolveActiveRevisions(): void {
+        if (!SchemaCapabilities::hasTable('revision_requests')) { return; }
+        $this->revisionRequests()->whereNull('resolved_at')->update(['resolved_at' => now()]);
     }
-
-    /**
-     * Format the currently active revision request for Inertia props/resources.
-     */
-    public function formatActiveRevisionForFrontend(): ?array
-    {
-        if (!SchemaCapabilities::hasTable('revision_requests')) {
-            return null;
-        }
-
+    public function formatActiveRevisionForFrontend(): ?array {
+        if (!SchemaCapabilities::hasTable('revision_requests')) { return null; }
         $revision = $this->relationLoaded('activeRevision')
             ? $this->getRelation('activeRevision')
             : $this->activeRevision()->with('reviewer')->first();
-
-        if (!$revision) {
-            return null;
-        }
-
+        if (!$revision) { return null; }
         $items = is_array($revision->revision_items) ? $revision->revision_items : [];
-
         return [
             'id' => $revision->id,
             'summary_note' => $revision->summary_note,
@@ -104,32 +38,14 @@ trait HasTargetedRevisions
             'reviewer_name' => $revision->reviewer?->name,
         ];
     }
-
-    /**
-     * Format revision review diff data for Super Admin inspection drawers.
-     * Evaluates requested revision items and format feedback for reviewers.
-     */
-    public function formatRevisionReviewForAdmin(string $schemaKey): ?array
-    {
-        if (!SchemaCapabilities::hasTable('revision_requests')) {
-            return null;
-        }
-
-        /** @var \App\Models\RevisionRequest|null $latestRev */
+    public function formatRevisionReviewForAdmin(string $schemaKey): ?array {
+        if (!SchemaCapabilities::hasTable('revision_requests')) { return null; }
         $latestRev = $this->relationLoaded('latestRevision')
             ? $this->getRelation('latestRevision')
             : $this->revisionRequests()->with('reviewer')->latest('id')->first();
-
-        if (!$latestRev) {
-            return null;
-        }
-
+        if (!$latestRev) { return null; }
         $items = is_array($latestRev->revision_items) ? $latestRev->revision_items : [];
-        if (empty($items)) {
-            return null;
-        }
-
-        // Determine if this is a resubmitted entity awaiting review
+        if (empty($items)) { return null; }
         $isPendingResubmission = false;
         if ($this instanceof \App\Models\User) {
             $isPendingResubmission = $this->artisan_status === 'pending'
@@ -141,16 +57,11 @@ trait HasTargetedRevisions
         } elseif ($this instanceof \App\Models\SponsorshipRequest) {
             $isPendingResubmission = $this->status === 'pending'
                 && ($latestRev->resolved_at !== null || $this->rejection_reason === null);
-        } else {
-            $isPendingResubmission = $latestRev->resolved_at !== null;
-        }
-
+        } else { $isPendingResubmission = $latestRev->resolved_at !== null; }
         $evaluatedItems = [];
-
         foreach ($items as $item) {
             $key = $item['key'] ?? '';
             $summary = RevisionSchemaRegistry::summarizeChange($schemaKey, $key);
-
             $evaluatedItems[] = [
                 'key' => $key,
                 'label' => $item['label'] ?? $key,
@@ -160,9 +71,7 @@ trait HasTargetedRevisions
                 'change_summary' => $summary,
             ];
         }
-
         $totalCount = count($evaluatedItems);
-
         return [
             'has_resubmitted_revision' => $isPendingResubmission,
             'revision_id' => $latestRev->id,

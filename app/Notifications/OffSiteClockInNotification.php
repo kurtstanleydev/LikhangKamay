@@ -1,30 +1,13 @@
 <?php
-
 namespace App\Notifications;
-
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 use App\Models\StaffAttendanceSession;
-
-class OffSiteClockInNotification extends Notification
-{
+class OffSiteClockInNotification extends Notification {
     use Queueable;
-
-    public function __construct(
-        public readonly StaffAttendanceSession $session,
-        public readonly string $staffName,
-        public readonly string $locationName,
-        public readonly int $distanceMeters,
-        public readonly string $url
-    ) {}
-
-    public function via(object $notifiable): array
-    {
-        return ['database'];
-    }
-
-    public function toArray(object $notifiable): array
-    {
+    public function __construct(public readonly StaffAttendanceSession $session, public readonly string $staffName, public readonly string $locationName, public readonly int $distanceMeters, public readonly string $url) {}
+    public function via(object $notifiable): array { return ['database']; }
+    public function toArray(object $notifiable): array {
         return [
             'type' => 'off_site_clock_in',
             'title' => 'Off-Site Clock-In Flagged',

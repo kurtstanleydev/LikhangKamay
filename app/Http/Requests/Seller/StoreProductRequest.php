@@ -1,34 +1,18 @@
 <?php
-
 namespace App\Http\Requests\Seller;
-
 use App\Models\Category;
 use App\Models\Product;
 use App\Services\Catalog\ThreeDAssetService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
-
-class StoreProductRequest extends FormRequest
-{
+class StoreProductRequest extends FormRequest {
     private const MAX_GALLERY_IMAGES = 5;
-
-    public function authorize(): bool
-    {
-        return Gate::allows('create', Product::class);
+    public function authorize(): bool { return Gate::allows('create', Product::class); }
+    protected function prepareForValidation(): void {
+        if ($this->has('category')) { $this->merge(['category' => trim((string) $this->input('category'))]); }
     }
-
-    protected function prepareForValidation(): void
-    {
-        if ($this->has('category')) {
-            $this->merge([
-                'category' => trim((string) $this->input('category')),
-            ]);
-        }
-    }
-
-    public function rules(ThreeDAssetService $threeDAssetService): array
-    {
+    public function rules(ThreeDAssetService $threeDAssetService): array {
         return [
             'sku' => ['required', 'string', 'max:50', 'unique:products,sku'],
             'name' => ['required', 'string', 'min:10', 'max:60'],
@@ -57,9 +41,7 @@ class StoreProductRequest extends FormRequest
             ...$threeDAssetService->getAssetRules(),
         ];
     }
-
-    public function messages(): array
-    {
+    public function messages(): array {
         return [
             'height.min' => 'Product height must be at least 0.1 cm.',
             'height.max' => 'Product height cannot exceed 200 cm (standard courier and doorway limit).',
@@ -69,36 +51,26 @@ class StoreProductRequest extends FormRequest
             'weight.max' => 'Product weight cannot exceed 100,000 grams (100 kg courier limit).',
         ];
     }
-
-    public function withValidator($validator): void
-    {
+    public function withValidator($validator): void {
         $validator->after(function ($validator) {
-            /** @var \App\Models\User|null $user */
             $user = $this->user();
             $seller = $user?->getEffectiveSeller();
-
             if (!$seller || !$seller->isApproved()) {
                 $validator->errors()->add('status', 'Your artisan account is not yet approved. You cannot list products.');
                 return;
             }
-
-            // 1. Quota Enforcement: Active Product Listing Limit by Tier
             $requestedStatus = $this->input('status');
             $hasCoverPhoto = $this->hasFile('cover_photo');
             $galleryCount = count($this->file('gallery', []));
             $hasThreeD = $this->hasFile('model_3d') || (is_string($this->input('model_3d')) && filled($this->input('model_3d')));
             $meetsActivationMedia = $hasCoverPhoto && ($galleryCount >= 3 && $galleryCount <= 5) && $hasThreeD;
-
             if ($requestedStatus === 'Active' && $meetsActivationMedia && !$seller->canAddMoreProducts()) {
                 $limit = $seller->getActiveProductLimit();
                 $tier = $seller->getSellerTierLabel();
                 $validator->errors()->add('limit', "You have reached your active products limit of {$limit} for the {$tier} plan. Please upgrade your plan or save this product as Draft.");
             }
-
-            // 2. Feature Gate: Material Recipe Tracking (Premium & Elite only)
             $hasRecipes = $this->filled('recipes') && count($this->input('recipes', [])) > 0;
             $isManufactured = $this->input('production_method') === 'manufactured';
-
             if (($hasRecipes || $isManufactured) && !$seller->canUseMaterialRecipes()) {
                 $error = 'Material recipe tracking is not included in your current subscription plan. Please upgrade your plan to link raw materials to your products.';
                 $validator->errors()->add('recipes', $error);

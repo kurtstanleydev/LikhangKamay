@@ -1,28 +1,15 @@
 <?php
-
 namespace App\Notifications;
-
 use App\Models\Product;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
-
-class NewProductFromFollowedShopNotification extends Notification implements ShouldQueue
-{
+class NewProductFromFollowedShopNotification extends Notification implements ShouldQueue {
     use Queueable;
-
-    public function __construct(
-        protected Product $product
-    ) {
+    public function __construct(protected Product $product) {
     }
-
-    public function via(object $notifiable): array
-    {
-        return ['database'];
-    }
-
-    public function toArray(object $notifiable): array
-    {
+    public function via(object $notifiable): array { return ['database']; }
+    public function toArray(object $notifiable): array {
         $shopName = $this->product->user?->shop_name ?: ($this->product->user?->name ?: 'Artisan');
         return [
             'type' => 'followed_shop_new_product',

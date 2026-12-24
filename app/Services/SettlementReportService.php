@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Services;
-
 use App\Models\Order;
 use App\Models\Payout;
 use App\Models\Payroll;
@@ -10,75 +8,33 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-
-class SettlementReportService
-{
-    /**
-     * Aggregate monthly settlement statement data for an artisan.
-     *
-     * @param User $seller
-     * @param int $year
-     * @param int $month
-     * @return array
-     */
-    public function getMonthlyStatementData(User $seller, int $year, int $month): array
-    {
+class SettlementReportService {
+    public function getMonthlyStatementData(User $seller, int $year, int $month): array {
         $startDate = Carbon::createFromDate($year, $month, 1)->startOfMonth();
         $endDate = $startDate->copy()->endOfMonth();
-
-        // Completed orders within the month
-        $completedOrders = Order::where('artisan_id', $seller->id)
-            ->where('status', 'Completed')
-            ->whereBetween('updated_at', [$startDate, $endDate])
-            ->with(['items', 'user'])
-            ->orderBy('updated_at', 'asc')
-            ->get();
-
+        $completedOrders = Order::where('artisan_id', $seller->id)->where('status', 'Completed')->whereBetween('updated_at', [$startDate, $endDate])->with(['items', 'user'])->orderBy('updated_at', 'asc')->get();
         $grossSales = (float) $completedOrders->sum('merchandise_subtotal');
         $voucherDiscounts = (float) $completedOrders->sum('voucher_discount_amount');
         $ordersCount = $completedOrders->count();
-
         $directCollectedMethods = ['COD', 'POS Cash', 'POS GCash', 'POS Maya'];
         $codOrders = $completedOrders->filter(fn ($order) => in_array($order->payment_method, $directCollectedMethods, true) || $order->isPosWalkIn());
         $onlineOrders = $completedOrders->reject(fn ($order) => in_array($order->payment_method, $directCollectedMethods, true) || $order->isPosWalkIn());
-
         $codSales = (float) $codOrders->sum('seller_net_amount');
         $onlineSales = (float) $onlineOrders->sum('seller_net_amount');
-
         $shippingFees = (float) $completedOrders->sum('shipping_fee_amount');
         $platformFees = (float) $completedOrders->sum('platform_commission_amount');
         $convenienceFees = (float) $completedOrders->sum('convenience_fee_amount');
         $netEarnings = (float) $completedOrders->sum('seller_net_amount');
-
-        // Material Supply procurement expenses approved or received in this month
-        $supplyExpenses = (float) StockRequest::where('user_id', $seller->id)
-            ->whereIn('status', [
+        $supplyExpenses = (float) StockRequest::where('user_id', $seller->id)->whereIn('status', [
                 StockRequest::STATUS_ACCOUNTING_APPROVED,
                 StockRequest::STATUS_ORDERED,
                 StockRequest::STATUS_RECEIVED,
                 StockRequest::STATUS_COMPLETED,
-            ])
-            ->whereBetween('updated_at', [$startDate, $endDate])
-            ->sum('total_cost');
-
-        // Approved payroll runs in this month
-        $payrollExpenses = (float) Payroll::where('user_id', $seller->id)
-            ->whereIn('status', ['accounting_approved', 'paid'])
-            ->whereBetween('updated_at', [$startDate, $endDate])
-            ->sum('total_amount');
-
-        // Payouts disbursed to the artisan in this month
-        $payouts = Payout::where('user_id', $seller->id)
-            ->where('status', 'completed')
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->orderBy('created_at', 'asc')
-            ->get();
-
+            ])->whereBetween('updated_at', [$startDate, $endDate])->sum('total_cost');
+        $payrollExpenses = (float) Payroll::where('user_id', $seller->id)->whereIn('status', ['accounting_approved', 'paid'])->whereBetween('updated_at', [$startDate, $endDate])->sum('total_amount');
+        $payouts = Payout::where('user_id', $seller->id)->where('status', 'completed')->whereBetween('created_at', [$startDate, $endDate])->orderBy('created_at', 'asc')->get();
         $totalPayouts = (float) $payouts->sum('amount');
-
-        // Net settlement balance for this period
         $periodNetBalance = $netEarnings - $supplyExpenses - $payrollExpenses - $totalPayouts;
-
         $orderLines = $completedOrders->map(function ($order) {
             return [
                 'id' => $order->id,
@@ -94,7 +50,6 @@ class SettlementReportService
                 'seller_net' => (float) $order->seller_net_amount,
             ];
         })->values()->all();
-
         $payoutLines = $payouts->map(function ($payout) {
             return [
                 'id' => $payout->id,
@@ -106,15 +61,8 @@ class SettlementReportService
                 'account_number' => $payout->payout_account_number,
             ];
         })->values()->all();
-
         return [
-            'period' => [
-                'year' => $year,
-                'month' => $month,
-                'month_name' => $startDate->format('F Y'),
-                'start_date' => $startDate->format('Y-m-d'),
-                'end_date' => $endDate->format('Y-m-d'),
-            ],
+            'period' => ['year' => $year, 'month' => $month, 'month_name' => $startDate->format('F Y'), 'start_date' => $startDate->format('Y-m-d'), 'end_date' => $endDate->format('Y-m-d')],
             'artisan' => [
                 'id' => $seller->id,
                 'name' => $seller->name,
@@ -143,41 +91,24 @@ class SettlementReportService
             'payouts' => $payoutLines,
         ];
     }
-
-    /**
-     * Stream a CSV export of the monthly settlement statement.
-     *
-     * @param User $seller
-     * @param int $year
-     * @param int $month
-     * @return StreamedResponse
-     */
-    public function streamCsvExport(User $seller, int $year, int $month): StreamedResponse
-    {
+    public function streamCsvExport(User $seller, int $year, int $month): StreamedResponse {
         $data = $this->getMonthlyStatementData($seller, $year, $month);
         $periodName = $data['period']['month_name'];
         $shopName = $data['artisan']['shop_name'];
         $filename = "settlement_statement_{$year}_{$month}_" . Str::slug($shopName) . ".csv";
-
         $headers = [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => "attachment; filename=\"{$filename}\"",
         ];
-
         return response()->stream(function () use ($data, $periodName, $shopName) {
             $handle = fopen('php://output', 'w');
-            // Write UTF-8 BOM for Excel compatibility
             fprintf($handle, chr(0xEF) . chr(0xBB) . chr(0xBF));
-
-            // 1. Header Information
             fputcsv($handle, ['LIKHANGKAMAY ARTISAN SETTLEMENT STATEMENT']);
             fputcsv($handle, ['Workshop / Shop Name', $shopName]);
             fputcsv($handle, ['Artisan Account', $data['artisan']['name'] . " ({$data['artisan']['email']})"]);
             fputcsv($handle, ['Statement Period', $periodName]);
             fputcsv($handle, ['Generated At', now()->format('Y-m-d H:i:s')]);
             fputcsv($handle, []);
-
-            // 2. Financial Summary
             fputcsv($handle, ['PERIOD FINANCIAL SUMMARY']);
             fputcsv($handle, ['Completed Orders Count', $data['summary']['orders_count']]);
             fputcsv($handle, ['Gross Merchandise Value (GMV)', number_format($data['summary']['gross_sales'], 2)]);
@@ -192,8 +123,6 @@ class SettlementReportService
             fputcsv($handle, ['Disbursed Artisan Payouts (E-Wallets)', number_format($data['summary']['total_payouts'], 2)]);
             fputcsv($handle, ['Period Net Remaining Balance', number_format($data['summary']['period_net_balance'], 2)]);
             fputcsv($handle, []);
-
-            // 3. Itemized Completed Orders
             fputcsv($handle, ['COMPLETED RETAIL & B2B ORDERS']);
             fputcsv($handle, ['Order Number', 'Date', 'Customer Name', 'Payment Method', 'Gross (PHP)', 'Voucher Discount (PHP)', 'Shipping Fee', 'Commission', 'Seller Net (PHP)']);
             foreach ($data['orders'] as $order) {
@@ -210,8 +139,6 @@ class SettlementReportService
                 ]);
             }
             fputcsv($handle, []);
-
-            // 4. Itemized Disbursements / Payouts
             fputcsv($handle, ['PERIOD DISBURSEMENTS & PAYOUTS']);
             fputcsv($handle, ['Reference', 'Date', 'Amount (PHP)', 'Method', 'Account Name', 'Account Number']);
             foreach ($data['payouts'] as $payout) {
@@ -224,7 +151,6 @@ class SettlementReportService
                     $payout['account_number'],
                 ]);
             }
-
             fclose($handle);
         }, 200, $headers);
     }

@@ -1,24 +1,13 @@
 <?php
-
 declare(strict_types=1);
-
 namespace App\Http\Requests\Seller;
-
 use Illuminate\Foundation\Http\FormRequest;
-
-class UpdatePickupScheduleRequest extends FormRequest
-{
-    public function authorize(): bool
-    {
+class UpdatePickupScheduleRequest extends FormRequest {
+    public function authorize(): bool {
         $user = $this->user()?->getEffectiveSeller();
         return (bool) ($user && $user->isArtisan());
     }
-
-    /**
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
-    public function rules(): array
-    {
+    public function rules(): array {
         return [
             'is_enabled' => ['required', 'boolean'],
             'schedule_mode' => ['nullable', 'string', 'in:uniform,per_day'],

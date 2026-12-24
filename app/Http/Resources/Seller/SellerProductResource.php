@@ -1,28 +1,11 @@
 <?php
-
 namespace App\Http\Resources\Seller;
-
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-
 use App\Services\StorageUrl;
-
-class SellerProductResource extends JsonResource
-{
-    /**
-     * Disable wrapping for this resource.
-     *
-     * @var string|null
-     */
+class SellerProductResource extends JsonResource {
     public static $wrap = null;
-
-    /**
-     * Transform the resource into an array.
-     *
-     * @return array<string, mixed>
-     */
-    public function toArray(Request $request): array
-    {
+    public function toArray(Request $request): array {
         return [
             'id' => $this->id,
             'sku' => $this->sku,

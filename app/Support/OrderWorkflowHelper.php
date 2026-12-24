@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Support;
-
 use App\Models\Order;
 use App\Models\OrderDelivery;
 use App\Models\OrderDeliveryEvent;
@@ -9,53 +7,25 @@ use App\Models\User;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
-
-class OrderWorkflowHelper
-{
-    /**
-     * Group checkout items by seller ID
-     *
-     * @param array $items
-     * @return \Illuminate\Support\Collection
-     */
-    public static function groupCheckoutItemsBySeller(array $items)
-    {
+class OrderWorkflowHelper {
+    public static function groupCheckoutItemsBySeller(array $items) {
         return collect($items)
             ->map(function (array $item) {
                 $productId = $item['id'] ?? null;
-                if (!$productId) {
-                    return null;
-                }
-
+                if (!$productId) { return null; }
                 $product = Product::find($productId);
-                if (!$product) {
-                    return null;
-                }
-
+                if (!$product) { return null; }
                 return [
                     'id' => $product->id,
                     'artisan_id' => $product->artisan_id ?? $product->user_id,
                     'qty' => (int) ($item['qty'] ?? 1),
                     'variant' => $item['variant'] ?? null,
                 ];
-            })
-            ->filter()
-            ->groupBy('artisan_id');
+            })->filter()->groupBy('artisan_id');
     }
-
-    /**
-     * Resolve delivery details context for checkout
-     *
-     * @param Request $request
-     * @param User $buyer
-     * @param bool $requireContactDetails
-     * @return array
-     */
-    public static function resolveCheckoutDeliveryContext(Request $request, User $buyer, bool $requireContactDetails): array
-    {
+    public static function resolveCheckoutDeliveryContext(Request $request, User $buyer, bool $requireContactDetails): array {
         $selectedAddressId = $request->input('selected_address_id');
         $selectedAddress = null;
-
         $shippingAddressType = null;
         $shippingRecipientName = null;
         $shippingContactPhone = null;
@@ -64,22 +34,12 @@ class OrderWorkflowHelper
         $shippingCity = null;
         $shippingRegion = null;
         $shippingPostalCode = null;
-
         if ($selectedAddressId !== null && $selectedAddressId !== '' && $selectedAddressId !== 'new') {
             if (!is_scalar($selectedAddressId) || !ctype_digit((string) $selectedAddressId)) {
-                throw ValidationException::withMessages([
-                    'selected_address_id' => 'Select a valid saved address or choose a new delivery address.',
-                ]);
+                throw ValidationException::withMessages(['selected_address_id' => 'Select a valid saved address or choose a new delivery address.']);
             }
-
             $selectedAddress = $buyer->addresses()->find((int) $selectedAddressId);
-
-            if (!$selectedAddress) {
-                throw ValidationException::withMessages([
-                    'selected_address_id' => 'Select a valid saved address or choose a new delivery address.',
-                ]);
-            }
-
+            if (!$selectedAddress) { throw ValidationException::withMessages(['selected_address_id' => 'Select a valid saved address or choose a new delivery address.']); }
             $shippingStreetAddress = StructuredAddress::clean($selectedAddress->street_address);
             $shippingBarangay = StructuredAddress::clean($selectedAddress->barangay);
             $shippingCity = StructuredAddress::clean($selectedAddress->city);
@@ -109,14 +69,10 @@ class OrderWorkflowHelper
                 $request->input('shipping_region'),
                 $request->input('shipping_postal_code'),
             ])->contains(fn ($value) => StructuredAddress::clean($value) !== null);
-
             if (!$request->filled('shipping_address_type')) {
                 $defaultAddressType = $buyer->addresses()->where('is_default', true)->value('address_type');
-                $request->merge([
-                    'shipping_address_type' => $defaultAddressType ?: ($buyer->isArtisan() ? 'office' : 'home'),
-                ]);
+                $request->merge(['shipping_address_type' => $defaultAddressType ?: ($buyer->isArtisan() ? 'office' : 'home')]);
             }
-
             if ($hasStructuredShippingInput) {
                 $request->validate([
                     'shipping_street_address' => 'required|string|max:255',
@@ -126,28 +82,18 @@ class OrderWorkflowHelper
                     'shipping_postal_code' => 'nullable|string|max:20',
                     'shipping_address_type' => 'required|string|in:home,office,other',
                 ]);
-
                 $addressErrors = [];
                 $inputRegion = (string) $request->shipping_region;
                 $inputCity = (string) $request->shipping_city;
-
                 if (\App\Support\CaviteAddress::isCaviteRegion($inputRegion)) {
-                    if (!\App\Support\CaviteAddress::isValidCity($inputCity)) {
-                        $addressErrors['shipping_city'] = 'Please select a valid city or municipality within Cavite.';
-                    }
+                    if (!\App\Support\CaviteAddress::isValidCity($inputCity)) { $addressErrors['shipping_city'] = 'Please select a valid city or municipality within Cavite.'; }
                     $shippingCity = \App\Support\CaviteAddress::resolveCanonicalCity(StructuredAddress::clean($inputCity));
                     $shippingRegion = \App\Support\CaviteAddress::PROVINCE;
                 } elseif (\App\Support\RegionalDeliveryAddress::isSupportedDeliveryProvince($inputRegion)) {
                     $shippingCity = StructuredAddress::clean($inputCity);
                     $shippingRegion = \App\Support\RegionalDeliveryAddress::canonicalizeProvince($inputRegion);
-                } else {
-                    $addressErrors['shipping_region'] = 'LikhangKamay courier delivery is currently available within Cavite and Greater Luzon.';
-                }
-
-                if (!empty($addressErrors)) {
-                    throw ValidationException::withMessages($addressErrors);
-                }
-
+                } else { $addressErrors['shipping_region'] = 'LikhangKamay courier delivery is currently available within Cavite and Greater Luzon.'; }
+                if (!empty($addressErrors)) { throw ValidationException::withMessages($addressErrors); }
                 $shippingStreetAddress = StructuredAddress::clean($request->shipping_street_address);
                 $shippingBarangay = StructuredAddress::clean($request->shipping_barangay);
                 $shippingPostalCode = StructuredAddress::clean($request->shipping_postal_code);
@@ -159,14 +105,9 @@ class OrderWorkflowHelper
                     'postal_code' => $shippingPostalCode,
                 ]);
             } else {
-                $request->validate([
-                    'shipping_address' => 'required|string',
-                    'shipping_address_type' => 'required|string|in:home,office,other',
-                ]);
-
+                $request->validate(['shipping_address' => 'required|string', 'shipping_address_type' => 'required|string|in:home,office,other']);
                 $shippingAddress = (string) $request->shipping_address;
             }
-
             $shippingAddressType = $request->input('shipping_address_type');
             $shippingRecipientName = $request->filled('recipient_name')
                 ? $request->input('recipient_name')
@@ -177,13 +118,9 @@ class OrderWorkflowHelper
             $shippingLatitude = $request->filled('shipping_latitude') ? (float) $request->input('shipping_latitude') : ($request->filled('latitude') ? (float) $request->input('latitude') : null);
             $shippingLongitude = $request->filled('shipping_longitude') ? (float) $request->input('shipping_longitude') : ($request->filled('longitude') ? (float) $request->input('longitude') : null);
         }
-
         if ($requireContactDetails && (blank($shippingRecipientName) || blank($shippingContactPhone))) {
-            throw ValidationException::withMessages([
-                'phone_number' => 'Recipient name and phone number are required for delivery bookings.',
-            ]);
+            throw ValidationException::withMessages(['phone_number' => 'Recipient name and phone number are required for delivery bookings.']);
         }
-
         return [
             'selected_address' => $selectedAddress,
             'shipping_address' => (string) $shippingAddress,
@@ -199,37 +136,20 @@ class OrderWorkflowHelper
             'shipping_longitude' => $shippingLongitude,
         ];
     }
-
-    /**
-     * Serialize a delivery model to array
-     *
-     * @param OrderDelivery|null $delivery
-     * @param string|null $orderStatus
-     * @return array|null
-     */
-    public static function serializeDelivery(?OrderDelivery $delivery, ?string $orderStatus = null, ?Order $parentOrder = null): ?array
-    {
-        if (!$delivery) {
-            return null;
-        }
-
+    public static function serializeDelivery(?OrderDelivery $delivery, ?string $orderStatus = null, ?Order $parentOrder = null): ?array {
+        if (!$delivery) { return null; }
         $order = $parentOrder ?? ($delivery->relationLoaded('order') ? $delivery->order : $delivery->order);
         $resolvedStatus = $orderStatus ?? $order?->status;
-        if ($resolvedStatus === 'Pending') {
-            return null;
-        }
-
+        if ($resolvedStatus === 'Pending') { return null; }
         $status = strtoupper((string) $delivery->status);
         $holdEndsAt = $delivery->terminal_failed_at?->copy()->addDay();
         $flowType = (string) (data_get($delivery->order_payload, 'metadata.flowType') ?: 'standard_delivery');
         $isReplacementExchange = $flowType === 'replacement_exchange';
-
         $artisanDefaultAddress = $order?->artisan?->getDefaultAddress();
         $pickupLat = (float) (data_get($delivery->order_payload, 'stops.0.coordinates.lat') ?: 0)
             ?: ($artisanDefaultAddress?->latitude ? (float) $artisanDefaultAddress->latitude : ($order?->artisan?->latitude ? (float) $order->artisan->latitude : null));
         $pickupLng = (float) (data_get($delivery->order_payload, 'stops.0.coordinates.lng') ?: 0)
             ?: ($artisanDefaultAddress?->longitude ? (float) $artisanDefaultAddress->longitude : ($order?->artisan?->longitude ? (float) $order->artisan->longitude : null));
-
         if ((!$pickupLat || !$pickupLng) && $order?->artisan?->city) {
             $cityCentroid = \App\Support\CaviteAddress::getCityCoordinates($order->artisan->city);
             if ($cityCentroid) {
@@ -237,12 +157,10 @@ class OrderWorkflowHelper
                 $pickupLng = $pickupLng ?: $cityCentroid['lng'];
             }
         }
-
         $dropoffLat = (float) (data_get($delivery->order_payload, 'stops.1.coordinates.lat') ?: 0)
             ?: ($order?->shipping_latitude ? (float) $order->shipping_latitude : null);
         $dropoffLng = (float) (data_get($delivery->order_payload, 'stops.1.coordinates.lng') ?: 0)
             ?: ($order?->shipping_longitude ? (float) $order->shipping_longitude : null);
-
         if ((!$dropoffLat || !$dropoffLng) && $order?->shipping_city) {
             $cityCentroid = \App\Support\CaviteAddress::getCityCoordinates($order->shipping_city)
                 ?? \App\Support\RegionalDeliveryAddress::getCityCoordinates($order->shipping_city);
@@ -251,28 +169,22 @@ class OrderWorkflowHelper
                 $dropoffLng = $dropoffLng ?: $cityCentroid['lng'];
             }
         }
-
         $driverEmployee = $delivery->relationLoaded('driverEmployee') ? $delivery->driverEmployee : $delivery->driverEmployee;
         $driverUser = $delivery->relationLoaded('driverUser') ? $delivery->driverUser : $delivery->driverUser;
         $employeeAccount = $driverEmployee && $driverEmployee->relationLoaded('loginAccount') ? $driverEmployee->loginAccount : $driverEmployee?->loginAccount;
-
         $driverName = $delivery->driver_name
             ?: ($driverEmployee?->name
                 ?: ($employeeAccount?->name
                     ?: ($driverUser?->name ?: null)));
-
         $driverPhone = $delivery->driver_phone
             ?: ($employeeAccount?->phone_number
                 ?: ($employeeAccount?->contact_number
                     ?: ($driverEmployee?->phone_number
                         ?: ($driverUser?->phone_number ?: null))));
-
         $vehicleType = $delivery->vehicle_type
             ?: ($driverEmployee?->vehicle_type ?: 'Motorcycle');
-
         $vehiclePlateNumber = $delivery->vehicle_plate_number
             ?: ($driverEmployee?->vehicle_plate_number ?: null);
-
         return [
             'id' => $delivery->id,
             'provider' => $delivery->provider,
@@ -317,93 +229,39 @@ class OrderWorkflowHelper
                 ],
         ];
     }
-
-    /**
-     * Build timeline entries for an order
-     *
-     * @param Order $order
-     * @return array
-     */
-    public static function buildOrderTimeline(Order $order): array
-    {
+    public static function buildOrderTimeline(Order $order): array {
         $entries = collect();
-
-        $pushEntry = function (
-            string $key,
-            ?\Carbon\CarbonInterface $timestamp,
-            string $label,
-            ?string $description = null,
-            string $source = 'order'
-        ) use (&$entries): void {
-            if (!$timestamp) {
-                return;
-            }
-
-            $entries->push([
-                'key' => $key,
-                'label' => $label,
-                'description' => $description,
-                'source' => $source,
-                'timestamp' => $timestamp->toIso8601String(),
-            ]);
+        $pushEntry = function (string $key, ?\Carbon\CarbonInterface $timestamp, string $label, ?string $description = null, string $source = 'order') use (&$entries): void {
+            if (!$timestamp) { return; }
+            $entries->push(['key' => $key, 'label' => $label, 'description' => $description, 'source' => $source, 'timestamp' => $timestamp->toIso8601String()]);
         };
-
         if ($order->isPosWalkIn()) {
             $cashierName = $order->relationLoaded('processedBy')
                 ? ($order->processedBy?->name ?: 'Studio Owner')
                 : 'Studio Staff';
-
             $pushEntry(
                 'pos_walkin_completed',
                 $order->created_at,
                 'Walk-in POS sale completed',
                 trim("{$order->payment_method} • Recorded by {$cashierName}")
             );
-
             return $entries->values()->all();
         }
-
         $pushEntry('order_placed', $order->created_at, 'Order placed', 'Buyer submitted the order.');
         $pushEntry('order_accepted', $order->accepted_at, 'Order accepted', 'Seller confirmed the order.');
-
         if ($order->shipping_method === 'Pick Up') {
-            $pushEntry(
-                'pickup_ready',
-                $order->shipped_at,
-                'Ready for pickup',
-                'Seller marked the order as ready for buyer pickup.'
-            );
-            $pushEntry(
-                'pickup_completed',
-                $order->delivered_at,
-                'Picked up',
-                'Seller marked the order as picked up by the buyer.'
-            );
+            $pushEntry('pickup_ready', $order->shipped_at, 'Ready for pickup', 'Seller marked the order as ready for buyer pickup.');
+            $pushEntry('pickup_completed', $order->delivered_at, 'Picked up', 'Seller marked the order as picked up by the buyer.');
         } else {
-            $pushEntry(
-                'order_shipped',
-                $order->shipped_at,
-                'Order shipped',
-                $order->tracking_number
-                    ? 'Tracking number: ' . $order->tracking_number
-                    : 'Seller marked the order as shipped.'
-            );
-            $pushEntry(
-                'order_delivered',
-                $order->delivered_at,
-                'Marked as delivered',
-                'Seller or courier marked the order as delivered.'
-            );
+            $pushEntry('order_shipped', $order->shipped_at, 'Order shipped', $order->tracking_number ? 'Tracking number: ' . $order->tracking_number : 'Seller marked the order as shipped.');
+            $pushEntry('order_delivered', $order->delivered_at, 'Marked as delivered', 'Seller or courier marked the order as delivered.');
         }
-
         $pushEntry('buyer_confirmed', $order->received_at, 'Buyer confirmed receipt', 'Buyer marked the order as received.');
         $pushEntry('order_cancelled', $order->cancelled_at, 'Order cancelled', $order->cancellation_reason ? 'Reason: ' . $order->cancellation_reason : null);
         $pushEntry('replacement_started', $order->replacement_started_at, 'Replacement started', $order->replacement_resolution_description ?: 'Seller approved a replacement workflow.');
         $pushEntry('replacement_resolved', $order->replacement_resolved_at, 'Replacement resolved', 'Buyer confirmed receipt of the replacement item.');
-
         if ($order->status !== 'Pending' && $order->relationLoaded('delivery') && $order->delivery) {
             $order->delivery->loadMissing('events');
-
             $order->delivery->events
                 ->sortByDesc('created_at')
                 ->each(function (OrderDeliveryEvent $event) use (&$entries) {
@@ -416,38 +274,14 @@ class OrderWorkflowHelper
                     ]);
                 });
         }
-
         $currentStatusTimestamp = $order->updated_at;
         if ($currentStatusTimestamp) {
-            $entries->push([
-                'key' => 'current_status',
-                'label' => 'Current status: ' . $order->status,
-                'description' => null,
-                'source' => 'status',
-                'timestamp' => $currentStatusTimestamp->toIso8601String(),
-            ]);
+            $entries->push(['key' => 'current_status', 'label' => 'Current status: ' . $order->status, 'description' => null, 'source' => 'status', 'timestamp' => $currentStatusTimestamp->toIso8601String()]);
         }
-
-        return $entries
-            ->filter(fn (array $entry) => !empty($entry['timestamp']))
-            ->sortByDesc('timestamp')
-            ->unique(fn (array $entry) => $entry['key'])
-            ->values()
-            ->take(8)
-            ->all();
+        return $entries->filter(fn (array $entry) => !empty($entry['timestamp']))->sortByDesc('timestamp')->unique(fn (array $entry) => $entry['key'])->values()->take(8)->all();
     }
-
-    /**
-     * Check lalamove booking requirements
-     *
-     * @param Order $order
-     * @param User $seller
-     * @return array
-     */
-    public static function lalamoveBookingRequirements(Order $order, User $seller): array
-    {
+    public static function lalamoveBookingRequirements(Order $order, User $seller): array {
         $seller->loadMissing('addresses');
-
         $requirements = [];
         $pickupAddress = $seller->getPreferredCourierPickupAddress();
         $buyerStructuredAddress = StructuredAddress::formatPhilippineAddress([
@@ -458,31 +292,19 @@ class OrderWorkflowHelper
             'postal_code' => $order->shipping_postal_code,
         ]);
         $dropoffAddress = $buyerStructuredAddress !== '' ? $buyerStructuredAddress : trim((string) $order->shipping_address);
-
         if (blank($pickupAddress)) {
             $requirements[] = 'Add a default seller Address Book entry with a full address, or complete the primary shop address.';
         } elseif (!StructuredAddress::looksPreciseEnoughForCourier($pickupAddress)) {
             $requirements[] = 'Seller pickup address is too broad. Add street, barangay, city, and province.';
         }
-
-        if (blank($seller->getPreferredCourierContactPhone())) {
-            $requirements[] = 'Add a seller contact number in your profile or default Address Book.';
-        }
-
+        if (blank($seller->getPreferredCourierContactPhone())) { $requirements[] = 'Add a seller contact number in your profile or default Address Book.'; }
         if ($dropoffAddress === '') {
             $requirements[] = 'Buyer shipping address is missing.';
         } elseif (!StructuredAddress::looksPreciseEnoughForCourier($dropoffAddress)) {
             $requirements[] = 'Buyer delivery address is too broad. Complete the street, barangay, city, and province.';
         }
-
-        if ($order->getResolvedRecipientName() === '') {
-            $requirements[] = 'Buyer recipient name is missing.';
-        }
-
-        if ($order->getResolvedContactPhone() === '') {
-            $requirements[] = 'Buyer contact number is missing.';
-        }
-
+        if ($order->getResolvedRecipientName() === '') { $requirements[] = 'Buyer recipient name is missing.'; }
+        if ($order->getResolvedContactPhone() === '') { $requirements[] = 'Buyer contact number is missing.'; }
         if (
             $pickupAddress !== null
             && $dropoffAddress !== ''
@@ -491,15 +313,11 @@ class OrderWorkflowHelper
         ) {
             $requirements[] = 'Seller pickup and buyer drop-off cannot be the same address.';
         }
-
         return $requirements;
     }
-
-    private static function deliveryEventLabel(OrderDeliveryEvent $event): string
-    {
+    private static function deliveryEventLabel(OrderDeliveryEvent $event): string {
         $eventType = strtoupper((string) $event->event_type);
         $payloadStatus = strtoupper((string) (data_get($event->payload, 'data.status') ?? ''));
-
         return match (true) {
             $eventType === 'DRIVER_ASSIGNED' => 'Courier assigned',
             $eventType === 'ORDER_STATUS_CHANGED' && $payloadStatus === 'COMPLETED' => 'Courier completed delivery',
@@ -512,19 +330,10 @@ class OrderWorkflowHelper
             default => str_replace('_', ' ', ucfirst(strtolower($eventType ?: 'delivery update'))),
         };
     }
-
-    private static function deliveryEventDescription(OrderDeliveryEvent $event): ?string
-    {
+    private static function deliveryEventDescription(OrderDeliveryEvent $event): ?string {
         $payloadStatus = strtoupper((string) (data_get($event->payload, 'data.status') ?? ''));
-
-        if ($payloadStatus !== '') {
-            return 'Lalamove status: ' . str_replace('_', ' ', ucfirst(strtolower($payloadStatus)));
-        }
-
-        if ($event->external_order_id) {
-            return 'Courier order ID: ' . $event->external_order_id;
-        }
-
+        if ($payloadStatus !== '') { return 'Lalamove status: ' . str_replace('_', ' ', ucfirst(strtolower($payloadStatus))); }
+        if ($event->external_order_id) { return 'Courier order ID: ' . $event->external_order_id; }
         return null;
     }
 }

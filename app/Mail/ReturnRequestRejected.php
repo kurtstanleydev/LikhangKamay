@@ -1,28 +1,19 @@
 <?php
-
 namespace App\Mail;
-
 use App\Models\Order;
 use App\Services\EmailTemplateService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
-
-class ReturnRequestRejected extends Mailable
-{
+class ReturnRequestRejected extends Mailable {
     use Queueable, SerializesModels;
-
     public Order $order;
     public ?string $reason;
-
-    public function __construct(Order $order, ?string $reason = null)
-    {
+    public function __construct(Order $order, ?string $reason = null) {
         $this->order = $order;
         $this->reason = $reason;
     }
-
-    public function build()
-    {
+    public function build() {
         return EmailTemplateService::apply(
             mailable: $this,
             slug: 'return_rejected',
@@ -34,12 +25,7 @@ class ReturnRequestRejected extends Mailable
             ],
             fallbackSubject: 'Update on Return Request for Order #' . $this->order->order_number,
             fallbackView: 'emails.orders.return-rejected',
-            fallbackData: [
-                'order' => $this->order,
-                'orderNumber' => $this->order->order_number,
-                'reason' => $this->reason,
-                'explanation' => $this->reason,
-            ]
+            fallbackData: ['order' => $this->order, 'orderNumber' => $this->order->order_number, 'reason' => $this->reason, 'explanation' => $this->reason]
         );
     }
 }

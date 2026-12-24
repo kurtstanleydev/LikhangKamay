@@ -1,26 +1,14 @@
 <?php
-
 namespace App\Notifications;
-
 use App\Models\Supply;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
-
-class LowStockWarningNotification extends Notification
-{
+class LowStockWarningNotification extends Notification {
     use Queueable;
-
-    public function __construct(private readonly Supply $supply)
-    {
+    public function __construct(private readonly Supply $supply) {
     }
-
-    public function via(object $notifiable): array
-    {
-        return ['database'];
-    }
-
-    public function toArray(object $notifiable): array
-    {
+    public function via(object $notifiable): array { return ['database']; }
+    public function toArray(object $notifiable): array {
         return [
             'type' => 'low_stock_warning',
             'title' => 'Low Stock Warning',

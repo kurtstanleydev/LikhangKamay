@@ -1,69 +1,36 @@
 <?php
-
 namespace App\Services\HR;
-
 use App\Models\Employee;
 use App\Models\Payroll;
 use App\Models\PayrollItem;
 use App\Models\User;
 use App\Support\HRWorkflowHelper;
 use Illuminate\Support\Facades\DB;
-
-class PayrollCalculatorService
-{
+class PayrollCalculatorService {
     protected StatutoryDeductionService $statutoryService;
-
-    public function __construct(?StatutoryDeductionService $statutoryService = null)
-    {
-        $this->statutoryService = $statutoryService ?? new StatutoryDeductionService();
-    }
-
-    /**
-     * Compute a payroll item for a single employee based on monthly inputs and optional attendance logs.
-     *
-     * @param Employee $employee
-     * @param array $inputs  ['absences_days' => float, 'undertime_hours' => float, 'overtime_hours' => float]
-     * @param User $seller
-     * @param string|\Carbon\Carbon|null $startDate
-     * @param string|\Carbon\Carbon|null $endDate
-     * @return array
-     */
-    public function calculateEmployeeRow(Employee $employee, array $inputs, User $seller, $startDate = null, $endDate = null): array
-    {
+    public function __construct(?StatutoryDeductionService $statutoryService = null) { $this->statutoryService = $statutoryService ?? new StatutoryDeductionService(); }
+    public function calculateEmployeeRow(Employee $employee, array $inputs, User $seller, $startDate = null, $endDate = null): array {
         $attendanceData = null;
-
-        // Auto-aggregate actual attendance time-cards if date window is present
         if ($startDate && $endDate) {
             $aggregator = new AttendanceAggregatorService();
             $attendanceData = $aggregator->aggregateForPeriod($employee, $startDate, $endDate, $seller);
-
             if ($attendanceData['has_records']) {
-                if (!array_key_exists('overtime_hours', $inputs) || $inputs['overtime_hours'] === null) {
-                    $inputs['overtime_hours'] = $attendanceData['overtime_hours'];
-                }
-                if (!array_key_exists('undertime_hours', $inputs) || $inputs['undertime_hours'] === null) {
-                    $inputs['undertime_hours'] = $attendanceData['undertime_hours'];
-                }
-                if (!array_key_exists('rest_day_ot_hours', $inputs) || $inputs['rest_day_ot_hours'] === null) {
-                    $inputs['rest_day_ot_hours'] = $attendanceData['rest_day_ot_hours'];
-                }
+                if (!array_key_exists('overtime_hours', $inputs) || $inputs['overtime_hours'] === null) { $inputs['overtime_hours'] = $attendanceData['overtime_hours']; }
+                if (!array_key_exists('undertime_hours', $inputs) || $inputs['undertime_hours'] === null) { $inputs['undertime_hours'] = $attendanceData['undertime_hours']; }
+                if (!array_key_exists('rest_day_ot_hours', $inputs) || $inputs['rest_day_ot_hours'] === null) { $inputs['rest_day_ot_hours'] = $attendanceData['rest_day_ot_hours']; }
             }
         }
-
         $workingDays = max((int) ($seller->payroll_working_days ?? 22), 1);
         $factorMethod = (string) ($seller->payroll_factor_method ?? 'custom');
         $otMultiplier = (float) ($seller->overtime_multiplier ?? 1.25);
         $restDayOtMultiplier = (float) ($seller->rest_day_ot_multiplier ?? 1.69);
         $holidayOtMultiplier = (float) ($seller->holiday_ot_multiplier ?? 2.60);
-
         $absences = (float) ($inputs['absences_days'] ?? 0);
         $paidLeaves = (float) ($inputs['paid_leave_days'] ?? 0);
         $undertime = (float) ($inputs['undertime_hours'] ?? 0);
         $overtime = (float) ($inputs['overtime_hours'] ?? 0);
         $restDayOt = (float) ($inputs['rest_day_ot_hours'] ?? 0);
         $holidayOt = (float) ($inputs['holiday_ot_hours'] ?? 0);
-
-        // Daily Rate calculations matching EEMR
         if ($factorMethod === '261') {
             $dailyRate = ($employee->salary * 12) / 261;
             $workingDaysCount = 261.0 / 12.0;
@@ -74,26 +41,17 @@ class PayrollCalculatorService
             $dailyRate = $employee->salary / $workingDays;
             $workingDaysCount = (float) $workingDays;
         }
-
         $standardWorkdayHours = max((float) $employee->getEffectiveWorkdayHours($seller), 1.0);
         $hourlyRate = $dailyRate / $standardWorkdayHours;
-
-        // Tiered Overtime Pay
         $overtimePay = $overtime * ($hourlyRate * $otMultiplier);
         $restDayOtPay = $restDayOt * ($hourlyRate * $restDayOtMultiplier);
         $holidayOtPay = $holidayOt * ($hourlyRate * $holidayOtMultiplier);
         $totalOtPay = $overtimePay + $restDayOtPay + $holidayOtPay;
-
-        // Deductions (unpaid absences only)
         $absenceDeduction = $absences * $dailyRate;
         $undertimeDeduction = $undertime * $hourlyRate;
         $attendanceDeductions = $absenceDeduction + $undertimeDeduction;
-
-        // Gross Taxable Pay = Base salary adjusted for absences & undertime + Overtime pay
         $grossTaxablePay = max(0.0, (float) $employee->salary + $totalOtPay - $attendanceDeductions);
-
         $isStatutoryEnabled = (bool) ($seller->enable_statutory_deductions ?? false);
-
         if ($isStatutoryEnabled) {
             $statutory = $this->statutoryService->calculateAll((float) $employee->salary, $grossTaxablePay);
             $netPay = max(0.0, round($grossTaxablePay - $statutory['total_statutory_ee'] - $statutory['withholding_tax'], 2));
@@ -115,7 +73,6 @@ class PayrollCalculatorService
             ];
             $netPay = max(0.0, (float) $employee->salary + $totalOtPay - $attendanceDeductions);
         }
-
         return [
             'employee_id' => $employee->id,
             'employee_name' => $employee->name,
@@ -174,33 +131,15 @@ class PayrollCalculatorService
             ]
         ];
     }
-
-    /**
-     * Calculate multiple payroll items.
-     *
-     * @param array $selectedItems Array of item arrays with inputs
-     * @param User $seller
-     * @return array
-     */
-    public function calculatePayrollItems(array $selectedItems, User $seller): array
-    {
+    public function calculatePayrollItems(array $selectedItems, User $seller): array {
         $items = [];
         $totalAmount = 0;
-
         $employeeIds = array_values(array_unique(array_filter(array_column($selectedItems, 'employee_id'))));
-        $employeesById = Employee::where('user_id', $seller->id)
-            ->whereIn('id', $employeeIds)
-            ->get()
-            ->keyBy('id');
-
+        $employeesById = Employee::where('user_id', $seller->id)->whereIn('id', $employeeIds)->get()->keyBy('id');
         foreach ($selectedItems as $item) {
             $employee = $employeesById->get($item['employee_id']);
-            if (!$employee) {
-                throw (new \Illuminate\Database\Eloquent\ModelNotFoundException())->setModel(Employee::class, [$item['employee_id']]);
-            }
+            if (!$employee) { throw (new \Illuminate\Database\Eloquent\ModelNotFoundException())->setModel(Employee::class, [$item['employee_id']]); }
             $calculated = $this->calculateEmployeeRow($employee, $item, $seller);
-
-            // Structure to pass comprehensive details to frontend preview
             $items[] = [
                 'employee_id' => $calculated['employee_id'],
                 'employee_name' => $calculated['employee_name'],
@@ -229,30 +168,15 @@ class PayrollCalculatorService
                 'withholding_tax' => $calculated['withholding_tax'],
                 'total_statutory_ee' => $calculated['total_statutory_ee'],
                 'total_statutory_er' => $calculated['total_statutory_er'],
-                'deductions' => round(
-                    $calculated['absence_deduction'] +
-                    $calculated['undertime_deduction'] +
-                    $calculated['total_statutory_ee'] +
-                    $calculated['withholding_tax'],
-                    2
-                ),
+                'deductions' => round($calculated['absence_deduction'] + $calculated['undertime_deduction'] + $calculated['total_statutory_ee'] + $calculated['withholding_tax'], 2),
                 'net_pay' => $calculated['net_pay'],
                 'meta' => $calculated['meta'],
             ];
             $totalAmount += $calculated['net_pay'];
         }
-
-        return [
-            'items' => $items,
-            'total_amount' => round($totalAmount, 2),
-        ];
+        return ['items' => $items, 'total_amount' => round($totalAmount, 2)];
     }
-
-    /**
-     * Dry run calculation response mapping.
-     */
-    public function dryRun(array $selectedItems, User $seller, string $month): array
-    {
+    public function dryRun(array $selectedItems, User $seller, string $month): array {
         $calcResults = $this->calculatePayrollItems($selectedItems, $seller);
         return [
             'success' => true,
@@ -264,19 +188,13 @@ class PayrollCalculatorService
             ]
         ];
     }
-
-    /**
-     * Generate payroll in database with full transaction safety.
-     */
-    public function generate(array $selectedItems, User $seller, User $actor, array $validated): Payroll
-    {
+    public function generate(array $selectedItems, User $seller, User $actor, array $validated): Payroll {
         return DB::transaction(function () use ($validated, $selectedItems, $seller, $actor) {
             $totalAmount = 0;
             $employeeCount = count($selectedItems);
             $sellerId = $seller->id;
             $action = $validated['action'] ?? 'submit';
             $isDraft = $action === 'draft';
-
             $payroll = Payroll::create(Payroll::filterSchemaCompatibleAttributes([
                 'user_id' => $sellerId,
                 'requested_by_user_id' => $actor->id,
@@ -289,21 +207,12 @@ class PayrollCalculatorService
                 'submitted_at' => $isDraft ? null : now(config('app.timezone')),
                 'is_test' => (bool) (($seller->is_test ?? false) || ($actor->is_test ?? false)),
             ]));
-
             $employeeIds = array_values(array_unique(array_filter(array_column($selectedItems, 'employee_id'))));
-            $employeesById = Employee::where('user_id', $sellerId)
-                ->whereIn('id', $employeeIds)
-                ->get()
-                ->keyBy('id');
-
+            $employeesById = Employee::where('user_id', $sellerId)->whereIn('id', $employeeIds)->get()->keyBy('id');
             foreach ($selectedItems as $item) {
                 $employee = $employeesById->get($item['employee_id']);
-                if (!$employee) {
-                    throw (new \Illuminate\Database\Eloquent\ModelNotFoundException())->setModel(Employee::class, [$item['employee_id']]);
-                }
-
+                if (!$employee) { throw (new \Illuminate\Database\Eloquent\ModelNotFoundException())->setModel(Employee::class, [$item['employee_id']]); }
                 $calculated = $this->calculateEmployeeRow($employee, $item, $seller);
-
                 PayrollItem::create(PayrollItem::filterSchemaCompatibleAttributes([
                     'payroll_id' => $payroll->id,
                     'employee_id' => $employee->id,
@@ -332,16 +241,10 @@ class PayrollCalculatorService
                     'bonus' => 0,
                     'net_pay' => $calculated['net_pay'],
                 ]));
-
                 $totalAmount += $calculated['net_pay'];
             }
-
             $payroll->update(['total_amount' => round($totalAmount, 2)]);
-
-            if (!$isDraft) {
-                HRWorkflowHelper::notifyAccountingOfPayrollRun($payroll, $seller, $validated['month'], $actor);
-            }
-
+            if (!$isDraft) { HRWorkflowHelper::notifyAccountingOfPayrollRun($payroll, $seller, $validated['month'], $actor); }
             return $payroll;
         });
     }

@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Console\Commands;
-
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Mail;
 use App\Models\User;
@@ -25,21 +23,14 @@ use App\Mail\OrderCancelled;
 use App\Mail\ReturnRequestRejected;
 use App\Mail\DisputeArbitratedSellerWins;
 use App\Mail\DisputeEscalated;
-
-class SendTestEmails extends Command
-{
+class SendTestEmails extends Command {
     protected $signature = 'emails:send-test';
     protected $description = 'Send test emails to Seller, Buyer, and Admin for verification';
-
-    public function handle()
-    {
+    public function handle() {
         $sellerEmail = 'kurtapexlegends@gmail.com';
         $buyerEmail = 'kurtstanleytalastas@gmail.com';
         $adminEmail = 'likhangkamaybusiness@gmail.com';
-
         $this->info("Fetching or creating test data...");
-
-        // Ensure we have an artisan seller
         $seller = User::where('role', 'artisan')->first();
         if (!$seller) {
             $this->info("No artisan seller found. Creating one...");
@@ -57,22 +48,11 @@ class SendTestEmails extends Command
                 'approved_at' => now(),
             ]);
         }
-
-        // Ensure we have a buyer
         $buyer = User::where('role', 'buyer')->first();
         if (!$buyer) {
             $this->info("No buyer found. Creating one...");
-            $buyer = User::create([
-                'name' => 'Kurt Stanley Talastas',
-                'first_name' => 'Kurt',
-                'last_name' => 'Talastas',
-                'email' => $buyerEmail,
-                'password' => bcrypt('password'),
-                'role' => 'buyer',
-            ]);
+            $buyer = User::create(['name' => 'Kurt Stanley Talastas', 'first_name' => 'Kurt', 'last_name' => 'Talastas', 'email' => $buyerEmail, 'password' => bcrypt('password'), 'role' => 'buyer']);
         }
-
-        // Ensure we have a product
         $product = Product::first();
         if (!$product) {
             $this->info("No product found. Creating one...");
@@ -91,14 +71,11 @@ class SendTestEmails extends Command
                 'cover_photo_path' => 'products/clay-mug.jpg',
             ]);
         }
-
-        // Ensure we have an order
         $order = Order::with('items')->latest()->first();
         if (!$order) {
             $this->info("No orders found. Creating one...");
             $financeService = new \App\Services\OrderFinanceService();
             $finance = $financeService->calculateAmounts(250.00, 'Delivery', 10.00);
-
             $order = Order::create([
                 'artisan_id' => $seller->id,
                 'user_id' => $buyer->id,
@@ -119,7 +96,6 @@ class SendTestEmails extends Command
                 'shipping_method' => 'Delivery',
                 'shipping_notes' => 'Please leave it at the gate if I am not home.',
             ]);
-
             OrderItem::create([
                 'order_id' => $order->id,
                 'product_id' => $product->id,
@@ -129,14 +105,9 @@ class SendTestEmails extends Command
                 'quantity' => 1,
                 'product_img' => $product->cover_photo_path,
             ]);
-            
-            // Reload order with items
             $order->load('items');
         }
-
         $this->info("Sending emails with 1-second delay between each to avoid Resend API rate limits...");
-
-        // 1. Send to Seller (kurtapexlegends@gmail.com)
         $this->info("Sending to Seller: $sellerEmail");
         Mail::to($sellerEmail)->send(new OrderPlaced($order));
         sleep(1);
@@ -144,22 +115,14 @@ class SendTestEmails extends Command
         sleep(1);
         Mail::to($sellerEmail)->send(new ShipmentReminder($order));
         sleep(1);
-        
-        // Mock SponsorshipRequest for test mailable
-        $sponsorship = new \App\Models\SponsorshipRequest([
-            'status' => 'rejected',
-            'rejection_reason' => 'Product images do not meet the quality guidelines.'
-        ]);
+        $sponsorship = new \App\Models\SponsorshipRequest(['status' => 'rejected', 'rejection_reason' => 'Product images do not meet the quality guidelines.']);
         $sponsorship->setRelation('product', $product);
         Mail::to($sellerEmail)->send(new SponsorshipStatusUpdated($sponsorship));
         sleep(1);
-
         Mail::to($sellerEmail)->send(new ProductModerationResult($product, 'rejected', 'Listing contains copyrighted brand names.'));
         sleep(1);
         Mail::to($sellerEmail)->send(new LowStockAlert($product));
         sleep(1);
-
-        // 2. Send to Buyer (kurtstanleytalastas@gmail.com)
         $this->info("Sending to Buyer: $buyerEmail");
         Mail::to($buyerEmail)->send(new OrderAccepted($order));
         sleep(1);
@@ -175,8 +138,6 @@ class SendTestEmails extends Command
         sleep(1);
         Mail::to($buyerEmail)->send(new DisputeArbitratedSellerWins($order, 'Buyer failed to return the product within the 7-day window.'));
         sleep(1);
-
-        // 3. Send to Super Admin (likhangkamaybusiness@gmail.com)
         $this->info("Sending to Super Admin: $adminEmail");
         Mail::to($adminEmail)->send(new NewArtisanApplication($seller));
         sleep(1);
@@ -185,7 +146,6 @@ class SendTestEmails extends Command
         Mail::to($sellerEmail)->send(new ArtisanRejected($seller));
         sleep(1);
         Mail::to($adminEmail)->send(new DisputeEscalated($order, 'Seller rejected the refund claiming the product was modified.'));
-
         $this->info("All test emails sent successfully!");
         return 0;
     }

@@ -1,9 +1,6 @@
 <?php
-
 declare(strict_types=1);
-
 namespace App\Services\Search;
-
 use App\Models\Discount;
 use App\Models\Employee;
 use App\Models\Order;
@@ -19,77 +16,27 @@ use App\Models\Supply;
 use App\Models\TeamChannel;
 use App\Models\User;
 use App\Models\Voucher;
-
-class SellerSearchService
-{
-    /**
-     * Perform multi-tenant, RBAC-scoped seller search.
-     */
-    public function search(User $user, string $query, string $like): array
-    {
+class SellerSearchService {
+    public function search(User $user, string $query, string $like): array {
         $sellerId = $user->getEffectiveSellerId();
         $results = [];
-
-        // 1. Navigation & Settings Shortcuts (Scoped by user privileges)
         $results = array_merge($results, $this->searchSellerNavigationAndSettings($user, $query, $like));
-
-        if ($sellerId === null) {
-            return $results;
-        }
-
-        // 2. Domain Data Models (Strict Multi-Tenant Scoping & Granular RBAC)
-        if ($user->canAccessSellerModule('products')) {
-            $results = array_merge($results, $this->searchSellerProducts($sellerId, $query, $like));
-        }
-
-        if ($user->canAccessSellerModule('discounts')) {
-            $results = array_merge($results, $this->searchSellerDiscounts($sellerId, $query, $like));
-        }
-
-        if ($user->canAccessSellerModule('vouchers')) {
-            $results = array_merge($results, $this->searchSellerVouchers($sellerId, $query, $like, $user->canAccessSellerModule('discounts')));
-        }
-
-        if ($user->canAccessSellerModule('3d')) {
-            $results = array_merge($results, $this->searchSeller3DModels($sellerId, $query, $like));
-        }
-
-        if ($user->canAccessSellerModule('orders')) {
-            $results = array_merge($results, $this->searchSellerOrders($sellerId, $query, $like));
-        }
-
-        if ($user->canAccessSellerModule('procurement')) {
-            $results = array_merge($results, $this->searchSellerSupplies($sellerId, $query, $like));
-        }
-
-        if ($user->canAccessSellerModule('stock_requests') || $user->canAccessSellerModule('procurement')) {
-            $results = array_merge($results, $this->searchSellerStockRequests($sellerId, $query, $like));
-        }
-
-        if ($user->canAccessSellerModule('reviews')) {
-            $results = array_merge($results, $this->searchSellerReviews($sellerId, $query, $like));
-        }
-
-        if ($user->isSellerOwner() && $user->canAccessSellerModule('sponsorships')) {
-            $results = array_merge($results, $this->searchSellerSponsorships($sellerId, $query, $like));
-        }
-
-        if ($user->canAccessSellerModule('approvals')) {
-            $results = array_merge($results, $this->searchSellerApprovals($sellerId, $query, $like, $user));
-        }
-
-        if ($user->canAccessSellerModule('hr')) {
-            $results = array_merge($results, $this->searchSellerEmployees($sellerId, $query, $like));
-        }
-
-        if ($user->canViewSellerPayrollData()) {
-            $results = array_merge($results, $this->searchSellerPayrolls($sellerId, $query, $like));
-        }
-
+        if ($sellerId === null) { return $results; }
+        if ($user->canAccessSellerModule('products')) { $results = array_merge($results, $this->searchSellerProducts($sellerId, $query, $like)); }
+        if ($user->canAccessSellerModule('discounts')) { $results = array_merge($results, $this->searchSellerDiscounts($sellerId, $query, $like)); }
+        if ($user->canAccessSellerModule('vouchers')) { $results = array_merge($results, $this->searchSellerVouchers($sellerId, $query, $like, $user->canAccessSellerModule('discounts'))); }
+        if ($user->canAccessSellerModule('3d')) { $results = array_merge($results, $this->searchSeller3DModels($sellerId, $query, $like)); }
+        if ($user->canAccessSellerModule('orders')) { $results = array_merge($results, $this->searchSellerOrders($sellerId, $query, $like)); }
+        if ($user->canAccessSellerModule('procurement')) { $results = array_merge($results, $this->searchSellerSupplies($sellerId, $query, $like)); }
+        if ($user->canAccessSellerModule('stock_requests') || $user->canAccessSellerModule('procurement')) { $results = array_merge($results, $this->searchSellerStockRequests($sellerId, $query, $like)); }
+        if ($user->canAccessSellerModule('reviews')) { $results = array_merge($results, $this->searchSellerReviews($sellerId, $query, $like)); }
+        if ($user->isSellerOwner() && $user->canAccessSellerModule('sponsorships')) { $results = array_merge($results, $this->searchSellerSponsorships($sellerId, $query, $like)); }
+        if ($user->canAccessSellerModule('approvals')) { $results = array_merge($results, $this->searchSellerApprovals($sellerId, $query, $like, $user)); }
+        if ($user->canAccessSellerModule('hr')) { $results = array_merge($results, $this->searchSellerEmployees($sellerId, $query, $like)); }
+        if ($user->canViewSellerPayrollData()) { $results = array_merge($results, $this->searchSellerPayrolls($sellerId, $query, $like)); }
         if ($user->canAccessSellerModule('messages') && ($user->isStaff() || $user->canManageStaff() || $user->isPremiumTier())) {
             $results = array_merge($results, $this->searchSellerTeamChannels($sellerId, $query, $like));
         }
-
         if ($user->isSellerOwner()) {
             if ($user->canManageStaff() || $user->isPremiumTier()) {
                 $results = array_merge($results, $this->searchSellerLocations($sellerId, $query, $like));
@@ -97,24 +44,18 @@ class SellerSearchService
             }
             $results = array_merge($results, $this->searchSellerLogs($sellerId, $query, $like));
         }
-
         return $results;
     }
-
-    public function safeRoute(string $name, array $params = []): string
-    {
+    public function safeRoute(string $name, array $params = []): string {
         try {
             return route($name, $params);
         } catch (\Throwable $e) {
             return url('/seller/dashboard');
         }
     }
-
-    public function searchSellerNavigationAndSettings(User $user, string $query, string $like): array
-    {
+    public function searchSellerNavigationAndSettings(User $user, string $query, string $like): array {
         $q = strtolower(trim($query));
         $results = [];
-
         $shopSettingsUrl = $this->safeRoute('shop.settings');
         $hrUrl = $this->safeRoute('hr.index');
         $profileUrl = $this->safeRoute('profile.edit');
@@ -124,9 +65,7 @@ class SellerSearchService
         $discountsUrl = $this->safeRoute('discounts.index');
         $teamMessagesUrl = $this->safeRoute('team-messages.index');
         $threeDUrl = $this->safeRoute('3d.index');
-
         $navItems = [
-            // 1. Shop Settings Sub-sections (Owner only)
             [
                 'keywords' => ['setting', 'settings', 'shop settings', 'configuration', 'store settings', 'storefront', 'shop storefront', 'banner', 'avatar', 'shop name', 'bio', 'branding', 'auto reply'],
                 'title' => 'Shop Settings & Storefront',
@@ -209,7 +148,6 @@ class SellerSearchService
                 'module' => null,
                 'owner_only' => true,
             ],
-            // 3. Operational & ERP Modules
             [
                 'keywords' => ['hr', 'staff', 'employee', 'employees', 'team', 'roster'],
                 'title' => 'HR & Staff Management',
@@ -334,26 +272,13 @@ class SellerSearchService
                 'owner_only' => false,
             ],
         ];
-
         foreach ($navItems as $item) {
-            if ($item['owner_only'] && !$user->isSellerOwner()) {
-                continue;
-            }
-            if (!empty($item['staff_feature_required']) && !$user->canManageStaff() && !$user->isPremiumTier()) {
-                continue;
-            }
-            if (!empty($item['payroll_only']) && !$user->canViewSellerPayrollData()) {
-                continue;
-            }
-            if (!empty($item['timecard_audit_only']) && !$user->isSellerOwner() && (!$user->isStaff() || !$user->canEditSellerModule('hr'))) {
-                continue;
-            }
-            if ($item['module'] && !$user->canAccessSellerModule($item['module'])) {
-                continue;
-            }
-            if (!empty($item['hide_if_module']) && $user->canAccessSellerModule($item['hide_if_module'])) {
-                continue;
-            }
+            if ($item['owner_only'] && !$user->isSellerOwner()) { continue; }
+            if (!empty($item['staff_feature_required']) && !$user->canManageStaff() && !$user->isPremiumTier()) { continue; }
+            if (!empty($item['payroll_only']) && !$user->canViewSellerPayrollData()) { continue; }
+            if (!empty($item['timecard_audit_only']) && !$user->isSellerOwner() && (!$user->isStaff() || !$user->canEditSellerModule('hr'))) { continue; }
+            if ($item['module'] && !$user->canAccessSellerModule($item['module'])) { continue; }
+            if (!empty($item['hide_if_module']) && $user->canAccessSellerModule($item['hide_if_module'])) { continue; }
             foreach ($item['keywords'] as $kw) {
                 if (str_contains($kw, $q) || str_contains($q, $kw)) {
                     $results[] = [
@@ -368,22 +293,16 @@ class SellerSearchService
                 }
             }
         }
-
         return $results;
     }
-
-    public function searchSellerProducts(int $sellerId, string $query, string $like): array
-    {
+    public function searchSellerProducts(int $sellerId, string $query, string $like): array {
         return Product::select(['id', 'name', 'sku', 'price', 'stock', 'status', 'category'])
             ->where('user_id', $sellerId)
             ->where(function ($q) use ($query, $like) {
                 $q->where('name', $like, "%{$query}%")
                     ->orWhere('sku', $like, "%{$query}%")
                     ->orWhere('category', $like, "%{$query}%");
-            })
-            ->limit(5)
-            ->get()
-            ->map(fn ($p) => [
+            })->limit(5)->get()->map(fn ($p) => [
                 'id' => "prod-{$p->id}",
                 'title' => $p->name,
                 'subtitle' => "SKU: {$p->sku} • ₱" . number_format((float) $p->price, 2) . " • Stock: {$p->stock} • Status: {$p->status}",
@@ -392,18 +311,13 @@ class SellerSearchService
                 'icon' => 'package',
             ])->toArray();
     }
-
-    public function searchSellerDiscounts(int $sellerId, string $query, string $like): array
-    {
+    public function searchSellerDiscounts(int $sellerId, string $query, string $like): array {
         return Discount::select(['id', 'user_id', 'name', 'type', 'value', 'is_active', 'start_at', 'end_at', 'promo_stock', 'promo_sold'])
             ->where('user_id', $sellerId)
             ->where(function ($q) use ($query, $like) {
                 $q->where('name', $like, "%{$query}%")
                   ->orWhere('type', $like, "%{$query}%");
-            })
-            ->limit(4)
-            ->get()
-            ->map(fn ($d) => [
+            })->limit(4)->get()->map(fn ($d) => [
                 'id' => "discount-{$d->id}",
                 'title' => "Discount: {$d->name}",
                 'subtitle' => ($d->type === 'percentage' ? "{$d->value}% Off" : "₱" . number_format((float) $d->value, 2) . " Off") . " • " . ($d->is_currently_active ? 'Active Promo' : 'Inactive/Expired'),
@@ -412,19 +326,14 @@ class SellerSearchService
                 'icon' => 'tag',
             ])->toArray();
     }
-
-    public function searchSellerVouchers(int $sellerId, string $query, string $like, bool $hasDiscountsModule = false): array
-    {
+    public function searchSellerVouchers(int $sellerId, string $query, string $like, bool $hasDiscountsModule = false): array {
         return Voucher::select(['id', 'shop_id', 'code', 'name', 'discount_type', 'discount_value', 'is_active', 'starts_at', 'expires_at', 'used_count', 'usage_limit_total'])
             ->where('shop_id', $sellerId)
             ->where(function ($q) use ($query, $like) {
                 $q->where('code', $like, "%{$query}%")
                     ->orWhere('name', $like, "%{$query}%")
                     ->orWhere('description', $like, "%{$query}%");
-            })
-            ->limit(4)
-            ->get()
-            ->map(fn ($v) => [
+            })->limit(4)->get()->map(fn ($v) => [
                 'id' => "voucher-{$v->id}",
                 'title' => "Voucher: {$v->code} ({$v->name})",
                 'subtitle' => ($v->discount_type === Voucher::TYPE_PERCENTAGE
@@ -437,19 +346,14 @@ class SellerSearchService
                 'icon' => 'tag',
             ])->toArray();
     }
-
-    public function searchSeller3DModels(int $sellerId, string $query, string $like): array
-    {
+    public function searchSeller3DModels(int $sellerId, string $query, string $like): array {
         return Product::select(['id', 'name', 'sku', 'model_3d_path'])
             ->where('user_id', $sellerId)
             ->whereNotNull('model_3d_path')
             ->where(function ($q) use ($query, $like) {
                 $q->where('name', $like, "%{$query}%")
                     ->orWhere('sku', $like, "%{$query}%");
-            })
-            ->limit(3)
-            ->get()
-            ->map(fn ($p) => [
+            })->limit(3)->get()->map(fn ($p) => [
                 'id' => "3d-prod-{$p->id}",
                 'title' => "3D Model: {$p->name}",
                 'subtitle' => "SKU: {$p->sku} • Interactive GLB 3D Asset Ready",
@@ -458,15 +362,9 @@ class SellerSearchService
                 'icon' => 'box',
             ])->toArray();
     }
-
-    public function searchSellerOrders(int $sellerId, string $query, string $like): array
-    {
+    public function searchSellerOrders(int $sellerId, string $query, string $like): array {
         $cleanSearch = preg_replace('/^ORD-/i', '', $query);
-
-        return Order::select([
-                'id', 'order_number', 'customer_name', 'total_amount', 'status', 
-                'payment_method', 'payment_status', 'shipping_address', 'tracking_number'
-            ])
+        return Order::select(['id', 'order_number', 'customer_name', 'total_amount', 'status', 'payment_method', 'payment_status', 'shipping_address', 'tracking_number'])
             ->where('artisan_id', $sellerId)
             ->where(function ($q) use ($query, $cleanSearch, $like) {
                 $q->where('order_number', $like, "%{$query}%")
@@ -485,10 +383,7 @@ class SellerSearchService
                                   ->orWhere('email', $like, "%{$query}%")
                                   ->orWhere('phone_number', $like, "%{$query}%");
                     });
-            })
-            ->limit(5)
-            ->get()
-            ->map(fn ($o) => [
+            })->limit(5)->get()->map(fn ($o) => [
                 'id' => "order-{$o->id}",
                 'title' => "Order: {$o->order_number}",
                 'subtitle' => "₱" . number_format((float) $o->total_amount, 2) . " • Customer: {$o->customer_name} • {$o->payment_method} ({$o->payment_status}) • Status: {$o->status}",
@@ -497,19 +392,14 @@ class SellerSearchService
                 'icon' => 'shopping-cart',
             ])->toArray();
     }
-
-    public function searchSellerSupplies(int $sellerId, string $query, string $like): array
-    {
+    public function searchSellerSupplies(int $sellerId, string $query, string $like): array {
         return Supply::select(['id', 'name', 'sku', 'category', 'quantity', 'unit', 'unit_cost'])
             ->where('user_id', $sellerId)
             ->where(function ($q) use ($query, $like) {
                 $q->where('name', $like, "%{$query}%")
                   ->orWhere('sku', $like, "%{$query}%")
                   ->orWhere('category', $like, "%{$query}%");
-            })
-            ->limit(5)
-            ->get()
-            ->map(fn ($s) => [
+            })->limit(5)->get()->map(fn ($s) => [
                 'id' => "supply-{$s->id}",
                 'title' => "Supply: {$s->name}",
                 'subtitle' => "Stock: {$s->quantity} {$s->unit} • Unit Cost: ₱" . number_format((float) $s->unit_cost, 2) . ($s->sku ? " • SKU: {$s->sku}" : ''),
@@ -518,19 +408,13 @@ class SellerSearchService
                 'icon' => 'box',
             ])->toArray();
     }
-
-    public function searchSellerStockRequests(int $sellerId, string $query, string $like): array
-    {
+    public function searchSellerStockRequests(int $sellerId, string $query, string $like): array {
         return StockRequest::select(['id', 'supply_id', 'user_id', 'quantity', 'total_cost', 'status', 'created_at'])
             ->where('user_id', $sellerId)
             ->whereHas('supply', function($q) use ($query, $like) {
                 $q->where('name', $like, "%{$query}%")
                   ->orWhere('sku', $like, "%{$query}%");
-            })
-            ->with(['supply:id,name,unit'])
-            ->limit(4)
-            ->get()
-            ->map(fn ($sr) => [
+            })->with(['supply:id,name,unit'])->limit(4)->get()->map(fn ($sr) => [
                 'id' => "sr-{$sr->id}",
                 'title' => "Stock Request: " . ($sr->supply?->name ?? 'Supply'),
                 'subtitle' => "Qty: {$sr->quantity} " . ($sr->supply?->unit ?? 'units') . " • Status: " . ucfirst($sr->status) . ($sr->total_cost ? " • ₱" . number_format((float) $sr->total_cost, 2) : ''),
@@ -539,9 +423,7 @@ class SellerSearchService
                 'icon' => 'truck',
             ])->toArray();
     }
-
-    public function searchSellerReviews(int $sellerId, string $query, string $like): array
-    {
+    public function searchSellerReviews(int $sellerId, string $query, string $like): array {
         return Review::select(['id', 'product_id', 'user_id', 'rating', 'comment', 'created_at'])
             ->whereHas('product', function($q) use ($sellerId) {
                 $q->where('user_id', $sellerId);
@@ -554,11 +436,7 @@ class SellerSearchService
                     ->orWhereHas('product', function($pq) use ($query, $like) {
                         $pq->where('name', $like, "%{$query}%");
                     });
-            })
-            ->with(['product:id,name', 'user:id,name'])
-            ->limit(4)
-            ->get()
-            ->map(fn ($r) => [
+            })->with(['product:id,name', 'user:id,name'])->limit(4)->get()->map(fn ($r) => [
                 'id' => "rev-{$r->id}",
                 'title' => "Review: " . ($r->product?->name ?? 'Product'),
                 'subtitle' => "★ {$r->rating}/5 • By " . ($r->user?->name ?? 'Buyer') . " • \"" . substr($r->comment ?? '', 0, 35) . "...\"",
@@ -567,18 +445,13 @@ class SellerSearchService
                 'icon' => 'star',
             ])->toArray();
     }
-
-    public function searchSellerSponsorships(int $sellerId, string $query, string $like): array
-    {
+    public function searchSellerSponsorships(int $sellerId, string $query, string $like): array {
         return SponsorshipRequest::select(['id', 'product_id', 'user_id', 'status'])
             ->with(['product:id,name'])
             ->where('user_id', $sellerId)
             ->whereHas('product', function($q) use ($query, $like) {
                 $q->where('name', $like, "%{$query}%");
-            })
-            ->limit(3)
-            ->get()
-            ->map(fn ($s) => [
+            })->limit(3)->get()->map(fn ($s) => [
                 'id' => "sell-spons-{$s->id}",
                 'title' => "Sponsorship: " . ($s->product?->name ?? 'Product'),
                 'subtitle' => "Status: " . ucfirst($s->status),
@@ -587,9 +460,7 @@ class SellerSearchService
                 'icon' => 'award',
             ])->toArray();
     }
-
-    public function searchSellerEmployees(int $sellerId, string $query, string $like): array
-    {
+    public function searchSellerEmployees(int $sellerId, string $query, string $like): array {
         return Employee::select(['id', 'employee_id', 'name', 'role', 'status', 'user_id'])
             ->where('user_id', $sellerId)
             ->where(function ($q) use ($query, $like) {
@@ -600,11 +471,7 @@ class SellerSearchService
                         $sq->where('email', $like, "%{$query}%")
                            ->orWhere('name', $like, "%{$query}%");
                     });
-            })
-            ->with(['loginAccount:id,email,name,employee_id'])
-            ->limit(4)
-            ->get()
-            ->map(fn ($e) => [
+            })->with(['loginAccount:id,email,name,employee_id'])->limit(4)->get()->map(fn ($e) => [
                 'id' => "emp-{$e->id}",
                 'title' => $e->name,
                 'subtitle' => "ID: {$e->employee_id} • Role: {$e->role} • Status: " . ucfirst($e->status) . ($e->loginAccount ? " • {$e->loginAccount->email}" : ''),
@@ -613,15 +480,10 @@ class SellerSearchService
                 'icon' => 'users',
             ])->toArray();
     }
-
-    public function searchSellerPayrolls(int $sellerId, string $query, string $like): array
-    {
+    public function searchSellerPayrolls(int $sellerId, string $query, string $like): array {
         return Payroll::select(['id', 'user_id', 'month', 'total_amount', 'employee_count', 'status', 'created_at'])
             ->where('user_id', $sellerId)
-            ->where('month', $like, "%{$query}%")
-            ->limit(3)
-            ->get()
-            ->map(fn ($p) => [
+            ->where('month', $like, "%{$query}%")->limit(3)->get()->map(fn ($p) => [
                 'id' => "pay-{$p->id}",
                 'title' => "Payroll Run: {$p->month}",
                 'subtitle' => "{$p->employee_count} Employees • ₱" . number_format((float) $p->total_amount, 2) . " • Status: {$p->status}",
@@ -630,18 +492,13 @@ class SellerSearchService
                 'icon' => 'banknote',
             ])->toArray();
     }
-
-    public function searchSellerTeamChannels(int $sellerId, string $query, string $like): array
-    {
+    public function searchSellerTeamChannels(int $sellerId, string $query, string $like): array {
         return TeamChannel::select(['id', 'seller_owner_id', 'name', 'description'])
             ->where('seller_owner_id', $sellerId)
             ->where(function ($q) use ($query, $like) {
                 $q->where('name', $like, "%{$query}%")
                   ->orWhere('description', $like, "%{$query}%");
-            })
-            ->limit(3)
-            ->get()
-            ->map(fn ($tc) => [
+            })->limit(3)->get()->map(fn ($tc) => [
                 'id' => "channel-{$tc->id}",
                 'title' => "Channel: #{$tc->name}",
                 'subtitle' => $tc->description ?: 'Internal Team Discussion Channel',
@@ -650,18 +507,13 @@ class SellerSearchService
                 'icon' => 'message-square',
             ])->toArray();
     }
-
-    public function searchSellerLocations(int $sellerId, string $query, string $like): array
-    {
+    public function searchSellerLocations(int $sellerId, string $query, string $like): array {
         return SellerLocation::select(['id', 'name', 'address', 'radius_meters', 'enforce_strict_geofence', 'user_id'])
             ->where('user_id', $sellerId)
             ->where(function ($q) use ($query, $like) {
                 $q->where('name', $like, "%{$query}%")
                   ->orWhere('address', $like, "%{$query}%");
-            })
-            ->limit(3)
-            ->get()
-            ->map(fn ($loc) => [
+            })->limit(3)->get()->map(fn ($loc) => [
                 'id' => "loc-{$loc->id}",
                 'title' => "Location: {$loc->name}",
                 'subtitle' => ($loc->address ? "{$loc->address} • " : '') . "{$loc->radius_meters}m Radius • " . ($loc->enforce_strict_geofence ? 'Strict Block' : 'Soft Audit'),
@@ -670,9 +522,7 @@ class SellerSearchService
                 'icon' => 'map-pin',
             ])->toArray();
     }
-
-    public function searchSellerLogs(int $sellerId, string $query, string $like): array
-    {
+    public function searchSellerLogs(int $sellerId, string $query, string $like): array {
         return SellerActivityLog::select(['id', 'seller_owner_id', 'title', 'summary', 'category', 'event_type', 'created_at'])
             ->where('seller_owner_id', $sellerId)
             ->where(function ($q) use ($query, $like) {
@@ -680,11 +530,7 @@ class SellerSearchService
                   ->orWhere('summary', $like, "%{$query}%")
                   ->orWhere('category', $like, "%{$query}%")
                   ->orWhere('event_type', $like, "%{$query}%");
-            })
-            ->latest()
-            ->limit(3)
-            ->get()
-            ->map(fn ($l) => [
+            })->latest()->limit(3)->get()->map(fn ($l) => [
                 'id' => "seller-log-{$l->id}",
                 'title' => "Log: " . ($l->title ?? $l->summary ?? 'Activity'),
                 'subtitle' => $l->created_at ? $l->created_at->diffForHumans() : 'Recent',
@@ -693,19 +539,13 @@ class SellerSearchService
                 'icon' => 'activity',
             ])->toArray();
     }
-
-    public function searchSellerStaffAudits(int $sellerId, string $query, string $like): array
-    {
+    public function searchSellerStaffAudits(int $sellerId, string $query, string $like): array {
         return StaffAccessAudit::select(['id', 'seller_owner_id', 'summary', 'event', 'created_at'])
             ->where('seller_owner_id', $sellerId)
             ->where(function ($q) use ($query, $like) {
                 $q->where('summary', $like, "%{$query}%")
                   ->orWhere('event', $like, "%{$query}%");
-            })
-            ->latest()
-            ->limit(3)
-            ->get()
-            ->map(fn ($sa) => [
+            })->latest()->limit(3)->get()->map(fn ($sa) => [
                 'id' => "staff-audit-{$sa->id}",
                 'title' => "Security: {$sa->summary}",
                 'subtitle' => "Event: {$sa->event} • " . ($sa->created_at ? $sa->created_at->diffForHumans() : 'Recent'),
@@ -714,17 +554,10 @@ class SellerSearchService
                 'icon' => 'shield',
             ])->toArray();
     }
-
-    public function searchSellerApprovals(int $sellerId, string $query, string $like, ?\App\Models\User $viewer = null): array
-    {
+    public function searchSellerApprovals(int $sellerId, string $query, string $like, ?\App\Models\User $viewer = null): array {
         $allowedDomains = app(\App\Services\OwnerApprovalService::class)->getReviewableDomainsForUser($viewer);
-        if (empty($allowedDomains)) {
-            return [];
-        }
-
-        return \App\Models\OwnerApproval::select([
-                'id', 'seller_id', 'requester_id', 'domain', 'title', 'summary', 'status', 'created_at'
-            ])
+        if (empty($allowedDomains)) { return []; }
+        return \App\Models\OwnerApproval::select(['id', 'seller_id', 'requester_id', 'domain', 'title', 'summary', 'status', 'created_at'])
             ->where('seller_id', $sellerId)
             ->whereIn('domain', $allowedDomains)
             ->where(function ($q) use ($query, $like) {
@@ -735,20 +568,12 @@ class SellerSearchService
                         $rq->where('name', $like, "%{$query}%")
                            ->orWhere('email', $like, "%{$query}%");
                     });
-            })
-            ->with(['requester:id,name'])
-            ->latest('id')
-            ->limit(5)
-            ->get()
-            ->map(fn ($a) => [
+            })->with(['requester:id,name'])->latest('id')->limit(5)->get()->map(fn ($a) => [
                 'id' => "seller-approval-{$a->id}",
                 'title' => "Request: {$a->title}",
                 'subtitle' => "Submitted by " . ($a->requester?->name ?? 'Staff') . " • Domain: " . ucfirst(str_replace('_', ' ', (string) $a->domain)) . " • Status: " . ucfirst((string) $a->status),
                 'type' => 'Team Request',
-                'url' => $this->safeRoute('seller.approvals.index', [
-                    'status' => $a->status === 'pending' ? 'pending' : 'reviewed',
-                    'search' => $a->title,
-                ]),
+                'url' => $this->safeRoute('seller.approvals.index', ['status' => $a->status === 'pending' ? 'pending' : 'reviewed', 'search' => $a->title]),
                 'icon' => 'shield-check',
             ])->toArray();
     }

@@ -1,29 +1,17 @@
 <?php
-
 namespace App\Mail;
-
 use App\Models\Order;
 use App\Services\EmailTemplateService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
-
-class OrderPlaced extends Mailable
-{
+class OrderPlaced extends Mailable {
     use Queueable, SerializesModels;
-
     public Order $order;
-
-    public function __construct(Order $order)
-    {
-        $this->order = $order;
-    }
-
-    public function build()
-    {
+    public function __construct(Order $order) { $this->order = $order; }
+    public function build() {
         $artisan = $this->order->artisan ?? $this->order->seller;
         $shopName = $artisan->shop_name ?? 'LikhangKamay Shop';
-
         return EmailTemplateService::apply(
             mailable: $this,
             slug: 'order_placed',

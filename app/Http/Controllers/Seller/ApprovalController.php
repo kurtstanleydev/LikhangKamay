@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Http\Controllers\Seller;
-
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Concerns\InteractsWithSellerContext;
 use App\Models\OwnerApproval;
@@ -11,41 +9,20 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 use Inertia\Response;
-
-class ApprovalController extends Controller
-{
+class ApprovalController extends Controller {
     use InteractsWithSellerContext;
-
-    /**
-     * Display the Executive Approvals & Review Hub.
-     */
-    public function index(Request $request, OwnerApprovalService $approvalService): Response
-    {
+    public function index(Request $request, OwnerApprovalService $approvalService): Response {
         $seller = $this->sellerOwner();
         $user = $request->user();
-
-        // Enforce plan entitlement (Premium/Elite with staff delegation capability)
-        if (!$seller->canManageStaff() && !$seller->isPremiumTier()) {
-            abort(403, 'Team Requests is available on Premium and Elite plans.');
-        }
-
-        // Enforce owner or Shop Manager access
-        if ($user->isStaff() && !$user->isStaffManager()) {
-            abort(403, 'Unauthorized access to the approval hub.');
-        }
-
+        if (!$seller->canManageStaff() && !$seller->isPremiumTier()) { abort(403, 'Team Requests is available on Premium and Elite plans.'); }
+        if ($user->isStaff() && !$user->isStaffManager()) { abort(403, 'Unauthorized access to the approval hub.'); }
         $filters = $request->only(['status', 'domain', 'search']);
         $filters['status'] = $filters['status'] ?? OwnerApproval::STATUS_PENDING;
         $allowedDomains = $approvalService->getReviewableDomainsForUser($user);
-
-        if (!empty($filters['domain']) && !in_array($filters['domain'], $allowedDomains, true)) {
-            $filters['domain'] = '';
-        }
-
+        if (!empty($filters['domain']) && !in_array($filters['domain'], $allowedDomains, true)) { $filters['domain'] = ''; }
         try {
             $approvals = $approvalService->getPaginatedApprovals($seller, $filters, 12, $user);
             $stats = $approvalService->getStats($seller, $user);
-
             return Inertia::render('Seller/Approvals/ApprovalManager', [
                 'approvals' => $approvals,
                 'stats' => $stats,
@@ -57,10 +34,7 @@ class ApprovalController extends Controller
                 'allowedDomains' => $allowedDomains,
             ]);
         } catch (\Throwable $e) {
-            Log::error('ApprovalController index error: ' . $e->getMessage(), [
-                'exception' => $e,
-            ]);
-
+            Log::error('ApprovalController index error: ' . $e->getMessage(), ['exception' => $e]);
             $emptyPaginator = new \Illuminate\Pagination\LengthAwarePaginator([], 0, 12);
             $emptyStats = [
                 'pending_count' => 0,
@@ -71,7 +45,6 @@ class ApprovalController extends Controller
                 'pending_exposure_amount' => 0.0,
                 'domain_counts' => [],
             ];
-
             return Inertia::render('Seller/Approvals/ApprovalManager', [
                 'approvals' => $emptyPaginator,
                 'stats' => $emptyStats,
@@ -85,76 +58,32 @@ class ApprovalController extends Controller
             ]);
         }
     }
-
-    /**
-     * Approve a single pending request.
-     */
-    public function approve(Request $request, OwnerApproval $approval, OwnerApprovalService $approvalService): RedirectResponse
-    {
+    public function approve(Request $request, OwnerApproval $approval, OwnerApprovalService $approvalService): RedirectResponse {
         $seller = $this->sellerOwner();
         $user = $request->user();
-
-        if (!$seller->canManageStaff() && !$seller->isPremiumTier()) {
-            abort(403, 'Team Requests is available on Premium and Elite plans.');
-        }
-
-        if ($user->isStaff() && !$user->isStaffManager()) {
-            abort(403, 'Only the shop owner or authorized managers can approve requests.');
-        }
-
-        if ($approval->seller_id !== $seller->id) {
-            abort(403, 'This approval does not belong to your shop.');
-        }
-
-        if (!$approvalService->canReviewerActOnDomain($user, $approval->domain)) {
-            abort(403, 'Only the shop owner can approve this request category.');
-        }
-
-        if ($user->id === $approval->requester_id) {
-            abort(403, 'You cannot approve your own submitted request.');
-        }
-
+        if (!$seller->canManageStaff() && !$seller->isPremiumTier()) { abort(403, 'Team Requests is available on Premium and Elite plans.'); }
+        if ($user->isStaff() && !$user->isStaffManager()) { abort(403, 'Only the shop owner or authorized managers can approve requests.'); }
+        if ($approval->seller_id !== $seller->id) { abort(403, 'This approval does not belong to your shop.'); }
+        if (!$approvalService->canReviewerActOnDomain($user, $approval->domain)) { abort(403, 'Only the shop owner can approve this request category.'); }
+        if ($user->id === $approval->requester_id) { abort(403, 'You cannot approve your own submitted request.'); }
         try {
             $success = $approvalService->approve($approval, $user);
-
             if ($success) {
                 return back()->with('success', "Approved: {$approval->title}");
             }
-
             return back()->with('error', 'Could not process approval. The item may have already been reviewed.');
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
     }
-
-    /**
-     * Reject a single pending request with an explanation.
-     */
-    public function reject(Request $request, OwnerApproval $approval, OwnerApprovalService $approvalService): RedirectResponse
-    {
+    public function reject(Request $request, OwnerApproval $approval, OwnerApprovalService $approvalService): RedirectResponse {
         $seller = $this->sellerOwner();
         $user = $request->user();
-
-        if (!$seller->canManageStaff() && !$seller->isPremiumTier()) {
-            abort(403, 'Team Requests is available on Premium and Elite plans.');
-        }
-
-        if ($user->isStaff() && !$user->isStaffManager()) {
-            abort(403, 'Only the shop owner or authorized managers can decline requests.');
-        }
-
-        if ($approval->seller_id !== $seller->id) {
-            abort(403, 'This approval does not belong to your shop.');
-        }
-
-        if (!$approvalService->canReviewerActOnDomain($user, $approval->domain)) {
-            abort(403, 'Only the shop owner can decline this request category.');
-        }
-
-        if ($user->id === $approval->requester_id) {
-            abort(403, 'You cannot decline your own submitted request.');
-        }
-
+        if (!$seller->canManageStaff() && !$seller->isPremiumTier()) { abort(403, 'Team Requests is available on Premium and Elite plans.'); }
+        if ($user->isStaff() && !$user->isStaffManager()) { abort(403, 'Only the shop owner or authorized managers can decline requests.'); }
+        if ($approval->seller_id !== $seller->id) { abort(403, 'This approval does not belong to your shop.'); }
+        if (!$approvalService->canReviewerActOnDomain($user, $approval->domain)) { abort(403, 'Only the shop owner can decline this request category.'); }
+        if ($user->id === $approval->requester_id) { abort(403, 'You cannot decline your own submitted request.'); }
         $validated = $request->validate([
             'reason' => ['nullable', 'string', 'max:500'],
             'revision_items' => ['nullable', 'array', 'max:20'],
@@ -162,52 +91,29 @@ class ApprovalController extends Controller
             'revision_items.*.label' => ['nullable', 'string', 'max:120'],
             'revision_items.*.note' => ['nullable', 'string', 'max:500'],
         ]);
-
-        $success = $approvalService->reject(
-            $approval,
-            $user,
-            $validated['reason'] ?? null,
-            $validated['revision_items'] ?? []
-        );
-
+        $success = $approvalService->reject($approval, $user, $validated['reason'] ?? null, $validated['revision_items'] ?? []);
         if ($success) {
             return back()->with('success', "Declined: {$approval->title}");
         }
-
         return back()->with('error', 'Could not decline request. The item may have already been reviewed.');
     }
-
-    /**
-     * Batch approve all or selected pending items (Elite feature).
-     */
-    public function batchApprove(Request $request, OwnerApprovalService $approvalService): RedirectResponse
-    {
+    public function batchApprove(Request $request, OwnerApprovalService $approvalService): RedirectResponse {
         $seller = $this->sellerOwner();
         $user = $request->user();
-
-        if (!$seller->isEliteTier()) {
-            abort(403, 'Batch approvals are exclusively available on the Elite plan.');
-        }
-
-        if ($user->isStaff() && !$user->isStaffManager()) {
-            abort(403, 'Only the shop owner or authorized managers can batch approve requests.');
-        }
-
+        if (!$seller->isEliteTier()) { abort(403, 'Batch approvals are exclusively available on the Elite plan.'); }
+        if ($user->isStaff() && !$user->isStaffManager()) { abort(403, 'Only the shop owner or authorized managers can batch approve requests.'); }
         $validated = $request->validate([
             'approval_ids' => ['required', 'array', 'min:1'],
             'approval_ids.*' => ['integer', 'exists:owner_approvals,id'],
         ]);
-
         try {
             $approvedCount = $approvalService->batchApprove($seller, $user, $validated['approval_ids']);
             $totalCount = count($validated['approval_ids']);
-
             if ($approvedCount === $totalCount) {
                 return back()->with('success', "Successfully batch approved {$approvedCount} request(s).");
             } elseif ($approvedCount > 0) {
                 return back()->with('success', "Batch approved {$approvedCount} of {$totalCount} request(s). Some items could not be approved due to insufficient funds or conflicting state.");
             }
-
             return back()->with('error', 'Could not approve the selected requests. Please review available funds or item status.');
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());

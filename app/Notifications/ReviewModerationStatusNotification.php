@@ -1,30 +1,15 @@
 <?php
-
 namespace App\Notifications;
-
 use App\Models\Review;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
-
-class ReviewModerationStatusNotification extends Notification
-{
+class ReviewModerationStatusNotification extends Notification {
     use Queueable;
-
-    public function __construct(
-        private readonly Review $review,
-        private readonly bool $isHiddenFromMarketplace,
-    ) {
+    public function __construct(private readonly Review $review, private readonly bool $isHiddenFromMarketplace) {
     }
-
-    public function via(object $notifiable): array
-    {
-        return ['database'];
-    }
-
-    public function toArray(object $notifiable): array
-    {
+    public function via(object $notifiable): array { return ['database']; }
+    public function toArray(object $notifiable): array {
         $productName = $this->review->product?->name ?? 'your product review';
-
         return [
             'type' => 'review_moderation_status',
             'title' => $this->isHiddenFromMarketplace

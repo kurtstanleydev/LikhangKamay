@@ -1,60 +1,18 @@
 <?php
-
 namespace App\Models;
-
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-
-class SellerActivityLog extends Model
-{
+class SellerActivityLog extends Model {
     use HasFactory;
-
     protected $fillable = [
-        'seller_owner_id',
-        'actor_user_id',
-        'actor_type',
-        'category',
-        'module',
-        'event_type',
-        'severity',
-        'status',
-        'title',
-        'summary',
-        'subject_type',
-        'subject_id',
-        'subject_label',
-        'reference',
-        'amount_label',
-        'details',
-        'target_url',
-        'target_label',
-        'occurred_at',
+        'seller_owner_id', 'actor_user_id', 'actor_type', 'category', 'module', 'event_type', 'severity', 'status', 'title', 'summary',
+        'subject_type', 'subject_id', 'subject_label', 'reference', 'amount_label', 'details', 'target_url', 'target_label', 'occurred_at',
     ];
-
-    protected function casts(): array
-    {
-        return [
-            'details' => 'array',
-            'occurred_at' => 'datetime',
-        ];
-    }
-
-    public function sellerOwner(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'seller_owner_id')->withTrashed();
-    }
-
-    public function actor(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'actor_user_id')->withTrashed();
-    }
-
-    /**
-     * @param  array<string, mixed>  $attributes
-     */
-    public static function recordEvent(array $attributes): self
-    {
+    protected function casts(): array { return ['details' => 'array', 'occurred_at' => 'datetime']; }
+    public function sellerOwner(): BelongsTo { return $this->belongsTo(User::class, 'seller_owner_id')->withTrashed(); }
+    public function actor(): BelongsTo { return $this->belongsTo(User::class, 'actor_user_id')->withTrashed(); }
+    public static function recordEvent(array $attributes): self {
         return static::create([
             'seller_owner_id' => $attributes['seller_owner_id'],
             'actor_user_id' => $attributes['actor_user_id'] ?? null,
@@ -77,25 +35,11 @@ class SellerActivityLog extends Model
             'occurred_at' => $attributes['occurred_at'] ?? now(),
         ]);
     }
-
-    public static function resolveActorType(?User $actor, string $fallback = 'system'): string
-    {
-        if (!$actor) {
-            return $fallback;
-        }
-
-        if ($actor->isAdmin()) {
-            return 'admin';
-        }
-
-        if ($actor->isStaff()) {
-            return 'staff';
-        }
-
-        if ($actor->isArtisan()) {
-            return 'owner';
-        }
-
+    public static function resolveActorType(?User $actor, string $fallback = 'system'): string {
+        if (!$actor) { return $fallback; }
+        if ($actor->isAdmin()) { return 'admin'; }
+        if ($actor->isStaff()) { return 'staff'; }
+        if ($actor->isArtisan()) { return 'owner'; }
         return 'buyer';
     }
 }

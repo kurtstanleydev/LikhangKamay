@@ -1,24 +1,11 @@
 <?php
-
 namespace App\Http\Requests\Consumer;
-
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-
-class ValidateVoucherRequest extends FormRequest
-{
-    public function authorize(): bool
-    {
-        return $this->user() !== null;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function rules(): array
-    {
+class ValidateVoucherRequest extends FormRequest {
+    public function authorize(): bool { return $this->user() !== null; }
+    public function rules(): array {
         $activeProductRule = Rule::exists('products', 'id')->whereNull('deleted_at');
-
         return [
             'code' => 'required|string|max:50',
             'shop_id' => 'nullable|integer',

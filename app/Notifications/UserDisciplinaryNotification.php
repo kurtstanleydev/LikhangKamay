@@ -1,33 +1,15 @@
 <?php
-
 namespace App\Notifications;
-
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use DateTimeInterface;
-
-class UserDisciplinaryNotification extends Notification implements ShouldQueue
-{
+class UserDisciplinaryNotification extends Notification implements ShouldQueue {
     use Queueable;
-
-    public function __construct(
-        public string $actionType, // warning, suspension, ban, lift_suspension, unban
-        public string $reason,
-        public ?int $days = null,
-        public ?DateTimeInterface $until = null
-    ) {
-        $this->afterCommit();
-    }
-
-    public function via(object $notifiable): array
-    {
-        return ['mail', 'database'];
-    }
-
-    public function toMail(object $notifiable): MailMessage
-    {
+    public function __construct(public string $actionType, public string $reason, public ?int $days = null, public ?DateTimeInterface $until = null) { $this->afterCommit(); }
+    public function via(object $notifiable): array { return ['mail', 'database']; }
+    public function toMail(object $notifiable): MailMessage {
         $actionTitle = match ($this->actionType) {
             'warning' => 'Important Policy Notice - LikhangKamay',
             'suspension' => "Temporary Account Suspension ({$this->days} Days) - LikhangKamay",
@@ -36,20 +18,9 @@ class UserDisciplinaryNotification extends Notification implements ShouldQueue
             'unban' => 'Account Reinstated - LikhangKamay',
             default => 'Account Status Update - LikhangKamay',
         };
-
-        return (new MailMessage)
-            ->subject($actionTitle)
-            ->view('emails.user-disciplinary', [
-                'user' => $notifiable,
-                'actionType' => $this->actionType,
-                'reason' => $this->reason,
-                'days' => $this->days,
-                'until' => $this->until,
-            ]);
+        return (new MailMessage)->subject($actionTitle)->view('emails.user-disciplinary', ['user' => $notifiable, 'actionType' => $this->actionType, 'reason' => $this->reason, 'days' => $this->days, 'until' => $this->until]);
     }
-
-    public function toArray(object $notifiable): array
-    {
+    public function toArray(object $notifiable): array {
         $actionTitle = match ($this->actionType) {
             'warning' => 'Important Policy Notice',
             'suspension' => "Temporary Account Suspension" . ($this->days ? " ({$this->days} Days)" : ""),
@@ -58,7 +29,6 @@ class UserDisciplinaryNotification extends Notification implements ShouldQueue
             'unban' => 'Account Reinstated',
             default => 'Account Status Update',
         };
-
         $actionMessage = match ($this->actionType) {
             'warning' => "You have received an official policy warning: {$this->reason}",
             'suspension' => "Your account has been suspended" . ($this->days ? " for {$this->days} days" : "") . ". Reason: {$this->reason}",
@@ -67,7 +37,6 @@ class UserDisciplinaryNotification extends Notification implements ShouldQueue
             'unban' => "Your account has been reinstated. Reason: {$this->reason}",
             default => "Account status update: {$this->reason}",
         };
-
         return [
             'type' => 'disciplinary_action',
             'title' => $actionTitle,

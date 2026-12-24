@@ -1,7 +1,5 @@
 <?php
-
 namespace Database\Seeders;
-
 use App\Models\Dispute;
 use App\Models\FlaggedContent;
 use App\Models\Order;
@@ -13,24 +11,10 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-
-class AdminSampleDataSeeder extends Seeder
-{
-    public function run(): void
-    {
-        $buyer = User::where('role', 'buyer')->first() ?? User::create([
-            'name' => 'Maria Clara',
-            'email' => 'maria.customer@example.com',
-            'password' => Hash::make('Password123!'),
-            'role' => 'buyer',
-            'email_verified_at' => now(),
-        ]);
-
+class AdminSampleDataSeeder extends Seeder {
+    public function run(): void {
+        $buyer = User::where('role', 'buyer')->first() ?? User::create(['name' => 'Maria Clara', 'email' => 'maria.customer@example.com', 'password' => Hash::make('Password123!'), 'role' => 'buyer', 'email_verified_at' => now()]);
         $artisan = User::where('role', 'artisan')->where('artisan_status', 'approved')->first();
-
-        // -------------------------------------------------------------
-        // 1. ARTISAN APPLICATIONS (Cavite Artisan Applicants)
-        // -------------------------------------------------------------
         $pendingArtisans = [
             [
                 'name' => 'Mateo Baguilat',
@@ -90,7 +74,6 @@ class AdminSampleDataSeeder extends Seeder
                 'submitted_days_ago' => 5,
             ]
         ];
-
         foreach ($pendingArtisans as $p) {
             User::updateOrCreate(
                 ['email' => $p['email']],
@@ -119,12 +102,7 @@ class AdminSampleDataSeeder extends Seeder
                 ]
             );
         }
-
-        // -------------------------------------------------------------
-        // 2. PRODUCT APPROVALS & MODERATION
-        // -------------------------------------------------------------
         $activeArtisan = User::where('role', 'artisan')->where('artisan_status', 'approved')->first() ?? $artisan;
-
         if ($activeArtisan) {
             $sampleProducts = [
                 [
@@ -165,7 +143,6 @@ class AdminSampleDataSeeder extends Seeder
                     'description' => 'Hand-painted ceremonial mask with Dap-dap wood.',
                 ],
             ];
-
             foreach ($sampleProducts as $sp) {
                 Product::updateOrCreate(
                     ['sku' => $sp['sku']],
@@ -183,34 +160,16 @@ class AdminSampleDataSeeder extends Seeder
                 );
             }
         }
-
-        // -------------------------------------------------------------
-        // 3. CONTENT SAFETY (Flags & Review Disputes)
-        // -------------------------------------------------------------
         $flagProduct = Product::where('status', 'flagged')->first() ?? Product::first();
         if ($flagProduct && $buyer) {
             FlaggedContent::updateOrCreate(
-                [
-                    'reporter_id' => $buyer->id,
-                    'reportable_type' => Product::class,
-                    'reportable_id' => $flagProduct->id,
-                ],
-                [
-                    'reason' => 'Suspicious indigenous heritage authenticity claim without proper accreditation.',
-                    'status' => 'pending',
-                    'created_at' => now()->subHours(6),
-                ]
+                ['reporter_id' => $buyer->id, 'reportable_type' => Product::class, 'reportable_id' => $flagProduct->id],
+                ['reason' => 'Suspicious indigenous heritage authenticity claim without proper accreditation.', 'status' => 'pending', 'created_at' => now()->subHours(6)]
             );
-
             $review = Review::firstOrCreate(
                 ['product_id' => $flagProduct->id, 'user_id' => $buyer->id],
-                [
-                    'rating' => 1,
-                    'comment' => 'Received a damaged package with missing attachments. Very disappointed with response.',
-                    'created_at' => now()->subDays(2),
-                ]
+                ['rating' => 1, 'comment' => 'Received a damaged package with missing attachments. Very disappointed with response.', 'created_at' => now()->subDays(2)]
             );
-
             ReviewDispute::updateOrCreate(
                 ['review_id' => $review->id],
                 [
@@ -223,10 +182,6 @@ class AdminSampleDataSeeder extends Seeder
                 ]
             );
         }
-
-        // -------------------------------------------------------------
-        // 4. ORDER DISPUTES (Escalated Claims)
-        // -------------------------------------------------------------
         if ($activeArtisan && $buyer) {
             $sampleOrder = Order::updateOrCreate(
                 ['order_number' => 'ORD-2026-DISPUTE-01'],
@@ -248,19 +203,8 @@ class AdminSampleDataSeeder extends Seeder
                     'delivered_at' => now()->subDays(4),
                 ]
             );
-
             $disputeProduct = Product::first();
-            if ($disputeProduct) {
-                OrderItem::firstOrCreate(
-                    ['order_id' => $sampleOrder->id, 'product_id' => $disputeProduct->id],
-                    [
-                        'product_name' => $disputeProduct->name,
-                        'quantity' => 1,
-                        'price' => 3000.00,
-                    ]
-                );
-            }
-
+            if ($disputeProduct) { OrderItem::firstOrCreate(['order_id' => $sampleOrder->id, 'product_id' => $disputeProduct->id], [ 'product_name' => $disputeProduct->name, 'quantity' => 1, 'price' => 3000.00, ]); }
             Dispute::updateOrCreate(
                 ['order_id' => $sampleOrder->id],
                 [

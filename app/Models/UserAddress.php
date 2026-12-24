@@ -1,10 +1,7 @@
 <?php
-
 namespace App\Models;
-
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-
 /**
  * @property int $id
  * @property int $user_id
@@ -20,35 +17,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $full_address
  * @property bool $is_default
  */
-class UserAddress extends Model
-{
+class UserAddress extends Model {
     use HasFactory;
-
-    protected $fillable = [
-        'user_id',
-        'label',
-        'address_type',
-        'recipient_name',
-        'phone_number',
-        'street_address',
-        'region',
-        'city',
-        'barangay',
-        'postal_code',
-        'full_address',
-        'latitude',
-        'longitude',
-        'is_default',
-    ];
-
-    protected $casts = [
-        'is_default' => \App\Casts\PostgresCompatibleBoolean::class,
-        'latitude' => 'float',
-        'longitude' => 'float',
-    ];
-
-    public function user()
-    {
-        return $this->belongsTo(User::class)->withTrashed();
-    }
+    protected $fillable = ['user_id', 'label', 'address_type', 'recipient_name', 'phone_number', 'street_address', 'region', 'city', 'barangay', 'postal_code', 'full_address', 'latitude', 'longitude', 'is_default'];
+    protected $casts = ['is_default' => \App\Casts\PostgresCompatibleBoolean::class, 'latitude' => 'float', 'longitude' => 'float'];
+    public function user() { return $this->belongsTo(User::class)->withTrashed(); }
 }

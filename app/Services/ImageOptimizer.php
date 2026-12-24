@@ -1,36 +1,13 @@
 <?php
-
 namespace App\Services;
-
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-
-class ImageOptimizer
-{
-    /**
-     * Store and optimize an avatar upload (max 320x320, clean compression).
-     */
-    public static function storeAvatar(UploadedFile $file, string $disk = 'public'): string
-    {
-        return self::storeOptimized($file, 'avatars', 320, 85, $disk);
-    }
-
-    /**
-     * Store and optimize an uploaded image with maximum dimensions.
-     */
-    public static function storeOptimized(
-        UploadedFile $file,
-        string $folder = 'uploads',
-        int $maxDim = 1200,
-        int $quality = 85,
-        string $disk = 'public'
-    ): string {
+class ImageOptimizer {
+    public static function storeAvatar(UploadedFile $file, string $disk = 'public'): string { return self::storeOptimized($file, 'avatars', 320, 85, $disk); }
+    public static function storeOptimized(UploadedFile $file, string $folder = 'uploads', int $maxDim = 1200, int $quality = 85, string $disk = 'public'): string {
         $ext = strtolower($file->getClientOriginalExtension());
-        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp']) || !extension_loaded('gd')) {
-            return $file->store($folder, $disk);
-        }
-
+        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp']) || !extension_loaded('gd')) { return $file->store($folder, $disk); }
         $realPath = $file->getRealPath();
         $src = null;
         if ($ext === 'png') {
@@ -40,20 +17,13 @@ class ImageOptimizer
         } elseif ($ext === 'webp') {
             $src = @imagecreatefromwebp($realPath);
         }
-
-        if (!$src) {
-            return $file->store($folder, $disk);
-        }
-
+        if (!$src) { return $file->store($folder, $disk); }
         $origWidth = imagesx($src);
         $origHeight = imagesy($src);
-
         if ($origWidth <= $maxDim && $origHeight <= $maxDim) {
-            // Already within limits, store normally
             imagedestroy($src);
             return $file->store($folder, $disk);
         }
-
         if ($origWidth > $origHeight) {
             $newWidth = $maxDim;
             $newHeight = (int) round(($origHeight / $origWidth) * $maxDim);
@@ -61,9 +31,7 @@ class ImageOptimizer
             $newHeight = $maxDim;
             $newWidth = (int) round(($origWidth / $origHeight) * $maxDim);
         }
-
         $dest = imagecreatetruecolor($newWidth, $newHeight);
-
         if ($ext === 'png') {
             imagealphablending($dest, false);
             imagesavealpha($dest, true);
@@ -77,15 +45,11 @@ class ImageOptimizer
             imagejpeg($dest, null, $quality);
             $stream = ob_get_clean();
         }
-
         imagedestroy($dest);
         imagedestroy($src);
-
         $filename = Str::random(40) . '.' . $ext;
         $path = trim($folder, '/') . '/' . $filename;
-
         Storage::disk($disk)->put($path, $stream);
-
         return $path;
     }
 }

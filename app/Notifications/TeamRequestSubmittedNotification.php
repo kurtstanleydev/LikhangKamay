@@ -1,38 +1,14 @@
 <?php
-
 namespace App\Notifications;
-
 use App\Models\OwnerApproval;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
-
-class TeamRequestSubmittedNotification extends Notification
-{
+class TeamRequestSubmittedNotification extends Notification {
     use Queueable;
-
-    public function __construct(
-        public OwnerApproval $approval,
-        public User $requester
-    ) {}
-
-    /**
-     * Get the notification's delivery channels.
-     *
-     * @return array<int, string>
-     */
-    public function via(object $notifiable): array
-    {
-        return ['database'];
-    }
-
-    /**
-     * Get the array representation of the notification.
-     *
-     * @return array<string, mixed>
-     */
-    public function toArray(object $notifiable): array
-    {
+    public function __construct(public OwnerApproval $approval, public User $requester) {}
+    public function via(object $notifiable): array { return ['database']; }
+    public function toArray(object $notifiable): array {
         $domainLabel = match ($this->approval->domain) {
             OwnerApproval::DOMAIN_HR_PAYROLL => 'payroll run',
             OwnerApproval::DOMAIN_STAFF_RATE => 'salary rate adjustment',
@@ -42,7 +18,6 @@ class TeamRequestSubmittedNotification extends Notification
             OwnerApproval::DOMAIN_PRODUCT_DRAFT => 'product listing draft',
             default => 'team approval',
         };
-
         return [
             'type' => 'owner_approval_request',
             'approval_id' => $this->approval->id,

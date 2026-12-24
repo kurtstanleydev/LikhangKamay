@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Actions\Seller\Orders;
-
 use App\Models\Order;
 use App\Models\User;
 use App\Models\SellerActivityLog;
@@ -9,41 +7,17 @@ use App\Mail\RefundProcessed;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-
-class ApproveOrderRefund
-{
-    /**
-     * Approve order refund
-     *
-     * @param Order $order
-     * @param User $actor
-     * @return void
-     */
-    public function execute(Order $order, User $actor): void
-    {
+class ApproveOrderRefund {
+    public function execute(Order $order, User $actor): void {
         DB::transaction(function () use ($order) {
-            $lockedOrder = Order::query()
-                ->with('user')
-                ->lockForUpdate()
-                ->findOrFail($order->id);
-
-            if ($lockedOrder->status !== 'Refund/Return') {
-                throw new \RuntimeException('This return request is no longer pending.');
-            }
-
-            $lockedOrder->update([
-                'status' => 'Refunded',
-                'payment_status' => 'refunded',
-            ]);
+            $lockedOrder = Order::query()->with('user')->lockForUpdate()->findOrFail($order->id);
+            if ($lockedOrder->status !== 'Refund/Return') { throw new \RuntimeException('This return request is no longer pending.'); }
+            $lockedOrder->update(['status' => 'Refunded', 'payment_status' => 'refunded']);
         });
-
         $order->refresh();
         $order->loadMissing('user');
-
         $refundGatewayStatus = 'skipped';
         $refundGatewayId = null;
-
-        // Trigger PayMongo automated refund for online payment
         if ($order->payment_id || ($order->payment_status === 'paid' && $order->payment_method !== 'COD')) {
             $refundResponse = \App\Services\Orders\OrderRefundGatewayService::refundOrder(
                 order: $order,
@@ -53,7 +27,6 @@ class ApproveOrderRefund
             $refundGatewayStatus = $refundResponse['status'];
             $refundGatewayId = $refundResponse['refund_id'];
         }
-
         $this->recordOrderAuditEvent(
             $order,
             $actor,
@@ -63,13 +36,8 @@ class ApproveOrderRefund
             summary: "{$order->order_number} was approved for refund.",
             status: 'refunded',
             details: [
-                'before' => [
-                    'status' => 'Refund/Return',
-                ],
-                'after' => [
-                    'status' => $order->status,
-                    'payment_status' => $order->payment_status,
-                ],
+                'before' => ['status' => 'Refund/Return'],
+                'after' => ['status' => $order->status, 'payment_status' => $order->payment_status],
                 'lines' => array_values(array_filter([
                     'Seller approved the buyer return request for refund.',
                     $refundGatewayStatus === 'success' ? "Online payment refunded via PayMongo (ID: {$refundGatewayId})." : null,
@@ -77,7 +45,6 @@ class ApproveOrderRefund
                 ])),
             ],
         );
-
         try {
             $buyer = $order->user;
             if ($buyer && $buyer->email) {
@@ -92,17 +59,7 @@ class ApproveOrderRefund
             report($e);
         }
     }
-
-    private function recordOrderAuditEvent(
-        Order $order,
-        ?User $actor,
-        string $eventType,
-        string $severity,
-        string $title,
-        string $summary,
-        string $status,
-        array $details = [],
-    ): void {
+    private function recordOrderAuditEvent(Order $order, ?User $actor, string $eventType, string $severity, string $title, string $summary, string $status, array $details = []): void {
         SellerActivityLog::recordEvent([
             'seller_owner_id' => $order->artisan_id,
             'actor_user_id' => $actor?->id,

@@ -1,31 +1,17 @@
 <?php
-
 namespace App\Actions\Consumer;
-
 use App\Models\PlatformPolicy;
 use App\Models\Product;
 use App\Services\PolicyService;
 use App\Services\StorageUrl;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Session;
-
-class PrepareCheckout
-{
-    /**
-     * Prepare items for checkout
-     *
-     * @param Request $request
-     * @return array
-     */
-    public function execute(Request $request): array
-    {
+class PrepareCheckout {
+    public function execute(Request $request): array {
         $items = [];
-
-        // CASE 1: Buy Now (Single Product)
         if ($request->has('product_id')) {
             $product = Product::with(['user' => fn($q) => $q->withTrashed(), 'discounts'])->find($request->product_id);
             $variant = trim((string) $request->input('variant', 'Standard')) ?: 'Standard';
-
             if ($product) {
                 $qty = max(1, (int) $request->input('quantity', $product->is_b2b_supply ? ($product->moq ?: 1) : 1));
                 $items[] = [
@@ -52,14 +38,9 @@ class PrepareCheckout
                 ];
             }
         }
-        // CASE 2: Checkout from Cart
         else {
             $cart = Session::get('cart', []);
-            $selectedIds = collect($request->input('items', []))
-                ->map(fn ($item) => (string) $item)
-                ->values()
-                ->all();
-
+            $selectedIds = collect($request->input('items', []))->map(fn ($item) => (string) $item)->values()->all();
             if (!empty($selectedIds) && is_array($selectedIds)) {
                 $items = array_filter(
                     $cart,
@@ -69,17 +50,9 @@ class PrepareCheckout
                     },
                     ARRAY_FILTER_USE_BOTH
                 );
-            } else {
-                $items = $cart;
-            }
-
-            // Sync with live database effective prices
+            } else { $items = $cart; }
             $productIds = collect($items)->pluck('id')->filter()->unique()->all();
-            $liveProducts = Product::with(['user' => fn($q) => $q->withTrashed(), 'discounts'])
-                ->whereIn('id', $productIds)
-                ->get()
-                ->keyBy('id');
-
+            $liveProducts = Product::with(['user' => fn($q) => $q->withTrashed(), 'discounts'])->whereIn('id', $productIds)->get()->keyBy('id');
             $syncedItems = [];
             foreach ($items as $cartKey => $item) {
                 $live = $liveProducts->get($item['id'] ?? null);
@@ -105,47 +78,25 @@ class PrepareCheckout
                 }
             }
             $items = $syncedItems;
-
             $items = array_values(array_map(function ($item, $cartKey) {
-                if (!isset($item['cart_key'])) {
-                    $item['cart_key'] = (string) $cartKey;
-                }
-
-                if (!isset($item['variant']) || trim((string) $item['variant']) === '') {
-                    $item['variant'] = 'Standard';
-                }
-
+                if (!isset($item['cart_key'])) { $item['cart_key'] = (string) $cartKey; }
+                if (!isset($item['variant']) || trim((string) $item['variant']) === '') { $item['variant'] = 'Standard'; }
                 return $item;
             }, $items, array_keys($items)));
-
             foreach ($items as &$item) {
                 $photo = StorageUrl::url($item['img'] ?? $item['image'] ?? null, '/images/placeholder.svg');
                 $item['img'] = $photo;
                 $item['image'] = $photo;
             }
         }
-
         return $items;
     }
-
-    /**
-     * Retrieve active platform policies summary and return inspection window for checkout compliance.
-     *
-     * @return array<string, mixed>
-     */
-    public function getPoliciesSummary(): array
-    {
+    public function getPoliciesSummary(): array {
         return rescue(function () {
             $policyService = app(PolicyService::class);
             $returnWindowHours = $policyService->getReturnWindowHours();
-            $serializedPolicies = $policyService->getSerializedActivePolicies([
-                PlatformPolicy::TYPE_TERMS_OF_SERVICE,
-                PlatformPolicy::TYPE_PRIVACY_POLICY,
-                PlatformPolicy::TYPE_RETURN_REFUND,
-            ]);
-
+            $serializedPolicies = $policyService->getSerializedActivePolicies([PlatformPolicy::TYPE_TERMS_OF_SERVICE, PlatformPolicy::TYPE_PRIVACY_POLICY, PlatformPolicy::TYPE_RETURN_REFUND]);
             $returnWindowSummary = "{$returnWindowHours}-hour return inspection window";
-
             return [
                 'policies' => $serializedPolicies,
                 'return_window_hours' => $returnWindowHours,
@@ -172,16 +123,8 @@ class PrepareCheckout
             'policies' => [],
             'return_window_hours' => 24,
             'return_window_summary' => '24-hour return inspection window',
-            'terms_of_service' => [
-                'type' => PlatformPolicy::TYPE_TERMS_OF_SERVICE,
-                'title' => 'Terms of Service',
-                'version' => '1.0',
-            ],
-            'privacy_policy' => [
-                'type' => PlatformPolicy::TYPE_PRIVACY_POLICY,
-                'title' => 'Privacy Policy',
-                'version' => '1.0',
-            ],
+            'terms_of_service' => ['type' => PlatformPolicy::TYPE_TERMS_OF_SERVICE, 'title' => 'Terms of Service', 'version' => '1.0'],
+            'privacy_policy' => ['type' => PlatformPolicy::TYPE_PRIVACY_POLICY, 'title' => 'Privacy Policy', 'version' => '1.0'],
             'return_refund_policy' => [
                 'type' => PlatformPolicy::TYPE_RETURN_REFUND,
                 'title' => 'Return, Refund & Replacement Policy',

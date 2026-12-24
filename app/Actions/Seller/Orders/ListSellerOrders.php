@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Actions\Seller\Orders;
-
 use App\Models\Order;
 use App\Models\OrderDelivery;
 use App\Models\User;
@@ -13,71 +11,32 @@ use App\Services\VehicleTypeResolver;
 use App\Support\OrderWorkflowHelper;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-
-class ListSellerOrders
-{
+class ListSellerOrders {
     private OrderLogisticsService $orderLogisticsService;
     private OrderPaymentReconciliationService $reconciliationService;
-
-    public function __construct(
-        OrderLogisticsService $orderLogisticsService,
-        OrderPaymentReconciliationService $reconciliationService
-    ) {
+    public function __construct(OrderLogisticsService $orderLogisticsService, OrderPaymentReconciliationService $reconciliationService) {
         $this->orderLogisticsService = $orderLogisticsService;
         $this->reconciliationService = $reconciliationService;
     }
-
-    /**
-     * Get paginated and filtered seller orders
-     *
-     * @param int $sellerId
-     * @param User|null $seller
-     * @param array $filters
-     * @return array
-     */
-    public function execute(int $sellerId, ?User $seller, array $filters): array
-    {
+    public function execute(int $sellerId, ?User $seller, array $filters): array {
         $this->reconciliationService->reconcilePendingOrdersForSeller($sellerId);
-
         $seller?->loadMissing('addresses');
         $hasB2BSupport = \App\Support\SchemaCapabilities::hasTable('order_items')
             && \App\Support\SchemaCapabilities::hasColumn('order_items', 'is_b2b_supply');
-
-        $query = Order::where('artisan_id', $sellerId)
-            ->with(array_filter([
-                'items.product.recipes.supply',
-                'user',
-                'processedBy:id,name',
-                'delivery.events',
-                'dispute',
-                $seller ? null : 'artisan',
-            ]));
-
+        $query = Order::where('artisan_id', $sellerId)->with(array_filter(['items.product.recipes.supply', 'user', 'processedBy:id,name', 'delivery.events', 'dispute', $seller ? null : 'artisan']));
         if ($hasB2BSupport) {
             if (isset($filters['type']) && $filters['type'] === 'b2b') {
                 $query->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')));
-            } else {
-                // Default to regular/retail orders only
-                $query->whereDoesntHave('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')));
-            }
+            } else { $query->whereDoesntHave('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true'))); }
         } elseif (isset($filters['type']) && $filters['type'] === 'b2b') {
             $query->whereRaw('1 = 0');
         }
-
         $like = DB::connection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'like';
-
         $applySearchFilter = function ($q) use ($filters, $like) {
-            if (empty($filters['search']) || !is_scalar($filters['search'])) {
-                return;
-            }
-
+            if (empty($filters['search']) || !is_scalar($filters['search'])) { return; }
             $search = trim((string) $filters['search']);
-            if ($search === '') {
-                return;
-            }
-
+            if ($search === '') { return; }
             $cleanSearch = preg_replace('/^ORD-/i', '', $search);
-
             $q->where(function ($sub) use ($search, $cleanSearch, $like) {
                 $sub->where('order_number', $like, "%{$search}%")
                     ->orWhere('order_number', $like, "%{$cleanSearch}%")
@@ -97,52 +56,23 @@ class ListSellerOrders
                     });
             });
         };
-
-        // 1. Search Filter
         $applySearchFilter($query);
-
-        // Date range filters
         $startDate = AccountingLedgerService::normalizeCalendarDate($filters['start_date'] ?? null);
         $endDate = AccountingLedgerService::normalizeCalendarDate($filters['end_date'] ?? null);
-
-        if ($startDate !== '') {
-            $query->whereDate('created_at', '>=', $startDate);
-        }
-        if ($endDate !== '') {
-            $query->whereDate('created_at', '<=', $endDate);
-        }
-
-        // Fetch tab counts for this artisan (with search and date filters applied, but status omitted)
+        if ($startDate !== '') { $query->whereDate('created_at', '>=', $startDate); }
+        if ($endDate !== '') { $query->whereDate('created_at', '<=', $endDate); }
         $countsQuery = Order::where('artisan_id', $sellerId);
-        if ($hasB2BSupport) {
-            $countsQuery->whereDoesntHave('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')));
-        }
-
+        if ($hasB2BSupport) { $countsQuery->whereDoesntHave('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true'))); }
         $applySearchFilter($countsQuery);
-
-        if ($startDate !== '') {
-            $countsQuery->whereDate('created_at', '>=', $startDate);
-        }
-        if ($endDate !== '') {
-            $countsQuery->whereDate('created_at', '<=', $endDate);
-        }
-
-        $statusRows = $countsQuery
-            ->select([
-                'status',
-                DB::raw('COUNT(*) as count'),
-                DB::raw("SUM(CASE WHEN order_type = '" . Order::TYPE_POS_WALKIN . "' THEN 1 ELSE 0 END) as walkin_count"),
-            ])
-            ->groupBy('status')
-            ->get();
-
+        if ($startDate !== '') { $countsQuery->whereDate('created_at', '>=', $startDate); }
+        if ($endDate !== '') { $countsQuery->whereDate('created_at', '<=', $endDate); }
+        $statusRows = $countsQuery->select(['status', DB::raw('COUNT(*) as count'), DB::raw("SUM(CASE WHEN order_type = '" . Order::TYPE_POS_WALKIN . "' THEN 1 ELSE 0 END) as walkin_count")])->groupBy('status')->get();
         $statusCounts = [];
         $walkInCount = 0;
         foreach ($statusRows as $row) {
             $statusCounts[$row->status] = (int) $row->count;
             $walkInCount += (int) ($row->walkin_count ?? 0);
         }
-
         $tabCounts = [
             'Pending' => $statusCounts['Pending'] ?? 0,
             'Accepted' => $statusCounts['Accepted'] ?? 0,
@@ -156,24 +86,16 @@ class ListSellerOrders
             'Cancelled' => ($statusCounts['Cancelled'] ?? 0) + ($statusCounts['Rejected'] ?? 0),
             'paymentHoldCount' => Order::where('artisan_id', $sellerId)
                 ->when($hasB2BSupport, fn($q) => $q->whereDoesntHave('items', fn($iq) => $iq->where('is_b2b_supply', DB::raw('true'))))
-                ->where('payment_method', '!=', 'COD')
-                ->where('payment_status', '!=', 'paid')
-                ->where('status', 'Accepted')
-                ->count(),
+                ->where('payment_method', '!=', 'COD')->where('payment_status', '!=', 'paid')->where('status', 'Accepted')->count(),
             'hasActiveCourierTracking' => Order::where('artisan_id', $sellerId)
                 ->when($hasB2BSupport, fn($q) => $q->whereDoesntHave('items', fn($iq) => $iq->where('is_b2b_supply', DB::raw('true'))))
                 ->where('shipping_method', 'Delivery')
                 ->whereHas('delivery', function ($q) {
                     $q->where(function ($sub) {
-                        $sub->whereNotNull('external_order_id')
-                            ->orWhere('provider', OrderDelivery::PROVIDER_IN_HOUSE);
-                    })
-                    ->whereNotIn(DB::raw('UPPER(status)'), ['COMPLETED', 'CANCELED', 'REJECTED', 'EXPIRED']);
-                })
-                ->exists(),
+                        $sub->whereNotNull('external_order_id')->orWhere('provider', OrderDelivery::PROVIDER_IN_HOUSE);
+                    })->whereNotIn(DB::raw('UPPER(status)'), ['COMPLETED', 'CANCELED', 'REJECTED', 'EXPIRED']);
+                })->exists(),
         ];
-
-        // 2. Status Filter (Tab based) - Skip status restriction when performing an active search query
         if ((empty($filters['search']) || !is_scalar($filters['search'])) && !empty($filters['status']) && is_scalar($filters['status']) && $filters['status'] !== 'All') {
             if ($filters['status'] === 'Cancelled') {
                 $query->whereIn('status', ['Cancelled', 'Rejected']);
@@ -183,48 +105,32 @@ class ListSellerOrders
                 $query->where('order_type', Order::TYPE_POS_WALKIN);
             } elseif ($filters['status'] === 'Returns') {
                 $query->where('status', 'Refund/Return');
-            } else {
-                $query->where('status', $filters['status']);
-            }
+            } else { $query->where('status', $filters['status']); }
         }
-
-        // 3. Payment Method Filter
         if (!empty($filters['payment_method']) && is_scalar($filters['payment_method']) && $filters['payment_method'] !== 'all') {
             $pm = strtolower((string) $filters['payment_method']);
             if ($pm === 'paymongo') {
                 $query->where(function ($oq) {
-                    $oq->whereNull('order_type')
-                        ->orWhere('order_type', '!=', Order::TYPE_POS_WALKIN);
+                    $oq->whereNull('order_type')->orWhere('order_type', '!=', Order::TYPE_POS_WALKIN);
                 })
                 ->whereNotIn('payment_method', ['POS Cash', 'POS GCash', 'POS Maya'])
                 ->where(function ($q) use ($like) {
-                    $q->where('payment_method', $like, '%paymongo%')
-                      ->orWhere('payment_method', $like, '%e-wallet%')
-                      ->orWhere('payment_method', $like, '%gcash%')
-                      ->orWhere('payment_method', $like, '%maya%');
+                    $q->where('payment_method', $like, '%paymongo%')->orWhere('payment_method', $like, '%e-wallet%')->orWhere('payment_method', $like, '%gcash%')->orWhere('payment_method', $like, '%maya%');
                 });
             } elseif ($pm === 'card') {
                 $query->where(function ($q) use ($like) {
-                    $q->where('payment_method', $like, '%card%')
-                      ->orWhere('payment_method', $like, '%credit%')
-                      ->orWhere('payment_method', $like, '%debit%');
+                    $q->where('payment_method', $like, '%card%')->orWhere('payment_method', $like, '%credit%')->orWhere('payment_method', $like, '%debit%');
                 });
             } elseif ($pm === 'manual') {
                 $query->where(function ($q) use ($like) {
-                    $q->where('payment_method', $like, '%manual%')
-                      ->orWhere('payment_method', $like, '%cod%')
-                      ->orWhere('payment_method', $like, '%bank%')
-                      ->orWhere('payment_method', 'POS Cash');
+                    $q->where('payment_method', $like, '%manual%')->orWhere('payment_method', $like, '%cod%')->orWhere('payment_method', $like, '%bank%')->orWhere('payment_method', 'POS Cash');
                 });
             } elseif ($pm === 'pos') {
                 $query->where(function ($q) {
-                    $q->where('order_type', Order::TYPE_POS_WALKIN)
-                      ->orWhereIn('payment_method', ['POS Cash', 'POS GCash', 'POS Maya']);
+                    $q->where('order_type', Order::TYPE_POS_WALKIN)->orWhereIn('payment_method', ['POS Cash', 'POS GCash', 'POS Maya']);
                 });
             }
         }
-
-        // 4. Fulfillment Type Filter
         if (!empty($filters['fulfillment_type']) && is_scalar($filters['fulfillment_type']) && $filters['fulfillment_type'] !== 'all') {
             $ft = strtolower((string) $filters['fulfillment_type']);
             if ($ft === 'lalamove') {
@@ -235,49 +141,35 @@ class ListSellerOrders
                 $query->where('shipping_method', 'Delivery');
             } elseif ($ft === 'pickup') {
                 $query->where(function ($q) {
-                    $q->where('shipping_method', 'Pick Up')
-                      ->orWhere('shipping_method', 'Pickup')
-                      ->orWhere('status', 'Ready for Pickup');
+                    $q->where('shipping_method', 'Pick Up')->orWhere('shipping_method', 'Pickup')->orWhere('status', 'Ready for Pickup');
                 });
             }
         }
-
-        // 5. Flagged / Disputed Filter
         if (!empty($filters['flagged']) && $filters['flagged'] === 'flagged') {
             $query->where(function ($q) {
-                $q->where('status', 'Refund/Return')
-                  ->orWhereHas('dispute');
+                $q->where('status', 'Refund/Return')->orWhereHas('dispute');
             });
         }
-
-        // 6. Quick Filter
         if (!empty($filters['quick_filter'])) {
             $qf = $filters['quick_filter'];
             if ($qf === 'urgent') {
                 $query->whereIn('status', ['Pending', 'Refund/Return']);
             } elseif ($qf === 'payment_hold') {
-                $query->where('payment_method', '!=', 'COD')
-                    ->where('payment_status', '!=', 'paid')
-                    ->where('status', 'Accepted');
+                $query->where('payment_method', '!=', 'COD')->where('payment_status', '!=', 'paid')->where('status', 'Accepted');
             } elseif ($qf === 'live_courier') {
                 $query->where('shipping_method', 'Delivery')
                     ->whereHas('delivery', function ($q) {
                         $q->where(function ($sub) {
-                            $sub->whereNotNull('external_order_id')
-                                ->orWhere('provider', OrderDelivery::PROVIDER_IN_HOUSE);
-                        })
-                        ->whereNotIn(DB::raw('UPPER(status)'), ['COMPLETED', 'CANCELED', 'REJECTED', 'EXPIRED']);
+                            $sub->whereNotNull('external_order_id')->orWhere('provider', OrderDelivery::PROVIDER_IN_HOUSE);
+                        })->whereNotIn(DB::raw('UPPER(status)'), ['COMPLETED', 'CANCELED', 'REJECTED', 'EXPIRED']);
                     });
             } elseif ($qf === 'returns') {
                 $query->where('status', 'Refund/Return');
             }
         }
-
         $query->orderBy('created_at', 'desc');
-
         $paginator = $query->paginate(15)->withQueryString();
         $this->orderLogisticsService->syncVisibleDeliveries($paginator->getCollection()->pluck('delivery')->filter());
-
         $sellerDefaultAddress = $seller?->getDefaultAddress();
         $sellerLat = $sellerDefaultAddress?->latitude !== null ? (float) $sellerDefaultAddress->latitude : null;
         $sellerLng = $sellerDefaultAddress?->longitude !== null ? (float) $sellerDefaultAddress->longitude : null;
@@ -288,14 +180,10 @@ class ListSellerOrders
                 $sellerLng = $sellerLng ?: (float) $cityCentroid['lng'];
             }
         }
-
         $paginator->through(function ($order) use ($seller, $sellerLat, $sellerLng) {
-            if ($seller && !$order->relationLoaded('artisan')) {
-                $order->setRelation('artisan', $seller);
-            }
+            if ($seller && !$order->relationLoaded('artisan')) { $order->setRelation('artisan', $seller); }
             $bookingRequirements = OrderWorkflowHelper::lalamoveBookingRequirements($order, $seller);
             $vehicleInfo = app(VehicleTypeResolver::class)->resolveForItems($order->items);
-
             return [
                 'id' => $order->order_number,
                 'db_id' => $order->id,
@@ -396,10 +284,6 @@ class ListSellerOrders
                 }),
             ];
         });
-
-        return [
-            'orders' => $paginator,
-            'tabCounts' => $tabCounts
-        ];
+        return ['orders' => $paginator, 'tabCounts' => $tabCounts];
     }
 }

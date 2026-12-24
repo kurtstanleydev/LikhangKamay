@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Services\HR;
-
 use App\Models\Employee;
 use App\Models\Order;
 use App\Models\OrderDelivery;
@@ -11,18 +9,8 @@ use App\Models\StockRequest;
 use App\Models\Supply;
 use App\Models\User;
 use Illuminate\Support\Carbon;
-
-class StaffHubPayloadService
-{
-    /**
-     * Build the role-specific Staff Dashboard hub payload, executing only the
-     * metric COUNT queries actually displayed for the staff member's variant and modules.
-     *
-     * @param  array<int, string>  $visibleModules
-     * @return array<string, mixed>
-     */
-    public function buildHubPayload(User $user, User $seller, array $visibleModules, int $unreadTeamMessages): array
-    {
+class StaffHubPayloadService {
+    public function buildHubPayload(User $user, User $seller, array $visibleModules, int $unreadTeamMessages): array {
         $presetKey = $user->staff_role_preset_key ?: 'custom';
         $variant = match ($presetKey) {
             'customer_support', 'custom' => 'crm',
@@ -31,16 +19,13 @@ class StaffHubPayloadService
             'shop_manager' => 'crm',
             default => $presetKey,
         };
-
         $variantOrder = $this->resolveVariantCardOrder($variant);
         $activeCards = array_values(array_filter(
             $variantOrder,
             fn (string $key) => $key === 'deliveries' || in_array($key, $visibleModules, true)
         ));
-
         $metrics = $this->resolveRequiredMetrics($user, $seller->id, $variant, $activeCards, $unreadTeamMessages);
         $variantMeta = $this->buildVariantMeta($user, $seller->id, $presetKey, $variant, $metrics);
-
         return [
             'variant' => $variant,
             'presetKey' => $presetKey,
@@ -52,12 +37,7 @@ class StaffHubPayloadService
             'cards' => $this->buildCards($activeCards, $metrics),
         ];
     }
-
-    /**
-     * @return array<int, string>
-     */
-    private function resolveVariantCardOrder(string $variant): array
-    {
+    private function resolveVariantCardOrder(string $variant): array {
         return match ($variant) {
             'hr' => ['hr', 'team_messages', 'accounting'],
             'accounting' => ['accounting', 'team_messages', 'orders'],
@@ -66,17 +46,8 @@ class StaffHubPayloadService
             default => ['orders', 'reviews', 'team_messages', 'products', 'analytics', 'hr', 'accounting', 'procurement', 'stock_requests'],
         };
     }
-
-    /**
-     * Query only the counters needed by the active variant header stats and visible cards.
-     *
-     * @param  array<int, string>  $activeCards
-     * @return array<string, int>
-     */
-    private function resolveRequiredMetrics(User $user, int $sellerId, string $variant, array $activeCards, int $unreadTeamMessages): array
-    {
+    private function resolveRequiredMetrics(User $user, int $sellerId, string $variant, array $activeCards, int $unreadTeamMessages): array {
         $hasCard = fn (string $key): bool => in_array($key, $activeCards, true);
-
         $needEmployees = $variant === 'hr' || $hasCard('hr');
         $needPayrolls = ($variant === 'hr' && $user->hasStaffCapability(User::CAP_VIEW_PAYROLL))
             || ($variant === 'accounting' && $user->hasStaffCapability(User::CAP_VIEW_PAYROLL))
@@ -88,64 +59,40 @@ class StaffHubPayloadService
         $needActiveReturns = $variant === 'crm' || $hasCard('analytics');
         $needReviews = $variant === 'crm' || $hasCard('reviews');
         $needDriverDeliveries = $variant === 'driver' || $hasCard('deliveries');
-
         $employeeCount = 0;
         $activeEmployees = 0;
         if ($needEmployees) {
-            $empAgg = Employee::where('user_id', $sellerId)
-                ->selectRaw("COUNT(*) as total_count, SUM(CASE WHEN status = 'Active' THEN 1 ELSE 0 END) as active_count")
-                ->first();
+            $empAgg = Employee::where('user_id', $sellerId)->selectRaw("COUNT(*) as total_count, SUM(CASE WHEN status = 'Active' THEN 1 ELSE 0 END) as active_count")->first();
             $employeeCount = (int) ($empAgg->total_count ?? 0);
             $activeEmployees = (int) ($empAgg->active_count ?? 0);
         }
-
         $pendingPayrolls = $needPayrolls
             ? Payroll::where('user_id', $sellerId)->where('status', 'Pending')->count()
             : 0;
-
         $pendingReleases = $needPendingReleases
             ? StockRequest::where('user_id', $sellerId)->where('status', StockRequest::STATUS_PENDING)->count()
             : 0;
-
         $inboundRequests = $needInboundRequests
-            ? StockRequest::where('user_id', $sellerId)
-                ->whereIn('status', [
-                    StockRequest::STATUS_ACCOUNTING_APPROVED,
-                    StockRequest::STATUS_ORDERED,
-                    StockRequest::STATUS_PARTIALLY_RECEIVED,
-                    StockRequest::STATUS_RECEIVED,
-                ])
-                ->count()
+            ? StockRequest::where('user_id', $sellerId)->whereIn('status', [StockRequest::STATUS_ACCOUNTING_APPROVED, StockRequest::STATUS_ORDERED, StockRequest::STATUS_PARTIALLY_RECEIVED, StockRequest::STATUS_RECEIVED])->count()
             : 0;
-
         $supplyCount = 0;
         $lowStockCount = 0;
         if ($needSupplies) {
-            $supAgg = Supply::where('user_id', $sellerId)
-                ->selectRaw('COUNT(*) as total_count, SUM(CASE WHEN quantity <= 5 THEN 1 ELSE 0 END) as low_count')
-                ->first();
+            $supAgg = Supply::where('user_id', $sellerId)->selectRaw('COUNT(*) as total_count, SUM(CASE WHEN quantity <= 5 THEN 1 ELSE 0 END) as low_count')->first();
             $supplyCount = (int) ($supAgg->total_count ?? 0);
             $lowStockCount = (int) ($supAgg->low_count ?? 0);
         }
-
         $ordersNeedingAttention = 0;
         $activeReturns = 0;
         if ($needOrdersAttention || $needActiveReturns) {
             $orderAgg = Order::where('artisan_id', $sellerId)
-                ->whereIn('status', ['Pending', 'Refund/Return'])
-                ->selectRaw("COUNT(*) as attention_count, SUM(CASE WHEN status = 'Refund/Return' THEN 1 ELSE 0 END) as returns_count")
-                ->first();
+                ->whereIn('status', ['Pending', 'Refund/Return'])->selectRaw("COUNT(*) as attention_count, SUM(CASE WHEN status = 'Refund/Return' THEN 1 ELSE 0 END) as returns_count")->first();
             $ordersNeedingAttention = (int) ($orderAgg->attention_count ?? 0);
             $activeReturns = (int) ($orderAgg->returns_count ?? 0);
         }
-
         $unresolvedReviews = $needReviews
-            ? Review::query()
-                ->whereNull('seller_reply')
-                ->whereHas('product', fn ($query) => $query->where('user_id', $sellerId))
-                ->count()
+            ? Review::query()->whereNull('seller_reply')->whereHas('product', fn ($query) => $query->where('user_id', $sellerId))->count()
             : 0;
-
         $driverDeliveriesToday = 0;
         if ($needDriverDeliveries) {
             $employeeId = $user->employee?->id ?? ($user->employee_id ?? null);
@@ -153,17 +100,12 @@ class StaffHubPayloadService
                 ->where('provider', OrderDelivery::PROVIDER_IN_HOUSE)
                 ->where(function ($q) use ($user, $employeeId) {
                     $q->where('driver_user_id', $user->id);
-                    if ($employeeId) {
-                        $q->orWhere('driver_employee_id', $employeeId);
-                    }
+                    if ($employeeId) { $q->orWhere('driver_employee_id', $employeeId); }
                 })
                 ->where(function ($q) {
-                    $q->whereDate('dispatched_at', Carbon::today())
-                        ->orWhereDate('delivered_at', Carbon::today());
-                })
-                ->count();
+                    $q->whereDate('dispatched_at', Carbon::today())->orWhereDate('delivered_at', Carbon::today());
+                })->count();
         }
-
         return [
             'employeeCount' => $employeeCount,
             'activeEmployees' => $activeEmployees,
@@ -179,13 +121,7 @@ class StaffHubPayloadService
             'driverDeliveriesToday' => $driverDeliveriesToday,
         ];
     }
-
-    /**
-     * @param  array<string, int>  $metrics
-     * @return array<string, mixed>
-     */
-    private function buildVariantMeta(User $user, int $sellerId, string $presetKey, string $variant, array $metrics): array
-    {
+    private function buildVariantMeta(User $user, int $sellerId, string $presetKey, string $variant, array $metrics): array {
         return match ($variant) {
             'driver' => [
                 'title' => 'Logistics Hub',
@@ -197,10 +133,7 @@ class StaffHubPayloadService
                     ['label' => 'Today Deliveries', 'value' => $metrics['driverDeliveriesToday'], 'tone' => 'emerald', 'routeName' => 'staff.deliveries'],
                     ['label' => 'Unread Team Messages', 'value' => $metrics['unreadTeamMessages'], 'tone' => 'sky', 'routeName' => 'team-messages.index'],
                 ],
-                'highlights' => [
-                    'Complete your quick face photo and store location check to start your shift.',
-                    'Once on duty, your local delivery dispatches will appear in your delivery console.',
-                ],
+                'highlights' => ['Complete your quick face photo and store location check to start your shift.', 'Once on duty, your local delivery dispatches will appear in your delivery console.'],
             ],
             'hr' => [
                 'title' => 'HR Hub',
@@ -216,10 +149,7 @@ class StaffHubPayloadService
                         : null,
                     ['label' => 'Unread Team Messages', 'value' => $metrics['unreadTeamMessages'], 'routeName' => 'team-messages.index'],
                 ])),
-                'highlights' => [
-                    'Keep employee records accurate and payroll drafts ready for accounting review.',
-                    'Use the team inbox to confirm staffing updates with the shop owner.',
-                ],
+                'highlights' => ['Keep employee records accurate and payroll drafts ready for accounting review.', 'Use the team inbox to confirm staffing updates with the shop owner.'],
             ],
             'accounting' => [
                 'title' => 'Accounting Hub',
@@ -237,10 +167,7 @@ class StaffHubPayloadService
                         ? ['label' => 'Completed Orders', 'value' => Order::where('artisan_id', $sellerId)->where('status', 'Completed')->count(), 'tone' => 'violet', 'routeName' => 'orders.index']
                         : null,
                 ])),
-                'highlights' => [
-                    'Prioritize stock-request releases and payroll approvals that unblock operations.',
-                    'Coordinate handoffs with HR and procurement without leaving the workspace.',
-                ],
+                'highlights' => ['Prioritize stock-request releases and payroll approvals that unblock operations.', 'Coordinate handoffs with HR and procurement without leaving the workspace.'],
             ],
             'procurement' => [
                 'title' => 'Procurement Hub',
@@ -254,10 +181,7 @@ class StaffHubPayloadService
                     ['label' => 'Inbound Requests', 'value' => $metrics['inboundRequests'], 'tone' => 'indigo', 'routeName' => 'procurement.index'],
                     ['label' => 'Unread Team Messages', 'value' => $metrics['unreadTeamMessages'], 'tone' => 'sky', 'routeName' => 'team-messages.index'],
                 ],
-                'highlights' => [
-                    'Monitor inventory pressure points before stockouts affect production.',
-                    'Track incoming stock requests from approval through receiving.',
-                ],
+                'highlights' => ['Monitor inventory pressure points before stockouts affect production.', 'Track incoming stock requests from approval through receiving.'],
             ],
             default => [
                 'title' => $presetKey === 'customer_support' ? 'Customer Support Hub' : 'Custom CRM Hub',
@@ -271,21 +195,11 @@ class StaffHubPayloadService
                     ['label' => 'Reviews Awaiting Reply', 'value' => $metrics['unresolvedReviews'], 'tone' => 'violet', 'routeName' => 'reviews.index'],
                     ['label' => 'Unread Team Messages', 'value' => $metrics['unreadTeamMessages'], 'tone' => 'emerald', 'routeName' => 'team-messages.index'],
                 ],
-                'highlights' => [
-                    'Stay on top of orders, replacements, and customer feedback without using the owner dashboard.',
-                    'Custom access only surfaces tools the shop owner explicitly granted to this staff account.',
-                ],
+                'highlights' => ['Stay on top of orders, replacements, and customer feedback without using the owner dashboard.', 'Custom access only surfaces tools the shop owner explicitly granted to this staff account.'],
             ],
         };
     }
-
-    /**
-     * @param  array<int, string>  $activeCards
-     * @param  array<string, int>  $metrics
-     * @return array<int, array<string, mixed>>
-     */
-    private function buildCards(array $activeCards, array $metrics): array
-    {
+    private function buildCards(array $activeCards, array $metrics): array {
         $catalog = [
             'hr' => [
                 'module' => 'hr',
@@ -378,7 +292,6 @@ class StaffHubPayloadService
                 'tone' => 'emerald',
             ],
         ];
-
         return array_values(array_filter(array_map(
             fn (string $key) => $catalog[$key] ?? null,
             $activeCards

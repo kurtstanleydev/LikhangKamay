@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Services\Accounting;
-
 use App\Models\Order;
 use App\Models\Payroll;
 use App\Models\PayrollItem;
@@ -10,43 +8,32 @@ use App\Models\User;
 use App\Support\SchemaCapabilities;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-
-class AccountingLedgerSerializer
-{
-    public function enrichAndSerialize($items, User $seller, float $currentBalance): array
-    {
+class AccountingLedgerSerializer {
+    public function enrichAndSerialize($items, User $seller, float $currentBalance): array {
         $items = collect($items);
         $stockRequestIds = $items->where('type', 'stock_request')->pluck('id');
         $payrollIds = $items->where('type', 'payroll')->pluck('id');
         $orderIds = $items->where('type', 'sale')->pluck('id');
         $payoutIds = $items->where('type', 'payout')->pluck('id');
-
         $hasRevisionsTable = SchemaCapabilities::hasTable('revision_requests');
-
         $stockRequestRelations = $hasRevisionsTable
             ? ['supply', 'requester:id,name,role', 'user:id,name,role', 'activeRevision.reviewer:id,name']
             : ['supply', 'requester:id,name,role', 'user:id,name,role'];
-
         $payrollRelations = $hasRevisionsTable
             ? ['items.employee', 'requester:id,name,role', 'user:id,name,role', 'activeRevision.reviewer:id,name']
             : ['items.employee', 'requester:id,name,role', 'user:id,name,role'];
-
         $stockRequests = $stockRequestIds->isEmpty()
             ? collect()
             : StockRequest::with($stockRequestRelations)->whereIn('id', $stockRequestIds)->get()->keyBy('id');
-
         $payrolls = $payrollIds->isEmpty()
             ? collect()
             : Payroll::with($payrollRelations)->whereIn('id', $payrollIds)->get()->keyBy('id');
-
         $orders = $orderIds->isEmpty()
             ? collect()
             : Order::whereIn('id', $orderIds)->get()->keyBy('id');
-
         $payouts = $payoutIds->isEmpty()
             ? collect()
             : DB::table('payouts')->whereIn('id', $payoutIds)->get()->keyBy('id');
-
         return $items->map(function ($item) use ($stockRequests, $payrolls, $orders, $payouts, $seller, $currentBalance) {
             return match ($item->type) {
                 'stock_request' => ($m = $stockRequests->get($item->id)) ? $this->serializeStockRequest($m, $currentBalance) : null,
@@ -57,14 +44,11 @@ class AccountingLedgerSerializer
             };
         })->filter()->values()->all();
     }
-
-    public function serializeStockRequest(StockRequest $request, float $currentBalance): array
-    {
+    public function serializeStockRequest(StockRequest $request, float $currentBalance): array {
         $request->loadMissing(['supply', 'requester', 'user']);
         $supply = $request->supply;
         $requester = $this->resolveRequester($request);
         $amount = (float) $request->total_cost;
-
         return [
             'id' => $request->id,
             'type' => 'procurement',
@@ -99,20 +83,14 @@ class AccountingLedgerSerializer
                 'available_capacity' => $supply ? (int) $supply->getAvailableCapacity() : 0,
                 'unit_cost' => (float) ($supply?->unit_cost ?? 0),
             ],
-            'fund_snapshot' => [
-                'available_balance' => $currentBalance,
-                'remaining_balance' => $currentBalance - $amount,
-            ],
+            'fund_snapshot' => ['available_balance' => $currentBalance, 'remaining_balance' => $currentBalance - $amount],
         ];
     }
-
-    public function serializePayroll(Payroll $payroll, User $seller, float $currentBalance): array
-    {
+    public function serializePayroll(Payroll $payroll, User $seller, float $currentBalance): array {
         $payroll->loadMissing(['items.employee', 'requester', 'user']);
         $workingDays = max((int) ($seller->payroll_working_days ?? 22), 1);
         $requester = $this->resolveRequester($payroll);
         $amount = (float) $payroll->total_amount;
-
         return [
             'id' => $payroll->id,
             'type' => 'payroll',
@@ -132,10 +110,7 @@ class AccountingLedgerSerializer
                 $payroll->submitted_at?->toIso8601String(),
                 $payroll->updated_at?->toIso8601String()
             ),
-            'fund_snapshot' => [
-                'available_balance' => $currentBalance,
-                'remaining_balance' => $currentBalance - $amount,
-            ],
+            'fund_snapshot' => ['available_balance' => $currentBalance, 'remaining_balance' => $currentBalance - $amount],
             'statutory_summary' => [
                 'gross_pay' => (float) $payroll->items->sum(fn ($i) => (float) ($i->gross_pay ?? $i->base_salary)),
                 'total_deductions' => (float) $payroll->items->sum('deductions'),
@@ -156,7 +131,6 @@ class AccountingLedgerSerializer
                 $absenceDeduction = round((float) $item->absences_days * $dailyRate, 2);
                 $undertimeDeduction = round((float) $item->undertime_hours * $hourlyRate, 2);
                 $totalDeductions = (float) ($item->deductions ?? ($absenceDeduction + $undertimeDeduction + $statutoryEe));
-
                 return [
                     'id' => $item->id,
                     'employee_name' => $item->employee?->name ?? "Employee #{$item->employee_id}",
@@ -185,9 +159,7 @@ class AccountingLedgerSerializer
             })->values()->all(),
         ];
     }
-
-    public function serializeOrder(Order $order): array
-    {
+    public function serializeOrder(Order $order): array {
         return [
             'id' => $order->id,
             'type' => 'sale',
@@ -198,10 +170,7 @@ class AccountingLedgerSerializer
             'created_at' => $order->created_at?->toIso8601String(),
             'updated_at' => $order->updated_at?->toIso8601String(),
             'amount' => (float) $order->seller_net_amount,
-            'requester' => [
-                'name' => $order->customer_name,
-                'role' => 'buyer',
-            ],
+            'requester' => ['name' => $order->customer_name, 'role' => 'buyer'],
             'financials' => [
                 'gross_sales' => (float) $order->merchandise_subtotal,
                 'shipping_fee' => (float) $order->shipping_fee_amount,
@@ -212,19 +181,12 @@ class AccountingLedgerSerializer
                 'payment_method' => $order->payment_method,
                 'order_type' => $order->order_type,
             ],
-            'activity' => [
-                'requested_at' => $order->created_at?->toIso8601String(),
-                'submitted_at' => $order->created_at?->toIso8601String(),
-                'last_reviewed_at' => $order->updated_at?->toIso8601String(),
-            ],
+            'activity' => ['requested_at' => $order->created_at?->toIso8601String(), 'submitted_at' => $order->created_at?->toIso8601String(), 'last_reviewed_at' => $order->updated_at?->toIso8601String()],
         ];
     }
-
-    public function serializePayout(object $payout): array
-    {
+    public function serializePayout(object $payout): array {
         $createdAtStr = $payout->created_at ? Carbon::parse($payout->created_at)->toIso8601String() : null;
         $updatedAtStr = $payout->updated_at ? Carbon::parse($payout->updated_at)->toIso8601String() : null;
-
         return [
             'id' => $payout->id,
             'type' => 'payout',
@@ -232,10 +194,7 @@ class AccountingLedgerSerializer
             'created_at' => $createdAtStr,
             'updated_at' => $updatedAtStr,
             'amount' => (float) $payout->amount,
-            'requester' => [
-                'name' => 'System Admin',
-                'role' => 'super_admin',
-            ],
+            'requester' => ['name' => 'System Admin', 'role' => 'super_admin'],
             'detail_name' => $payout->payout_method,
             'detail_category' => $payout->reference_number,
             'financials' => [
@@ -250,41 +209,17 @@ class AccountingLedgerSerializer
                 'account_number' => $payout->payout_account_number,
                 'reference_number' => $payout->reference_number,
             ],
-            'activity' => [
-                'requested_at' => $createdAtStr,
-                'submitted_at' => $createdAtStr,
-                'last_reviewed_at' => $updatedAtStr,
-            ],
+            'activity' => ['requested_at' => $createdAtStr, 'submitted_at' => $createdAtStr, 'last_reviewed_at' => $updatedAtStr],
         ];
     }
-
-    private function resolveRequester(object $record): ?User
-    {
-        return $record->requester ?? $record->user ?? null;
+    private function resolveRequester(object $record): ?User { return $record->requester ?? $record->user ?? null; }
+    private function serializeRequester(?User $requester): ?array {
+        if (!$requester) { return null; }
+        return ['id' => $requester->id, 'name' => $requester->name, 'role' => $requester->role];
     }
-
-    private function serializeRequester(?User $requester): ?array
-    {
-        if (!$requester) {
-            return null;
-        }
-
-        return [
-            'id' => $requester->id,
-            'name' => $requester->name,
-            'role' => $requester->role,
-        ];
-    }
-
-    private function buildActivitySummary(?string $status, ?string $createdAt, ?string $submittedAt, ?string $updatedAt): array
-    {
+    private function buildActivitySummary(?string $status, ?string $createdAt, ?string $submittedAt, ?string $updatedAt): array {
         $normalizedStatus = strtolower((string) $status);
         $isResolved = in_array($normalizedStatus, ['paid', 'completed', 'accounting_approved', 'ordered', 'received', 'partially_received', 'rejected'], true);
-
-        return [
-            'requested_at' => $createdAt,
-            'submitted_at' => $submittedAt,
-            'last_reviewed_at' => $isResolved ? $updatedAt : null,
-        ];
+        return ['requested_at' => $createdAt, 'submitted_at' => $submittedAt, 'last_reviewed_at' => $isResolved ? $updatedAt : null];
     }
 }

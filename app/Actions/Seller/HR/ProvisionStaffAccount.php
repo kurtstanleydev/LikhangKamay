@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Actions\Seller\HR;
-
 use App\Mail\StaffWelcomeInviteMail;
 use App\Models\Employee;
 use App\Models\OwnerApproval;
@@ -11,29 +9,16 @@ use App\Support\HRWorkflowHelper;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-
-class ProvisionStaffAccount
-{
-    /**
-     * Provision/Create a new employee and optional staff login account.
-     */
-    public function create(
-        array $validated,
-        array $supportedModules,
-        User $seller,
-        User $actor,
-        ?string $employeeId
-    ): array {
+class ProvisionStaffAccount {
+    public function create(array $validated, array $supportedModules, User $seller, User $actor, ?string $employeeId): array {
         $staffAccount = null;
         $employee = null;
         $sellerId = $seller->id;
-
         if (empty($employeeId)) {
             do {
                 $employeeId = 'EMP-' . rand(100000, 900000);
             } while (Employee::where('user_id', $sellerId)->where('employee_id', $employeeId)->exists());
         }
-
         DB::transaction(function () use (&$staffAccount, &$employee, $validated, $sellerId, $actor, $supportedModules, $employeeId) {
             $employee = Employee::create([
                 'user_id' => $sellerId,
@@ -64,17 +49,8 @@ class ProvisionStaffAccount
                 'join_date' => now(),
                 'status' => 'Active',
             ]);
-
-            if (!($validated['create_login_account'] ?? false)) {
-                return;
-            }
-
-            $modulePermissions = HRWorkflowHelper::normalizeRequestedModuleOverrides(
-                $validated['module_overrides'] ?? [],
-                $supportedModules,
-                $validated['staff_role_preset_key'],
-                $validated['staff_access_permission_level'] ?? null
-            );
+            if (!($validated['create_login_account'] ?? false)) { return; }
+            $modulePermissions = HRWorkflowHelper::normalizeRequestedModuleOverrides($validated['module_overrides'] ?? [], $supportedModules, $validated['staff_role_preset_key'], $validated['staff_access_permission_level'] ?? null);
             $modulePermissions = User::withWorkspaceAccessFlag($modulePermissions, true);
             $modulePermissions = User::withStaffUserLevelFlag($modulePermissions, $validated['staff_user_level'] ?? null);
             $modulePermissions = User::withStaffAccessPermissionLevelFlag(
@@ -85,7 +61,6 @@ class ProvisionStaffAccount
                 $modulePermissions,
                 data_get($modulePermissions, 'hr') === User::STAFF_ACCESS_PERMISSION_CAN_EDIT
             );
-
             $staffAccount = User::create([
                 'name' => $employee->name,
                 'email' => $validated['email'],
@@ -100,31 +75,10 @@ class ProvisionStaffAccount
                 'email_verified_at' => null,
             ]);
         });
-
-        if ($staffAccount && $staffAccount->email) {
-            $this->sendWelcomeEmail($staffAccount, $employee, $seller, $validated['default_password'] ?? null);
-        }
-
-        return [
-            'employee' => $employee,
-            'staffAccount' => $staffAccount,
-        ];
+        if ($staffAccount && $staffAccount->email) { $this->sendWelcomeEmail($staffAccount, $employee, $seller, $validated['default_password'] ?? null); }
+        return ['employee' => $employee, 'staffAccount' => $staffAccount];
     }
-
-    /**
-     * Update an employee's details and provision/manage their linked login account.
-     */
-    public function update(
-        Employee $employee,
-        array $validated,
-        array $supportedModules,
-        User $seller,
-        User $actor,
-        ?User $linkedLogin,
-        bool $shouldManageLoginSettings,
-        bool $wantsLoginAccount,
-        ?string $employeeId
-    ): array {
+    public function update(Employee $employee, array $validated, array $supportedModules, User $seller, User $actor, ?User $linkedLogin, bool $shouldManageLoginSettings, bool $wantsLoginAccount, ?string $employeeId): array {
         $sellerId = $seller->id;
         if ($employee->employee_id) {
             $employeeId = $employee->employee_id;
@@ -133,7 +87,6 @@ class ProvisionStaffAccount
                 $employeeId = 'EMP-' . rand(100000, 900000);
             } while (Employee::where('user_id', $sellerId)->where('employee_id', $employeeId)->exists());
         }
-
         $sendVerification = false;
         $createdLogin = false;
         $emailChanged = false;
@@ -142,25 +95,17 @@ class ProvisionStaffAccount
         $workspaceRestored = false;
         $auditAfter = null;
         $pendingRateApproval = null;
-
         $isStaffActor = $actor->isStaff() || $actor->id !== $seller->id;
         $submittedSalary = isset($validated['salary']) ? (float) $validated['salary'] : (float) $employee->salary;
         $salaryChanged = abs($submittedSalary - (float) $employee->salary) > 0.001;
-
         if ($isStaffActor && $salaryChanged) {
             $approvalService = app(OwnerApprovalService::class);
             $justification = $validated['justification'] ?? null ?: 'Staff salary adjustment requested';
             $effectiveDate = $validated['effective_date'] ?? null;
             $payload = $approvalService->buildStaffRatePayload($employee, $submittedSalary, $justification, $effectiveDate);
-
             $existingPending = OwnerApproval::query()
                 ->where('seller_id', $seller->id)
-                ->where('domain', OwnerApproval::DOMAIN_STAFF_RATE)
-                ->where('approvable_type', Employee::class)
-                ->where('approvable_id', $employee->id)
-                ->where('status', OwnerApproval::STATUS_PENDING)
-                ->first();
-
+                ->where('domain', OwnerApproval::DOMAIN_STAFF_RATE)->where('approvable_type', Employee::class)->where('approvable_id', $employee->id)->where('status', OwnerApproval::STATUS_PENDING)->first();
             if ($existingPending) {
                 $existingPending->update([
                     'requester_id' => $actor->id,
@@ -181,9 +126,7 @@ class ProvisionStaffAccount
                 );
             }
         }
-
         $salaryToSave = ($isStaffActor && $salaryChanged) ? $employee->salary : $validated['salary'];
-
         DB::transaction(function () use (
             $employee,
             &$linkedLogin,
@@ -229,7 +172,6 @@ class ProvisionStaffAccount
                 'standard_workday_hours' => isset($validated['standard_workday_hours']) && $validated['standard_workday_hours'] !== '' ? (float) $validated['standard_workday_hours'] : null,
                 'enforce_strict_shift_window' => isset($validated['enforce_strict_shift_window']) ? (bool) $validated['enforce_strict_shift_window'] : null,
             ]);
-
             if (!$shouldManageLoginSettings) {
                 if ($linkedLogin) {
                     $linkedLogin->update([
@@ -238,19 +180,10 @@ class ProvisionStaffAccount
                 }
                 return;
             }
-
             if (!$wantsLoginAccount) {
-                if (!$linkedLogin) {
-                    return;
-                }
+                if (!$linkedLogin) { return; }
             }
-
-            $modulePermissions = HRWorkflowHelper::normalizeRequestedModuleOverrides(
-                $validated['module_overrides'] ?? [],
-                $supportedModules,
-                $validated['staff_role_preset_key'],
-                $validated['staff_access_permission_level'] ?? null
-            );
+            $modulePermissions = HRWorkflowHelper::normalizeRequestedModuleOverrides($validated['module_overrides'] ?? [], $supportedModules, $validated['staff_role_preset_key'], $validated['staff_access_permission_level'] ?? null);
             $modulePermissions = User::withWorkspaceAccessFlag($modulePermissions, $wantsLoginAccount);
             $modulePermissions = User::withStaffUserLevelFlag($modulePermissions, $validated['staff_user_level'] ?? null);
             $modulePermissions = User::withStaffAccessPermissionLevelFlag(
@@ -261,29 +194,24 @@ class ProvisionStaffAccount
                 $modulePermissions,
                 data_get($modulePermissions, 'hr') === User::STAFF_ACCESS_PERMISSION_CAN_EDIT
             );
-
             if ($linkedLogin) {
                 $previousWorkspaceAccess = $linkedLogin->isWorkspaceAccessEnabled();
                 $emailChanged = $linkedLogin->email !== $validated['email'];
-
                 $updatePayload = [
                     'name' => trim($validated['name']),
                     'email' => $validated['email'],
                     'staff_role_preset_key' => $validated['staff_role_preset_key'],
                     'staff_module_permissions' => $modulePermissions,
                 ];
-
                 if ($emailChanged) {
                     $updatePayload['email_verified_at'] = null;
                     $sendVerification = true;
                 }
-
                 if (!empty($validated['default_password'])) {
                     $updatePayload['password'] = $validated['default_password'];
                     $updatePayload['must_change_password'] = true;
                     $passwordReset = true;
                 }
-
                 $linkedLogin->update($updatePayload);
                 $workspaceSuspended = $previousWorkspaceAccess && !$wantsLoginAccount;
                 $workspaceRestored = !$previousWorkspaceAccess && $wantsLoginAccount;
@@ -291,11 +219,7 @@ class ProvisionStaffAccount
                 $auditAfter = HRWorkflowHelper::buildStaffAccessSnapshot($linkedLogin);
                 return;
             }
-
-            if (!$wantsLoginAccount) {
-                return;
-            }
-
+            if (!$wantsLoginAccount) { return; }
             $linkedLogin = User::create([
                 'name' => $employee->name,
                 'email' => $validated['email'],
@@ -309,16 +233,11 @@ class ProvisionStaffAccount
                 'employee_id' => $employee->id,
                 'email_verified_at' => null,
             ]);
-
             $sendVerification = true;
             $createdLogin = true;
             $auditAfter = HRWorkflowHelper::buildStaffAccessSnapshot($linkedLogin);
         });
-
-        if ($createdLogin && $linkedLogin && $linkedLogin->email) {
-            $this->sendWelcomeEmail($linkedLogin, $employee, $seller, $validated['default_password'] ?? null);
-        }
-
+        if ($createdLogin && $linkedLogin && $linkedLogin->email) { $this->sendWelcomeEmail($linkedLogin, $employee, $seller, $validated['default_password'] ?? null); }
         return [
             'employee' => $employee,
             'linkedLogin' => $linkedLogin,
@@ -332,27 +251,16 @@ class ProvisionStaffAccount
             'pendingRateApproval' => $pendingRateApproval,
         ];
     }
-
-    /**
-     * Dispatch staff welcome credentials invite email safely across local & prod queues.
-     */
-    protected function sendWelcomeEmail(User $staffAccount, ?Employee $employee, User $seller, ?string $temporaryPassword): void
-    {
+    protected function sendWelcomeEmail(User $staffAccount, ?Employee $employee, User $seller, ?string $temporaryPassword): void {
         try {
             $shopName = $seller->shop_name ?? 'Artisan Studio';
             $mailer = Mail::to($staffAccount->email);
-
             if (app()->environment('production') && config('queue.default') !== 'sync') {
                 $mailer->queue(new StaffWelcomeInviteMail($staffAccount, $employee, $shopName, $temporaryPassword));
-            } else {
-                $mailer->send(new StaffWelcomeInviteMail($staffAccount, $employee, $shopName, $temporaryPassword));
-            }
+            } else { $mailer->send(new StaffWelcomeInviteMail($staffAccount, $employee, $shopName, $temporaryPassword)); }
         } catch (\Throwable $e) {
             report($e);
-            Log::error("Failed to send staff welcome invite email: {$e->getMessage()}", [
-                'staff_id' => $staffAccount->id,
-                'email' => $staffAccount->email,
-            ]);
+            Log::error("Failed to send staff welcome invite email: {$e->getMessage()}", ['staff_id' => $staffAccount->id, 'email' => $staffAccount->email]);
         }
     }
 }

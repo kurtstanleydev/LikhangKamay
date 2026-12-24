@@ -1,48 +1,26 @@
 <?php
-
 namespace App\Actions\Chat;
-
 use App\Models\Order;
 use App\Models\User;
 use App\Services\StorageUrl;
-
-class ResolveCurrentOrderContext
-{
-    public function execute(?User $actor, ?User $counterpart, bool $sellerPerspective): ?array
-    {
-        if (!$actor || !$counterpart || $counterpart->isAdmin() || $counterpart->isStaff()) {
-            return null;
-        }
-
-        $orderQuery = Order::query()
-            ->with('items')
-            ->whereNotIn('status', $this->terminalOrderStatuses());
-
+class ResolveCurrentOrderContext {
+    public function execute(?User $actor, ?User $counterpart, bool $sellerPerspective): ?array {
+        if (!$actor || !$counterpart || $counterpart->isAdmin() || $counterpart->isStaff()) { return null; }
+        $orderQuery = Order::query()->with('items')->whereNotIn('status', $this->terminalOrderStatuses());
         if ($sellerPerspective) {
             $sellerOwner = $actor->getEffectiveSeller();
             $sellerOwnerId = $sellerOwner ? $sellerOwner->id : $actor->id;
-
-            $orderQuery
-                ->where('artisan_id', $sellerOwnerId)
-                ->where('user_id', $counterpart->id);
-        } else {
-            $orderQuery
-                ->where('user_id', $actor->id)
-                ->where('artisan_id', $counterpart->id);
-        }
-
+            $orderQuery->where('artisan_id', $sellerOwnerId)->where('user_id', $counterpart->id);
+        } else { $orderQuery->where('user_id', $actor->id)->where('artisan_id', $counterpart->id); }
         $orders = $orderQuery->get()->sortBy(function($o) {
             return ($o->status === 'Pending' ? 0 : 1) . '_' . (9999999999 - ($o->created_at?->timestamp ?? 0));
         })->values();
-
         $mappedOrders = $orders->map(function ($order) use ($sellerPerspective, $actor) {
             $canRespond = $sellerPerspective
                 && $order->status === 'Pending'
                 && $actor->canAccessSellerModule('orders');
-
             $lineItemsCount = $order->items->count();
             $unitsCount = (int) $order->items->sum('quantity');
-
             return [
                 'orderNumber' => $order->order_number,
                 'dbId' => $order->id,
@@ -75,15 +53,10 @@ class ResolveCurrentOrderContext
                 })->values()->all(),
             ];
         })->values()->all();
-
-        if (empty($mappedOrders)) {
-            return null;
-        }
-
+        if (empty($mappedOrders)) { return null; }
         $primaryOrder = $mappedOrders[0];
         $activeOrdersCount = count($mappedOrders);
         $hasPending = $orders->contains(fn($o) => $o->status === 'Pending');
-
         return [
             ...$primaryOrder,
             'activeOrdersCount' => $activeOrdersCount,
@@ -96,17 +69,6 @@ class ResolveCurrentOrderContext
             'activeOrders' => $mappedOrders,
         ];
     }
-
-    /**
-     * @return array<int, string>
-     */
-    private function terminalOrderStatuses(): array
-    {
-        return ['Completed', 'Cancelled', 'Rejected', 'Refunded', 'Replaced'];
-    }
-
-    private function resolveProductImagePath(?string $path): string
-    {
-        return StorageUrl::url($path, '/images/placeholder.svg');
-    }
+    private function terminalOrderStatuses(): array { return ['Completed', 'Cancelled', 'Rejected', 'Refunded', 'Replaced']; }
+    private function resolveProductImagePath(?string $path): string { return StorageUrl::url($path, '/images/placeholder.svg'); }
 }

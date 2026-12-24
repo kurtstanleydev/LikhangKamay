@@ -1,26 +1,15 @@
 <?php
-
 namespace App\Mail;
-
 use App\Models\Order;
 use App\Services\EmailTemplateService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
-
-class ReviewReminder extends Mailable
-{
+class ReviewReminder extends Mailable {
     use Queueable, SerializesModels;
-
     public Order $order;
-
-    public function __construct(Order $order)
-    {
-        $this->order = $order;
-    }
-
-    public function build()
-    {
+    public function __construct(Order $order) { $this->order = $order; }
+    public function build() {
         return EmailTemplateService::apply(
             mailable: $this,
             slug: 'review_reminder',
@@ -31,10 +20,7 @@ class ReviewReminder extends Mailable
             ],
             fallbackSubject: 'How was your order from LikhangKamay?',
             fallbackView: 'emails.reviews.reminder',
-            fallbackData: [
-                'order' => $this->order,
-                'url' => url('/orders/' . $this->order->order_number),
-            ]
+            fallbackData: ['order' => $this->order, 'url' => url('/orders/' . $this->order->order_number)]
         );
     }
 }

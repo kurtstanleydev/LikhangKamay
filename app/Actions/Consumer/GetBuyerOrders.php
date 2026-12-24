@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Actions\Consumer;
-
 use App\Models\Order;
 use App\Models\User;
 use App\Models\Review;
@@ -11,101 +9,51 @@ use App\Services\OrderLogisticsService;
 use App\Services\StorageUrl;
 use App\Support\OrderWorkflowHelper;
 use Illuminate\Support\Collection;
-
-class GetBuyerOrders
-{
+class GetBuyerOrders {
     private PayMongoService $payMongoService;
     private OrderLogisticsService $orderLogisticsService;
     private OrderPaymentReconciliationService $reconciliationService;
-
-    public function __construct(
-        PayMongoService $payMongoService,
-        OrderLogisticsService $orderLogisticsService,
-        OrderPaymentReconciliationService $reconciliationService
-    ) {
+    public function __construct(PayMongoService $payMongoService, OrderLogisticsService $orderLogisticsService, OrderPaymentReconciliationService $reconciliationService) {
         $this->payMongoService = $payMongoService;
         $this->orderLogisticsService = $orderLogisticsService;
         $this->reconciliationService = $reconciliationService;
     }
-
-    /**
-     * Get buyer orders with reconciliation and serialization
-     *
-     * @param User $buyer
-     * @return Collection
-     */
-    public function execute(User $buyer): Collection
-    {
+    public function execute(User $buyer): Collection {
         $this->reconcilePendingOnlinePaymentsForUser($buyer);
-
-        $rawOrders = Order::where('user_id', $buyer->id)
-            ->with([
+        $rawOrders = Order::where('user_id', $buyer->id)->with([
                 'items',
                 'artisan:id,name,shop_name,city,barangay,street_address',
                 'artisan.addresses',
                 'delivery.driverEmployee.loginAccount',
                 'delivery.driverUser',
                 'dispute',
-            ])
-            ->latest()
-            ->get();
-
+            ])->latest()->get();
         $rawOrders->each(fn ($order) => $order->setRelation('user', $buyer));
-
         $this->orderLogisticsService->syncVisibleDeliveries($rawOrders->pluck('delivery')->filter());
         $reviewsByProduct = $this->getBuyerReviewsByProduct($buyer->id, $rawOrders);
         $defaultReturnWindowHours = app(\App\Services\PolicyService::class)->getReturnWindowHours();
-
         return $rawOrders->map(function ($order) use ($reviewsByProduct, $defaultReturnWindowHours) {
             return $this->serializeOrderForBuyer($order, $reviewsByProduct, $defaultReturnWindowHours);
         });
     }
-
-    private function reconcilePendingOnlinePaymentsForUser(User $user): void
-    {
-        $this->reconciliationService->reconcilePendingOrdersForBuyer($user);
+    private function reconcilePendingOnlinePaymentsForUser(User $user): void { $this->reconciliationService->reconcilePendingOrdersForBuyer($user); }
+    private function getBuyerReviewsByProduct(int $userId, Collection $orders): Collection {
+        $productIds = $orders->flatMap(fn ($order) => $order->items->pluck('product_id'))->filter()->unique()->values();
+        if ($productIds->isEmpty()) { return collect(); }
+        return Review::query()->where('user_id', $userId)->whereIn('product_id', $productIds)->get()->keyBy('product_id');
     }
-
-    private function getBuyerReviewsByProduct(int $userId, Collection $orders): Collection
-    {
-        $productIds = $orders
-            ->flatMap(fn ($order) => $order->items->pluck('product_id'))
-            ->filter()
-            ->unique()
-            ->values();
-
-        if ($productIds->isEmpty()) {
-            return collect();
-        }
-
-        return Review::query()
-            ->where('user_id', $userId)
-            ->whereIn('product_id', $productIds)
-            ->get()
-            ->keyBy('product_id');
-    }
-
-    private function serializeOrderForBuyer(Order $order, Collection $reviewsByProduct, int $defaultReturnWindowHours): array
-    {
+    private function serializeOrderForBuyer(Order $order, Collection $reviewsByProduct, int $defaultReturnWindowHours): array {
         $canReturn = false;
-        if ($order->status === 'Completed' && $order->warranty_expires_at) {
-            $canReturn = now()->lessThanOrEqualTo($order->warranty_expires_at);
-        }
-
+        if ($order->status === 'Completed' && $order->warranty_expires_at) { $canReturn = now()->lessThanOrEqualTo($order->warranty_expires_at); }
         $returnWindowHours = $defaultReturnWindowHours;
         if ($order->delivered_at && $order->warranty_expires_at && $order->warranty_expires_at->greaterThan($order->delivered_at)) {
             $diffHours = (int) round($order->delivered_at->diffInMinutes($order->warranty_expires_at) / 60);
-            if ($diffHours >= 1) {
-                $returnWindowHours = $diffHours;
-            }
+            if ($diffHours >= 1) { $returnWindowHours = $diffHours; }
         }
-
         $replacementInProgress = $order->replacement_started_at !== null && $order->replacement_resolved_at === null;
-
         $artisanAddress = $order->artisan?->getDefaultAddress();
         $artisanLat = $artisanAddress?->latitude !== null ? (float) $artisanAddress->latitude : null;
         $artisanLng = $artisanAddress?->longitude !== null ? (float) $artisanAddress->longitude : null;
-
         if ((!$artisanLat || !$artisanLng) && $order->artisan?->city) {
             $cityCentroid = \App\Support\CaviteAddress::getCityCoordinates($order->artisan->city);
             if ($cityCentroid) {
@@ -113,7 +61,6 @@ class GetBuyerOrders
                 $artisanLng = $artisanLng ?: (float) $cityCentroid['lng'];
             }
         }
-
         return [
             'id' => $order->id,
             'order_number' => $order->order_number,
@@ -196,7 +143,6 @@ class GetBuyerOrders
             'delivered_at' => $order->delivered_at?->format('M d, Y h:i A'),
             'items' => $order->items->map(function ($item) use ($reviewsByProduct) {
                 $existingReview = $reviewsByProduct->get($item->product_id);
-
                 return [
                     'id' => $item->id,
                     'product_id' => $item->product_id,
@@ -210,11 +156,7 @@ class GetBuyerOrders
                         'id' => $existingReview->id,
                         'rating' => $existingReview->rating,
                         'comment' => $existingReview->comment,
-                        'photos' => collect($existingReview->photos ?? [])
-                            ->map(fn ($photo) => StorageUrl::url($photo))
-                            ->filter()
-                            ->values()
-                            ->all(),
+                        'photos' => collect($existingReview->photos ?? [])->map(fn ($photo) => StorageUrl::url($photo))->filter()->values()->all(),
                         'can_manage_review' => true,
                     ] : null,
                 ];

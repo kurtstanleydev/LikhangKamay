@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Actions\Consumer;
-
 use App\Models\Order;
 use App\Models\PlatformPolicy;
 use App\Models\User;
@@ -14,57 +12,21 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-
-class RequestOrderReturn
-{
-    /**
-     * Request return/refund for an order
-     *
-     * @param string $id
-     * @param string $returnReason
-     * @param string|null $proofPath
-     * @param User $buyer
-     * @param array<int, UploadedFile|string> $proofPhotos
-     * @param array<string, mixed> $criteriaInput
-     * @param Request|null $request
-     * @return void
-     */
-    public function execute(
-        string $id,
-        string $returnReason,
-        ?string $proofPath,
-        User $buyer,
-        array $proofPhotos = [],
-        array $criteriaInput = [],
-        ?Request $request = null
-    ): void {
+class RequestOrderReturn {
+    public function execute(string $id, string $returnReason, ?string $proofPath, User $buyer, array $proofPhotos = [], array $criteriaInput = [], ?Request $request = null): void {
         $policyService = app(PolicyService::class);
         $photosForEvaluation = !empty($proofPhotos)
             ? array_values($proofPhotos)
             : ($proofPath ? [$proofPath] : []);
-
-        // 1. Pre-flight validation & policy criteria evaluation before external S3 upload
-        $precheckOrder = Order::where('id', $id)
-            ->where('user_id', $buyer->id)
-            ->firstOrFail();
-
-        $policyService->evaluateReturnCriteria(
-            $precheckOrder,
-            $criteriaInput,
-            $photosForEvaluation,
-            false
-        );
-
-        // 2. Store newly uploaded proof files outside DB::transaction() / lockForUpdate()
+        $precheckOrder = Order::where('id', $id)->where('user_id', $buyer->id)->firstOrFail();
+        $policyService->evaluateReturnCriteria($precheckOrder, $criteriaInput, $photosForEvaluation, false);
         $storedPaths = [];
         $uploadedPathsToCleanup = [];
         try {
             foreach ($photosForEvaluation as $item) {
                 if ($item instanceof UploadedFile) {
                     $path = $item->store('returns', 'public');
-                    if (!is_string($path) || $path === '') {
-                        throw new \RuntimeException('Failed to upload return proof photo. Please try again.');
-                    }
+                    if (!is_string($path) || $path === '') { throw new \RuntimeException('Failed to upload return proof photo. Please try again.'); }
                     $storedPaths[] = $path;
                     $uploadedPathsToCleanup[] = $path;
                 } elseif (is_string($item) && $item !== '') {
@@ -72,55 +34,22 @@ class RequestOrderReturn
                 }
             }
         } catch (\Throwable $uploadError) {
-            foreach ($uploadedPathsToCleanup as $uploadedPath) {
-                rescue(fn () => Storage::disk('public')->delete($uploadedPath), report: false);
-            }
+            foreach ($uploadedPathsToCleanup as $uploadedPath) { rescue(fn () => Storage::disk('public')->delete($uploadedPath), report: false); }
             throw $uploadError;
         }
-
         $primaryProofPath = $storedPaths[0] ?? $proofPath;
-
-        // 3. Atomic DB update inside transaction
         try {
-            [$order, $evaluation, $photoAngles] = DB::transaction(function () use (
-                $id,
-                $returnReason,
-                $primaryProofPath,
-                $storedPaths,
-                $buyer,
-                $criteriaInput,
-                $policyService
-            ) {
-                $order = Order::lockForUpdate()->where('id', $id)
-                    ->where('user_id', $buyer->id)
-                    ->firstOrFail();
-
-                $evaluation = $policyService->evaluateReturnCriteria(
-                    $order,
-                    $criteriaInput,
-                    $storedPaths,
-                    false
-                );
-
+            [$order, $evaluation, $photoAngles] = DB::transaction(function () use ($id, $returnReason, $primaryProofPath, $storedPaths, $buyer, $criteriaInput, $policyService) {
+                $order = Order::lockForUpdate()->where('id', $id)->where('user_id', $buyer->id)->firstOrFail();
+                $evaluation = $policyService->evaluateReturnCriteria($order, $criteriaInput, $storedPaths, false);
                 $photoAngles = $evaluation['photo_angles'] ?? [];
                 foreach ($storedPaths as $index => $path) {
-                    if (isset($photoAngles[$index])) {
-                        $photoAngles[$index]['path'] = $path;
-                    }
+                    if (isset($photoAngles[$index])) { $photoAngles[$index]['path'] = $path; }
                 }
-
-                $updateData = [
-                    'status' => 'Refund/Return',
-                    'return_reason' => $returnReason,
-                ];
-
-                if ($primaryProofPath) {
-                    $updateData['return_proof_image'] = $primaryProofPath;
-                }
-
+                $updateData = ['status' => 'Refund/Return', 'return_reason' => $returnReason];
+                if ($primaryProofPath) { $updateData['return_proof_image'] = $primaryProofPath; }
                 $order->update($updateData);
                 $order->refresh();
-
                 $this->recordOrderAuditEvent(
                     $order,
                     $buyer,
@@ -130,30 +59,20 @@ class RequestOrderReturn
                     summary: "{$order->order_number} was moved to return review.",
                     status: 'refund_return',
                     details: [
-                        'before' => [
-                            'status' => 'Completed',
-                        ],
-                        'after' => [
-                            'status' => $order->status,
-                            'return_reason' => $order->return_reason,
-                        ],
+                        'before' => ['status' => 'Completed'],
+                        'after' => ['status' => $order->status, 'return_reason' => $order->return_reason],
                         'lines' => array_values(array_filter([
                             $order->return_reason ? "Reason: {$order->return_reason}" : null,
                             $primaryProofPath ? 'Buyer submitted return proof image.' : null,
                         ])),
                     ],
                 );
-
                 return [$order, $evaluation, $photoAngles];
             });
         } catch (\Throwable $dbError) {
-            foreach ($uploadedPathsToCleanup as $uploadedPath) {
-                rescue(fn () => Storage::disk('public')->delete($uploadedPath), report: false);
-            }
+            foreach ($uploadedPathsToCleanup as $uploadedPath) { rescue(fn () => Storage::disk('public')->delete($uploadedPath), report: false); }
             throw $dbError;
         }
-
-        // 4. Record policy consent & dispatch notifications strictly after transaction commit
         $policyService->recordUserConsent(
             $buyer,
             PlatformPolicy::TYPE_RETURN_REFUND,
@@ -169,7 +88,6 @@ class RequestOrderReturn
             ],
             $evaluation['policy'] ?? null
         );
-
         $order->load('items');
         $seller = User::withTrashed()->find($order->artisan_id);
         if ($seller && $seller->email) {
@@ -181,17 +99,7 @@ class RequestOrderReturn
             );
         }
     }
-
-    private function recordOrderAuditEvent(
-        Order $order,
-        ?User $actor,
-        string $eventType,
-        string $severity,
-        string $title,
-        string $summary,
-        string $status,
-        array $details = [],
-    ): void {
+    private function recordOrderAuditEvent(Order $order, ?User $actor, string $eventType, string $severity, string $title, string $summary, string $status, array $details = []): void {
         SellerActivityLog::recordEvent([
             'seller_owner_id' => $order->artisan_id,
             'actor_user_id' => $actor?->id,

@@ -1,73 +1,39 @@
 <?php
-
 namespace App\Services\Chat;
-
 use App\Models\Message;
 use App\Models\User;
 use App\Models\Order;
 use App\Services\StorageUrl;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-
-class DirectMessageService
-{
-    public function getChatData(
-        User $actor,
-        int $userId,
-        ?int $activeChatId,
-        bool $sellerPerspective,
-        ?int $beforeId = null,
-        int $limit = 50,
-        bool $includeConversations = true
-    ): array {
-        // A. GET CONVERSATION LIST
+class DirectMessageService {
+    public function getChatData(User $actor, int $userId, ?int $activeChatId, bool $sellerPerspective, ?int $beforeId = null, int $limit = 50, bool $includeConversations = true): array {
         $conversations = collect();
-
         if ($includeConversations) {
             $contactIds = Message::where('sender_id', $userId)
-                ->orWhere('receiver_id', $userId)
-                ->selectRaw('CASE WHEN sender_id = ? THEN receiver_id ELSE sender_id END as contact_id', [$userId])
-                ->distinct()
-                ->pluck('contact_id');
-
-            $contacts = User::whereIn('id', $contactIds)
-                ->get()
-                ->filter(fn (User $user) => $this->canAccessConversationForPerspective($actor, $user, $sellerPerspective))
-                ->values();
-
+                ->orWhere('receiver_id', $userId)->selectRaw('CASE WHEN sender_id = ? THEN receiver_id ELSE sender_id END as contact_id', [$userId])->distinct()->pluck('contact_id');
+            $contacts = User::whereIn('id', $contactIds)->get()->filter(fn (User $user) => $this->canAccessConversationForPerspective($actor, $user, $sellerPerspective))->values();
             $contactIds = $contacts->pluck('id');
-
             if ($contactIds->isEmpty()) {
                 $latestMessagesQuery = collect();
                 $unreadCounts = collect();
             } else {
-                // Pre-fetch only the latest message for each contact to avoid loading the entire message history
                 $latestMessagesSubquery = Message::query()
                     ->selectRaw('MAX(id) as max_id')
                     ->where(function($q) use ($userId, $contactIds) {
                         $q->where('sender_id', $userId)->whereIn('receiver_id', $contactIds);
                     })->orWhere(function($q) use ($userId, $contactIds) {
                         $q->whereIn('sender_id', $contactIds)->where('receiver_id', $userId);
-                    })
-                    ->groupBy(DB::raw('CASE WHEN sender_id = ' . (int)$userId . ' THEN receiver_id ELSE sender_id END'));
-
+                    })->groupBy(DB::raw('CASE WHEN sender_id = ' . (int)$userId . ' THEN receiver_id ELSE sender_id END'));
                 $latestMessagesQuery = Message::whereIn('id', $latestMessagesSubquery)->get();
-
-                // Also pre-fetch unread counts
                 $unreadCounts = Message::whereIn('sender_id', $contactIds)
-                    ->where('receiver_id', $userId)
-                    ->where('is_read', \App\Casts\PostgresCompatibleBoolean::dbVal(false))
-                    ->selectRaw('sender_id, count(*) as count')
-                    ->groupBy('sender_id')
-                    ->pluck('count', 'sender_id');
+                    ->where('receiver_id', $userId)->where('is_read', \App\Casts\PostgresCompatibleBoolean::dbVal(false))->selectRaw('sender_id, count(*) as count')->groupBy('sender_id')->pluck('count', 'sender_id');
             }
-
             $conversations = $contacts->map(function($user) use ($userId, $latestMessagesQuery, $unreadCounts, $sellerPerspective) {
                 $lastMsg = $latestMessagesQuery->first(function($msg) use ($userId, $user) {
                     return ($msg->sender_id == $userId && $msg->receiver_id == $user->id) ||
                            ($msg->sender_id == $user->id && $msg->receiver_id == $userId);
                 });
-
                 return [
                     'id' => $user->id,
                     'name' => (!$sellerPerspective && $user->shop_name) ? $user->shop_name : $user->name,
@@ -77,8 +43,8 @@ class DirectMessageService
                     'initial' => substr($user->shop_name ?: $user->name, 0, 1),
                     'premium_tier' => $user->premium_tier,
                     'role' => $user->role,
-                    'lastMsg' => $lastMsg 
-                        ? ($lastMsg->message ?: ($lastMsg->attachment_type === 'image' ? 'Sent an image' : 'Sent an attachment')) 
+                    'lastMsg' => $lastMsg
+                        ? ($lastMsg->message ?: ($lastMsg->attachment_type === 'image' ? 'Sent an image' : 'Sent an attachment'))
                         : 'Start chatting',
                     'last_message_at' => $lastMsg?->created_at?->toIso8601String(),
                     'time' => $lastMsg ? $lastMsg->created_at->shortAbsoluteDiffForHumans() : '',
@@ -87,53 +53,33 @@ class DirectMessageService
                 ];
             });
         }
-
-        // B. GET ACTIVE MESSAGES (Paged with limit)
         $messages = [];
         $hasMore = false;
         $activeUser = null;
-
         if ($activeChatId) {
             $activeUser = User::find($activeChatId);
-
             if ($activeUser) {
                 $this->authorizeConversationCounterpart($actor, $activeUser, $sellerPerspective);
-                
-                // Automatically mark unread incoming messages from activeChatId to current user as read
                 $readUpdated = Message::where('sender_id', $activeChatId)
-                    ->where('receiver_id', $userId)
-                    ->where('is_read', \App\Casts\PostgresCompatibleBoolean::dbVal(false))
-                    ->update(['is_read' => \App\Casts\PostgresCompatibleBoolean::dbVal(true)]);
-
+                    ->where('receiver_id', $userId)->where('is_read', \App\Casts\PostgresCompatibleBoolean::dbVal(false))->update(['is_read' => \App\Casts\PostgresCompatibleBoolean::dbVal(true)]);
                 if ($readUpdated > 0) {
                     try {
                         broadcast(new \App\Events\MessageSeen($activeChatId, $userId))->toOthers();
                     } catch (\Throwable $e) {
-                        // Broadcast failure should never fail HTTP request
                     }
                 }
-
-                // Add online status to active user
                 $activeUser->is_online = Cache::has('user-is-online-' . $activeUser->id);
                 $activeUser->last_seen_at_iso = $activeUser->last_seen_at?->toIso8601String();
-                $activeUser->last_seen = $activeUser->last_seen_at 
-                    ? $activeUser->last_seen_at->diffForHumans() 
+                $activeUser->last_seen = $activeUser->last_seen_at
+                    ? $activeUser->last_seen_at->diffForHumans()
                     : 'Offline';
-                    
-                // Check if this specific user is typing TO the current user
                 $activeUser->is_typing = Cache::has("typing-{$activeChatId}-to-{$userId}");
-
-                // Fetch history with cursor pagination (LIMIT 50)
                 $query = Message::where(function($q) use ($userId, $activeChatId) {
                     $q->where('sender_id', $userId)->where('receiver_id', $activeChatId);
                 })->orWhere(function($q) use ($userId, $activeChatId) {
                     $q->where('sender_id', $activeChatId)->where('receiver_id', $userId);
                 });
-
-                if ($beforeId) {
-                    $query->where('id', '<', $beforeId);
-                }
-
+                if ($beforeId) { $query->where('id', '<', $beforeId); }
                 $rawMessages = $query->with('commission')->orderBy('id', 'desc')->limit($limit + 1)->get();
                 $hasMore = $rawMessages->count() > $limit;
                 $messages = $rawMessages->take($limit)->reverse()->values()->map(function($m) use ($userId) {
@@ -141,17 +87,9 @@ class DirectMessageService
                 });
             }
         }
-
-        return [
-            'conversations' => $conversations,
-            'activeMessages' => $messages,
-            'hasMore' => $hasMore,
-            'currentChatUser' => $activeUser,
-        ];
+        return ['conversations' => $conversations, 'activeMessages' => $messages, 'hasMore' => $hasMore, 'currentChatUser' => $activeUser];
     }
-
-    public function formatMessageItem(Message $m, int $userId): array
-    {
+    public function formatMessageItem(Message $m, int $userId): array {
         $commissionData = null;
         if ($m->commission) {
             $comm = $m->commission;
@@ -171,7 +109,6 @@ class DirectMessageService
                 'balance_paid_at' => $comm->balance_paid_at?->format('M d, Y h:i A'),
             ];
         }
-
         return [
             'id' => $m->id,
             'text' => $m->message,
@@ -185,187 +122,118 @@ class DirectMessageService
             'is_read' => $m->is_read
         ];
     }
-
-    public function loadOlderMessages(User $actor, int $userId, int $activeChatId, bool $sellerPerspective, int $beforeId, int $limit = 50): array
-    {
+    public function loadOlderMessages(User $actor, int $userId, int $activeChatId, bool $sellerPerspective, int $beforeId, int $limit = 50): array {
         $activeUser = User::findOrFail($activeChatId);
         $this->authorizeConversationCounterpart($actor, $activeUser, $sellerPerspective);
-
         $query = Message::where(function($q) use ($userId, $activeChatId) {
             $q->where('sender_id', $userId)->where('receiver_id', $activeChatId);
         })->orWhere(function($q) use ($userId, $activeChatId) {
             $q->where('sender_id', $activeChatId)->where('receiver_id', $userId);
         })->where('id', '<', $beforeId);
-
         $rawMessages = $query->with('commission')->orderBy('id', 'desc')->limit($limit + 1)->get();
         $hasMore = $rawMessages->count() > $limit;
         $messages = $rawMessages->take($limit)->reverse()->values()->map(function($m) use ($userId) {
             return $this->formatMessageItem($m, $userId);
         });
-
-        return [
-            'messages' => $messages,
-            'hasMore' => $hasMore,
-        ];
+        return ['messages' => $messages, 'hasMore' => $hasMore];
     }
-
-    public function authorizeChatActor(?User $actor, bool $sellerPerspective = false): void
-    {
+    public function authorizeChatActor(?User $actor, bool $sellerPerspective = false): void {
         abort_unless($actor !== null, 403, 'Authentication required.');
-
         if ($sellerPerspective) {
             abort_unless(
                 $this->isSellerWorkspaceChatActor($actor),
                 403,
                 'Unauthorized seller chat access.'
             );
-
             return;
         }
-
         abort_if($actor->isAdmin() || $actor->isStaff(), 403, 'Unauthorized chat access.');
     }
-
-    public function authorizeConversationCounterpart(User $actor, User $counterpart, bool $sellerPerspective): void
-    {
+    public function authorizeConversationCounterpart(User $actor, User $counterpart, bool $sellerPerspective): void {
         abort_unless(
             $this->canAccessConversationForPerspective($actor, $counterpart, $sellerPerspective),
             403,
             'Unauthorized chat recipient.'
         );
     }
-
-    public function authorizeSharedConversationCounterpart(User $actor, User $counterpart): void
-    {
+    public function authorizeSharedConversationCounterpart(User $actor, User $counterpart): void {
         $isAuthorized = $this->canAccessConversationForPerspective($actor, $counterpart, false)
             || $this->canAccessConversationForPerspective($actor, $counterpart, true);
-
         abort_unless($isAuthorized, 403, 'Unauthorized chat recipient.');
     }
-
-    public function isSupportedConversationUser(User $user): bool
-    {
-        return !$user->isAdmin() && !$user->isStaff();
-    }
-
-    public function canAccessConversationForPerspective(User $actor, User $counterpart, bool $sellerPerspective): bool
-    {
+    public function isSupportedConversationUser(User $user): bool { return !$user->isAdmin() && !$user->isStaff(); }
+    public function canAccessConversationForPerspective(User $actor, User $counterpart, bool $sellerPerspective): bool {
         if (
             $actor->id === $counterpart->id
             || !$this->isSupportedConversationUser($counterpart)
         ) {
             return false;
         }
-
         if ($counterpart->banned_at !== null) {
             $sellerId = $counterpart->isArtisan() ? $counterpart->id : $this->resolveConversationUserId($actor, $sellerPerspective);
             $buyerId = $counterpart->isArtisan() ? $actor->id : $counterpart->id;
-
-            if (!$this->hasActiveOrderRelationship($sellerId, $buyerId)) {
-                return false;
-            }
+            if (!$this->hasActiveOrderRelationship($sellerId, $buyerId)) { return false; }
         }
-
-        if ($actor->id === $counterpart->id) {
-            return false;
-        }
-
+        if ($actor->id === $counterpart->id) { return false; }
         if ($sellerPerspective) {
             $sellerOwner = $actor->getEffectiveSeller();
             $sellerUserId = $sellerOwner ? $sellerOwner->id : $actor->id;
-
             return $counterpart->isArtisan()
                 || $this->hasOrderRelationship($sellerUserId, $counterpart->id)
                 || $this->hasExistingConversation($sellerUserId, $counterpart->id);
         }
-
-        // Buyer / Consumer Perspective
-        if ($actor->isArtisan() && $counterpart->isArtisan()) {
-            return true;
-        }
-
+        if ($actor->isArtisan() && $counterpart->isArtisan()) { return true; }
         return $counterpart->isArtisan()
             && ($this->hasOrderRelationship($actor->id, $counterpart->id)
                 || $this->hasExistingConversation($actor->id, $counterpart->id));
     }
-
-    public function isSellerWorkspaceChatActor(?User $actor): bool
-    {
-        if (!$actor || !$actor->canAccessSellerModule('messages')) {
-            return false;
-        }
-
-        if ($actor->isArtisan()) {
-            return $actor->canAccessSellerOwnerRoutes();
-        }
-
+    public function isSellerWorkspaceChatActor(?User $actor): bool {
+        if (!$actor || !$actor->canAccessSellerModule('messages')) { return false; }
+        if ($actor->isArtisan()) { return $actor->canAccessSellerOwnerRoutes(); }
         return $actor->isStaff() && $actor->canAccessSellerWorkspace();
     }
-
-    public function resolveConversationUserId(User $actor, bool $sellerPerspective): int
-    {
+    public function resolveConversationUserId(User $actor, bool $sellerPerspective): int {
         if ($sellerPerspective) {
             $sellerOwner = $actor->getEffectiveSeller();
             return $sellerOwner ? $sellerOwner->id : $actor->id;
         }
         return $actor->id;
     }
-
-    public function ensureSellerMessagingWritable(User $actor, bool $sellerPerspective): void
-    {
-        if (!$sellerPerspective) {
-            return;
-        }
-
+    public function ensureSellerMessagingWritable(User $actor, bool $sellerPerspective): void {
+        if (!$sellerPerspective) { return; }
         abort_unless(
             $actor->canEditSellerModule('messages'),
             403,
             'This capability is read-only for your account.'
         );
     }
-
-    public function hasExistingConversation(int $firstUserId, int $secondUserId): bool
-    {
+    public function hasExistingConversation(int $firstUserId, int $secondUserId): bool {
         return Message::query()
             ->where(function ($query) use ($firstUserId, $secondUserId) {
-                $query->where('sender_id', $firstUserId)
-                    ->where('receiver_id', $secondUserId);
+                $query->where('sender_id', $firstUserId)->where('receiver_id', $secondUserId);
             })
             ->orWhere(function ($query) use ($firstUserId, $secondUserId) {
-                $query->where('sender_id', $secondUserId)
-                    ->where('receiver_id', $firstUserId);
-            })
-            ->exists();
+                $query->where('sender_id', $secondUserId)->where('receiver_id', $firstUserId);
+            })->exists();
     }
-
-    public function hasOrderRelationship(int $firstUserId, int $secondUserId): bool
-    {
+    public function hasOrderRelationship(int $firstUserId, int $secondUserId): bool {
         return Order::query()
             ->where(function ($query) use ($firstUserId, $secondUserId) {
                 $query->where(function ($q) use ($firstUserId, $secondUserId) {
-                    $q->where('artisan_id', $firstUserId)
-                      ->where('user_id', $secondUserId);
+                    $q->where('artisan_id', $firstUserId)->where('user_id', $secondUserId);
                 })->orWhere(function ($q) use ($firstUserId, $secondUserId) {
-                    $q->where('artisan_id', $secondUserId)
-                      ->where('user_id', $firstUserId);
+                    $q->where('artisan_id', $secondUserId)->where('user_id', $firstUserId);
                 });
-            })
-            ->exists();
+            })->exists();
     }
-
-    public function hasActiveOrderRelationship(int $firstUserId, int $secondUserId): bool
-    {
+    public function hasActiveOrderRelationship(int $firstUserId, int $secondUserId): bool {
         return Order::query()
             ->where(function ($query) use ($firstUserId, $secondUserId) {
                 $query->where(function ($q) use ($firstUserId, $secondUserId) {
-                    $q->where('artisan_id', $firstUserId)
-                      ->where('user_id', $secondUserId);
+                    $q->where('artisan_id', $firstUserId)->where('user_id', $secondUserId);
                 })->orWhere(function ($q) use ($firstUserId, $secondUserId) {
-                    $q->where('artisan_id', $secondUserId)
-                      ->where('user_id', $firstUserId);
+                    $q->where('artisan_id', $secondUserId)->where('user_id', $firstUserId);
                 });
-            })
-            ->whereIn('status', ['Pending', 'Accepted', 'Processing', 'Shipped', 'Ready for Pickup', 'Delivered'])
-            ->exists();
+            })->whereIn('status', ['Pending', 'Accepted', 'Processing', 'Shipped', 'Ready for Pickup', 'Delivered'])->exists();
     }
 }

@@ -1,20 +1,13 @@
 <?php
-
 namespace App\Console\Commands;
-
 use App\Jobs\SyncOrderDeliveryJob;
 use App\Models\OrderDelivery;
 use Illuminate\Console\Command;
-
-class SyncLalamoveDeliveries extends Command
-{
+class SyncLalamoveDeliveries extends Command {
     protected $signature = 'orders:sync-lalamove';
     protected $description = 'Poll Lalamove deliveries in case webhooks were missed.';
-
-    public function handle(): int
-    {
+    public function handle(): int {
         $count = 0;
-
         OrderDelivery::query()
             ->where('provider', OrderDelivery::PROVIDER_LALAMOVE)
             ->whereNull('auto_cancelled_at')
@@ -26,9 +19,7 @@ class SyncLalamoveDeliveries extends Command
                     $count++;
                 }
             });
-
         $this->info("Requested reconciliation for {$count} Lalamove delivery record(s).");
-
         return self::SUCCESS;
     }
 }

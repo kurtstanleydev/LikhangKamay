@@ -1,140 +1,43 @@
 <?php
-
 namespace App\Http\Middleware;
-
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-
-class EnsureStaffSecurityGate
-{
-    /**
-     * Routes a staff account can access before verification is completed.
-     *
-     * @var array<int, string>
-     */
+class EnsureStaffSecurityGate {
     protected array $verificationRoutes = [
-        'verification.notice',
-        'verification.code',
-        'verification.send',
-        'staff.attendance.resume-prompt',
-        'staff.attendance.resume',
-        'staff.attendance.otp',
-        'staff.attendance.break',
-        'staff.attendance.heartbeat',
-        'staff.logout.direct',
-        'logout',
+        'verification.notice', 'verification.code', 'verification.send', 'staff.attendance.resume-prompt', 'staff.attendance.resume',
+        'staff.attendance.otp', 'staff.attendance.break', 'staff.attendance.heartbeat', 'staff.logout.direct', 'logout',
     ];
-
-    /**
-     * Routes a verified staff account can access while changing the default password.
-     *
-     * @var array<int, string>
-     */
     protected array $passwordChangeRoutes = [
-        'staff.password.edit',
-        'staff.password.update',
-        'staff.attendance.resume-prompt',
-        'staff.attendance.resume',
-        'staff.attendance.otp',
-        'staff.attendance.break',
-        'staff.attendance.heartbeat',
-        'staff.logout.direct',
-        'logout',
+        'staff.password.edit', 'staff.password.update', 'staff.attendance.resume-prompt', 'staff.attendance.resume', 'staff.attendance.otp',
+        'staff.attendance.break', 'staff.attendance.heartbeat', 'staff.logout.direct', 'logout',
     ];
-
-    /**
-     * Routes a fully-initialized staff account can access in Phase 1.
-     *
-     * @var array<int, string>
-     */
     protected array $holdingRoutes = [
-        'staff.home',
-        'staff.subscription.locked',
-        'staff.attendance.resume-prompt',
-        'staff.attendance.resume',
-        'staff.attendance.otp',
-        'staff.attendance.break',
-        'staff.attendance.heartbeat',
-        'staff.logout.direct',
-        'staff.logout.confirm',
-        'staff.logout',
-        'logout',
+        'staff.home', 'staff.subscription.locked', 'staff.attendance.resume-prompt', 'staff.attendance.resume', 'staff.attendance.otp',
+        'staff.attendance.break', 'staff.attendance.heartbeat', 'staff.logout.direct', 'staff.logout.confirm', 'staff.logout', 'logout',
     ];
-
-    /**
-     * Protected route prefixes staff can access after security setup is complete.
-     *
-     * @var array<int, string>
-     */
     protected array $completedRoutePrefixes = [
-        'staff.dashboard',
-        'staff.subscription.locked',
-        'staff.deliveries',
-        'deliveries.',
-        'team-messages.',
-        'profile.',
-        'notifications.',
-        'chat.',
-        'orders.',
-        'analytics.',
-        'products.',
-        'discounts.',
-        'vouchers.',
-        '3d.',
-        'shop.settings',
-        'reviews.',
-        'hr.',
-        'procurement.',
-        'supplies.',
-        'stock-requests.',
-        'accounting.',
-        'audit-log.',
-        'seller.approvals.',
-        'seller.pos.',
-        'api.global-search',
+        'staff.dashboard', 'staff.subscription.locked', 'staff.deliveries', 'deliveries.', 'team-messages.', 'profile.', 'notifications.',
+        'chat.', 'orders.', 'analytics.', 'products.', 'discounts.', 'vouchers.', '3d.', 'shop.settings', 'reviews.', 'hr.', 'procurement.',
+        'supplies.', 'stock-requests.', 'accounting.', 'audit-log.', 'seller.approvals.', 'seller.pos.', 'api.global-search',
     ];
-
-    public function handle(Request $request, Closure $next): Response
-    {
-        /** @var \App\Models\User|null $user */
+    public function handle(Request $request, Closure $next): Response {
         $user = $request->user();
-
-        if (!$user || !$user->isStaff()) {
-            return $next($request);
-        }
-
+        if (!$user || !$user->isStaff()) { return $next($request); }
         $routeName = $request->route()?->getName();
-
         if (!$user->hasVerifiedEmail()) {
-            if (in_array($routeName, $this->verificationRoutes, true)) {
-                return $next($request);
-            }
-
+            if (in_array($routeName, $this->verificationRoutes, true)) { return $next($request); }
             return redirect()->route('verification.notice');
         }
-
         if ($user->requiresStaffPasswordChange()) {
-            if (in_array($routeName, $this->passwordChangeRoutes, true)) {
-                return $next($request);
-            }
-
+            if (in_array($routeName, $this->passwordChangeRoutes, true)) { return $next($request); }
             return redirect()->route('staff.password.edit');
         }
-
-        if ($this->isCompletedRouteAllowed($routeName)) {
-            return $next($request);
-        }
-
+        if ($this->isCompletedRouteAllowed($routeName)) { return $next($request); }
         return redirect()->route('staff.home');
     }
-
-    protected function isCompletedRouteAllowed(?string $routeName): bool
-    {
-        if (!$routeName) {
-            return false;
-        }
-
+    protected function isCompletedRouteAllowed(?string $routeName): bool {
+        if (!$routeName) { return false; }
         if (
             $routeName === 'dashboard'
             || $routeName === 'staff.dashboard'
@@ -142,13 +45,9 @@ class EnsureStaffSecurityGate
         ) {
             return true;
         }
-
         foreach ($this->completedRoutePrefixes as $prefix) {
-            if (str_starts_with($routeName, $prefix)) {
-                return true;
-            }
+            if (str_starts_with($routeName, $prefix)) { return true; }
         }
-
         return false;
     }
 }

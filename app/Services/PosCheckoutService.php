@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Services;
-
 use App\Casts\PostgresCompatibleBoolean;
 use App\Models\Discount;
 use App\Models\Order;
@@ -18,135 +16,64 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-
-class PosCheckoutService
-{
-    public function __construct(
-        private readonly OrderFinanceService $orderFinanceService,
-        private readonly BOMDeductionService $bomDeductionService
-    ) {
+class PosCheckoutService {
+    public function __construct(private readonly OrderFinanceService $orderFinanceService, private readonly BOMDeductionService $bomDeductionService) {
     }
-
-    /**
-     * Execute an atomic walk-in POS sale: lock retail products, verify stock,
-     * compute BIR VAT ledger columns, create Completed/Paid order, and deduct composite BOM supplies.
-     *
-     * @param  array{
-     *     items: array<int, array{product_id: int, quantity: int}>,
-     *     payment_method: string,
-     *     cash_tendered?: float|int|string|null,
-     *     payment_reference?: string|null,
-     *     customer_name?: string|null
-     * }  $payload
-     */
-    public function checkout(User $actor, User $sellerOwner, array $payload, array $auditContext = []): Order
-    {
+    public function checkout(User $actor, User $sellerOwner, array $payload, array $auditContext = []): Order {
         $requestedQuantities = $this->normalizeRequestedQuantities($payload['items'] ?? []);
-        if (empty($requestedQuantities)) {
-            throw ValidationException::withMessages([
-                'items' => 'Select at least one retail item before completing a walk-in sale.',
-            ]);
-        }
-
+        if (empty($requestedQuantities)) { throw ValidationException::withMessages(['items' => 'Select at least one retail item before completing a walk-in sale.']); }
         $terminalContext = $this->resolveTerminalContext($actor, $sellerOwner, $auditContext, true);
         $lowStockNotifications = [];
-
-        /** @var Order $createdOrder */
-        $createdOrder = DB::transaction(function () use (
-            $actor,
-            $sellerOwner,
-            $payload,
-            $requestedQuantities,
-            $terminalContext,
-            &$lowStockNotifications
-        ) {
+        $createdOrder = DB::transaction(function () use ($actor, $sellerOwner, $payload, $requestedQuantities, $terminalContext, &$lowStockNotifications) {
             $productIds = array_keys($requestedQuantities);
             sort($productIds);
-
             $lockedProducts = Product::query()
                 ->with(['supply', 'recipes.supply.product', 'discounts'])
                 ->where('user_id', $sellerOwner->id)
-                ->where('status', 'Active')
-                ->where('is_b2b_supply', PostgresCompatibleBoolean::dbVal(false))
-                ->whereIn('id', $productIds)
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
-
+                ->where('status', 'Active')->where('is_b2b_supply', PostgresCompatibleBoolean::dbVal(false))->whereIn('id', $productIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $merchandiseSubtotal = 0.0;
             $preparedLines = [];
             $touchedDiscountIds = [];
-
-            // Batch-lock all candidate discounts in a single deterministic query to avoid per-item locks in loop
-            $candidateDiscountIds = $lockedProducts
-                ->flatMap(fn (Product $p) => $p->discounts->pluck('id'))
-                ->filter()
-                ->map(fn ($id) => (int) $id)
-                ->unique()
-                ->sort()
-                ->values()
-                ->all();
-
+            $candidateDiscountIds = $lockedProducts->flatMap(fn (Product $p) => $p->discounts->pluck('id'))->filter()->map(fn ($id) => (int) $id)->unique()->sort()->values()->all();
             $lockedDiscounts = !empty($candidateDiscountIds)
-                ? Discount::query()
-                    ->whereIn('id', $candidateDiscountIds)
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->get()
-                    ->keyBy('id')
+                ? Discount::query()->whereIn('id', $candidateDiscountIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id')
                 : collect();
-
             foreach ($productIds as $productId) {
                 $qty = $requestedQuantities[$productId];
-                /** @var Product|null $product */
                 $product = $lockedProducts->get($productId);
-
-                if (!$product) {
-                    throw ValidationException::withMessages([
-                        'items' => 'One or more selected products are unavailable for studio walk-in sale.',
-                    ]);
-                }
-
+                if (!$product) { throw ValidationException::withMessages(['items' => 'One or more selected products are unavailable for studio walk-in sale.']); }
                 if ((int) $product->stock < $qty) {
                     throw ValidationException::withMessages([
                         'items' => "Insufficient stock for {$product->name}. Requested {$qty}, available {$product->stock}.",
                     ]);
                 }
-
                 if (!empty($touchedDiscountIds) && $product->discounts->pluck('id')->intersect($touchedDiscountIds)->isNotEmpty()) {
                     $product->setRelation(
                         'discounts',
                         $product->discounts->map(fn ($d) => $lockedDiscounts->get($d->id) ?? $d)
                     );
                 }
-
                 $discountInfo = $product->discount_info;
                 $regularPrice = round((float) $product->price, 2);
                 $discountedPrice = $discountInfo ? round((float) $discountInfo['discounted_price'], 2) : $regularPrice;
                 $maxLimit = ($discountInfo && isset($discountInfo['max_purchase_limit']) && (int) $discountInfo['max_purchase_limit'] > 0)
                     ? (int) $discountInfo['max_purchase_limit']
                     : null;
-
                 $promoQty = 0;
                 $regularQty = $qty;
                 $appliedDiscountId = null;
-
                 if ($discountInfo && $discountedPrice < $regularPrice && !empty($discountInfo['id'])) {
                     $lockedDiscount = $lockedDiscounts->get((int) $discountInfo['id']);
-
                     if ($lockedDiscount && $lockedDiscount->is_currently_active) {
                         $discountedPrice = round((float) $lockedDiscount->calculateDiscountedPrice($regularPrice), 2);
                         $maxLimit = ($lockedDiscount->max_purchase_limit && (int) $lockedDiscount->max_purchase_limit > 0)
                             ? (int) $lockedDiscount->max_purchase_limit
                             : null;
-
                         $candidatePromoQty = $maxLimit !== null ? min($qty, $maxLimit) : $qty;
                         if ($lockedDiscount->promo_stock !== null) {
                             $remainingPromoStock = max(0, (int) $lockedDiscount->promo_stock - (int) ($lockedDiscount->promo_sold ?? 0));
                             $candidatePromoQty = min($candidatePromoQty, $remainingPromoStock);
                         }
-
                         if ($discountedPrice < $regularPrice && $candidatePromoQty > 0) {
                             $promoQty = $candidatePromoQty;
                             $regularQty = $qty - $promoQty;
@@ -156,21 +83,12 @@ class PosCheckoutService
                         }
                     }
                 }
-
                 $lineTotal = round(($promoQty * $discountedPrice) + ($regularQty * $regularPrice), 2);
                 $merchandiseSubtotal += $lineTotal;
-
                 $product->decrement('stock', $qty);
                 $product->increment('sold', $qty);
-
-                if ($product->track_as_supply && $product->supply) {
-                    $product->supply->update(['quantity' => (int) $product->stock]);
-                }
-
-                if ((int) $product->stock <= 5) {
-                    $lowStockNotifications[] = clone $product;
-                }
-
+                if ($product->track_as_supply && $product->supply) { $product->supply->update(['quantity' => (int) $product->stock]); }
+                if ((int) $product->stock <= 5) { $lowStockNotifications[] = clone $product; }
                 if ($promoQty > 0) {
                     $preparedLines[] = [
                         'product_id' => $product->id,
@@ -185,7 +103,6 @@ class PosCheckoutService
                         'supply_unit' => $product->supply_unit ?: 'pcs',
                     ];
                 }
-
                 if ($regularQty > 0) {
                     $preparedLines[] = [
                         'product_id' => $product->id,
@@ -201,7 +118,6 @@ class PosCheckoutService
                     ];
                 }
             }
-
             $finance = $this->orderFinanceService->calculateAmounts(
                 merchandiseSubtotal: round($merchandiseSubtotal, 2),
                 shippingMethod: 'Pick Up',
@@ -209,7 +125,6 @@ class PosCheckoutService
                 seller: $sellerOwner,
                 shopVoucherDiscount: 0.00
             );
-
             $grandTotal = (float) $finance['total_amount'];
             $methodCode = (string) ($payload['payment_method'] ?? 'pos_cash');
             $paymentMethodLabel = match ($methodCode) {
@@ -217,44 +132,29 @@ class PosCheckoutService
                 'pos_maya' => 'POS Maya',
                 default => 'POS Cash',
             };
-
             $cashTendered = null;
             $changeAmount = null;
-
             if ($methodCode === 'pos_cash') {
                 $cashTendered = round((float) ($payload['cash_tendered'] ?? 0), 2);
                 if ($cashTendered < $grandTotal) {
-                    throw ValidationException::withMessages([
-                        'cash_tendered' => sprintf('Cash tendered (PHP %.2f) is less than total amount due (PHP %.2f).', $cashTendered, $grandTotal),
-                    ]);
+                    throw ValidationException::withMessages(['cash_tendered' => sprintf('Cash tendered (PHP %.2f) is less than total amount due (PHP %.2f).', $cashTendered, $grandTotal)]);
                 }
                 $changeAmount = round($cashTendered - $grandTotal, 2);
             }
-
             $customerName = trim((string) ($payload['customer_name'] ?? ''));
-            if ($customerName === '') {
-                $customerName = 'Walk-In Customer';
-            }
-
+            if ($customerName === '') { $customerName = 'Walk-In Customer'; }
             $paymentReference = trim((string) ($payload['payment_reference'] ?? ''));
             if ($methodCode !== 'pos_cash' && $paymentReference !== '') {
                 $duplicateOrder = Order::query()
                     ->where('artisan_id', $sellerOwner->id)
-                    ->where('order_type', Order::TYPE_POS_WALKIN)
-                    ->where('status', '!=', Order::STATUS_CANCELLED)
-                    ->where('pos_payment_reference', $paymentReference)
-                    ->lockForUpdate()
-                    ->first(['id', 'order_number']);
-
+                    ->where('order_type', Order::TYPE_POS_WALKIN)->where('status', '!=', Order::STATUS_CANCELLED)->where('pos_payment_reference', $paymentReference)->lockForUpdate()->first(['id', 'order_number']);
                 if ($duplicateOrder) {
                     throw ValidationException::withMessages([
                         'payment_reference' => "Reference {$paymentReference} was already recorded on walk-in receipt {$duplicateOrder->order_number}.",
                     ]);
                 }
             }
-
             $now = now();
-
             $order = Order::create(Order::filterSchemaCompatibleAttributes([
                 'artisan_id' => $sellerOwner->id,
                 'user_id' => null,
@@ -286,19 +186,12 @@ class PosCheckoutService
                 'received_at' => $now,
                 'is_test' => (bool) ($sellerOwner->is_test ?? false),
             ]));
-
-            foreach ($preparedLines as $line) {
-                $order->items()->create($line);
-            }
-
+            foreach ($preparedLines as $line) { $order->items()->create($line); }
             try {
                 $this->bomDeductionService->deductForOrder($order, $actor->id);
             } catch (\Throwable $e) {
-                throw ValidationException::withMessages([
-                    'items' => $e->getMessage(),
-                ]);
+                throw ValidationException::withMessages(['items' => $e->getMessage()]);
             }
-
             SellerActivityLog::recordEvent([
                 'seller_owner_id' => $sellerOwner->id,
                 'actor_user_id' => $actor->id,
@@ -330,145 +223,58 @@ class PosCheckoutService
                     'change_amount' => $changeAmount,
                 ], $terminalContext),
             ]);
-
             return $order->load(['items', 'artisan', 'processedBy', 'posLocation']);
         });
-
         $this->invalidateSellerAnalyticsCaches($sellerOwner->id, $createdOrder);
-
         foreach ($lowStockNotifications as $lowStockProduct) {
             rescue(
                 fn () => $sellerOwner->notifySellerWorkspace(new LowStockNotification($lowStockProduct), 'products'),
                 report: false
             );
         }
-
         return $createdOrder;
     }
-
-    /**
-     * Void/refund a completed walk-in POS sale and atomically restore finished inventory,
-     * linked wholesale supply counts, promo counters, and manufactured BOM raw materials.
-     */
-    public function voidOrder(
-        Order $order,
-        User $actor,
-        User $sellerOwner,
-        ?string $reason = null,
-        array $auditContext = [],
-        ?int $supervisorId = null,
-        ?string $supervisorPin = null
-    ): Order {
-        if (!$actor->canEditSellerModule('orders') && !$actor->isSellerOwner()) {
-            throw ValidationException::withMessages([
-                'order' => 'Orders edit permission is required to process a POS void.',
-            ]);
-        }
-
+    public function voidOrder(Order $order, User $actor, User $sellerOwner, ?string $reason = null, array $auditContext = [], ?int $supervisorId = null, ?string $supervisorPin = null): Order {
+        if (!$actor->canEditSellerModule('orders') && !$actor->isSellerOwner()) { throw ValidationException::withMessages(['order' => 'Orders edit permission is required to process a POS void.']); }
         $cleanReason = trim((string) $reason);
-        if (mb_strlen($cleanReason) < 5) {
-            throw ValidationException::withMessages([
-                'reason' => 'Please enter a clear void reason (at least 5 characters).',
-            ]);
-        }
-
+        if (mb_strlen($cleanReason) < 5) { throw ValidationException::withMessages(['reason' => 'Please enter a clear void reason (at least 5 characters).']); }
         $order->loadMissing(['artisan', 'processedBy', 'posLocation']);
-        if ((int) $order->artisan_id !== (int) $sellerOwner->id || !$order->isPosWalkIn()) {
-            throw ValidationException::withMessages([
-                'order' => 'Only walk-in POS orders belonging to this studio can be voided.',
-            ]);
-        }
-
-        if (!$this->canActorAccessPosOrder($actor, $sellerOwner, $order)) {
-            throw ValidationException::withMessages([
-                'order' => 'You are not authorized to void walk-in POS orders from another branch or user.',
-            ]);
-        }
-
-        $supervisor = $this->verifyVoidSupervisorPin(
-            $order,
-            $actor,
-            $sellerOwner,
-            $supervisorId,
-            $supervisorPin,
-            $auditContext
-        );
-
+        if ((int) $order->artisan_id !== (int) $sellerOwner->id || !$order->isPosWalkIn()) { throw ValidationException::withMessages(['order' => 'Only walk-in POS orders belonging to this studio can be voided.']); }
+        if (!$this->canActorAccessPosOrder($actor, $sellerOwner, $order)) { throw ValidationException::withMessages(['order' => 'You are not authorized to void walk-in POS orders from another branch or user.']); }
+        $supervisor = $this->verifyVoidSupervisorPin($order, $actor, $sellerOwner, $supervisorId, $supervisorPin, $auditContext);
         $terminalContext = $this->resolveTerminalContext($actor, $sellerOwner, $auditContext, false);
-
-        /** @var Order $voidedOrder */
         $voidedOrder = DB::transaction(function () use ($order, $actor, $sellerOwner, $supervisor, $cleanReason, $terminalContext) {
-            /** @var Order $lockedOrder */
-            $lockedOrder = Order::query()
-                ->with(['items', 'artisan', 'processedBy', 'posLocation'])
-                ->where('id', $order->id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
+            $lockedOrder = Order::query()->with(['items', 'artisan', 'processedBy', 'posLocation'])->where('id', $order->id)->lockForUpdate()->firstOrFail();
             if ((int) $lockedOrder->artisan_id !== (int) $sellerOwner->id || !$lockedOrder->isPosWalkIn()) {
-                throw ValidationException::withMessages([
-                    'order' => 'Only walk-in POS orders belonging to this studio can be voided.',
-                ]);
+                throw ValidationException::withMessages(['order' => 'Only walk-in POS orders belonging to this studio can be voided.']);
             }
-
             if (!$this->canActorAccessPosOrder($actor, $sellerOwner, $lockedOrder)) {
-                throw ValidationException::withMessages([
-                    'order' => 'You are not authorized to void walk-in POS orders from another branch or user.',
-                ]);
+                throw ValidationException::withMessages(['order' => 'You are not authorized to void walk-in POS orders from another branch or user.']);
             }
-
             if ($lockedOrder->status !== Order::STATUS_COMPLETED || $lockedOrder->payment_status !== 'paid') {
-                throw ValidationException::withMessages([
-                    'order' => 'This walk-in POS receipt has already been voided or refunded.',
-                ]);
+                throw ValidationException::withMessages(['order' => 'This walk-in POS receipt has already been voided or refunded.']);
             }
-
             $productIds = $lockedOrder->items->pluck('product_id')->filter()->unique()->sort()->values()->all();
             $lockedProducts = empty($productIds)
                 ? collect()
-                : Product::query()
-                    ->with('supply')
-                    ->whereIn('id', $productIds)
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->get()
-                    ->keyBy('id');
-
+                : Product::query()->with('supply')->whereIn('id', $productIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             foreach ($lockedOrder->items as $item) {
                 $qty = (int) $item->quantity;
-                if ($qty <= 0) {
-                    continue;
-                }
-
-                /** @var Product|null $product */
+                if ($qty <= 0) { continue; }
                 $product = $lockedProducts->get($item->product_id);
                 if ($product) {
                     $product->stock = (int) $product->stock + $qty;
                     $product->sold = max(0, (int) $product->sold - $qty);
                     $product->save();
-
-                    if ($product->track_as_supply && $product->supply) {
-                        $product->supply->update(['quantity' => $product->stock]);
-                    }
+                    if ($product->track_as_supply && $product->supply) { $product->supply->update(['quantity' => $product->stock]); }
                 }
-
                 if ($item->discount_id) {
                     $discount = Discount::query()->where('id', $item->discount_id)->lockForUpdate()->first();
-                    if ($discount) {
-                        $discount->update(['promo_sold' => max(0, (int) $discount->promo_sold - $qty)]);
-                    }
+                    if ($discount) { $discount->update(['promo_sold' => max(0, (int) $discount->promo_sold - $qty)]); }
                 }
             }
-
-            $lockedOrder->update([
-                'status' => Order::STATUS_CANCELLED,
-                'payment_status' => 'refunded',
-                'cancelled_at' => now(),
-                'cancellation_reason' => $cleanReason,
-            ]);
-
+            $lockedOrder->update(['status' => Order::STATUS_CANCELLED, 'payment_status' => 'refunded', 'cancelled_at' => now(), 'cancellation_reason' => $cleanReason]);
             $this->bomDeductionService->restoreForOrder($lockedOrder);
-
             SellerActivityLog::recordEvent([
                 'seller_owner_id' => $sellerOwner->id,
                 'actor_user_id' => $actor->id,
@@ -511,93 +317,55 @@ class PosCheckoutService
                     'approved_by_role' => $this->resolveActorRoleLabel($supervisor),
                 ], $terminalContext),
             ]);
-
             return $lockedOrder->fresh(['items', 'artisan', 'processedBy', 'posLocation']);
         });
-
         $this->invalidateSellerAnalyticsCaches($sellerOwner->id, $voidedOrder);
-
         return $voidedOrder;
     }
-
-    private function invalidateSellerAnalyticsCaches(int $sellerOwnerId, Order $order): void
-    {
+    private function invalidateSellerAnalyticsCaches(int $sellerOwnerId, Order $order): void {
         rescue(function () use ($sellerOwnerId, $order) {
             Cache::forget("seller_dashboard_metrics_{$sellerOwnerId}");
             app(ShopAnalyticsService::class)->clearCache($sellerOwnerId);
             Cache::forget("seller_analytics_data_{$sellerOwnerId}_" . md5('All Categories'));
-
             $order->loadMissing('items.product:id,category');
-            $categories = $order->items
-                ->map(fn ($item) => $item->product?->category)
-                ->filter()
-                ->unique();
-
+            $categories = $order->items->map(fn ($item) => $item->product?->category)->filter()->unique();
             foreach ($categories as $category) {
                 Cache::forget("seller_analytics_data_{$sellerOwnerId}_" . md5((string) $category));
             }
         }, report: false);
     }
-
-    /**
-     * @param  array<int, array<string, mixed>>  $items
-     * @return array<int, int>
-     */
-    private function normalizeRequestedQuantities(array $items): array
-    {
+    private function normalizeRequestedQuantities(array $items): array {
         $normalized = [];
-
         foreach ($items as $entry) {
             $productId = (int) ($entry['product_id'] ?? 0);
             $qty = (int) ($entry['quantity'] ?? 0);
-            if ($productId <= 0 || $qty <= 0) {
-                continue;
-            }
+            if ($productId <= 0 || $qty <= 0) { continue; }
             $normalized[$productId] = ($normalized[$productId] ?? 0) + $qty;
         }
-
         return $normalized;
     }
-
-    private function generateUniquePosOrderNumber(): string
-    {
+    private function generateUniquePosOrderNumber(): string {
         $prefix = 'POS-' . now()->format('Ymd') . '-';
-
         for ($attempt = 0; $attempt < 5; $attempt++) {
             $candidate = $prefix . Str::upper(Str::random(6));
-            if (!Order::where('order_number', $candidate)->exists()) {
-                return $candidate;
-            }
+            if (!Order::where('order_number', $candidate)->exists()) { return $candidate; }
         }
-
         return $prefix . Str::upper(Str::random(10));
     }
-
-    public function canActorVoidPos(User $actor): bool
-    {
+    public function canActorVoidPos(User $actor): bool {
         return $actor->isSellerOwner()
             || $actor->isStaffManager()
             || $actor->canEditSellerModule('accounting');
     }
-
-    public function updateUserVoidPin(User $user, string $pin, array $auditContext = []): void
-    {
+    public function updateUserVoidPin(User $user, string $pin, array $auditContext = []): void {
         if (
             preg_match('/^(\d)\1{5}$/', $pin)
             || in_array($pin, ['123456', '654321', '012345', '543210', '123123'], true)
         ) {
-            throw ValidationException::withMessages([
-                'pin' => 'Choose a less predictable 6-digit PIN (avoid repeating or sequential digits).',
-            ]);
+            throw ValidationException::withMessages(['pin' => 'Choose a less predictable 6-digit PIN (avoid repeating or sequential digits).']);
         }
-
-        $user->forceFill([
-            'pos_void_pin' => $pin,
-            'pos_void_pin_updated_at' => now(),
-        ])->save();
-
+        $user->forceFill(['pos_void_pin' => $pin, 'pos_void_pin_updated_at' => now()])->save();
         $sellerOwner = $user->getEffectiveSeller() ?: $user;
-
         SellerActivityLog::recordEvent([
             'seller_owner_id' => $sellerOwner->id,
             'actor_user_id' => $user->id,
@@ -625,34 +393,18 @@ class PosCheckoutService
             ],
         ]);
     }
-
-    /**
-     * @return array<int, array{id: int, name: string, role_label: string, location_name: string|null, has_pin: bool}>
-     */
-    public function getVoidApproversForActor(User $terminalActor, User $sellerOwner): array
-    {
+    public function getVoidApproversForActor(User $terminalActor, User $sellerOwner): array {
         $activeLocationCount = $this->countActiveSellerLocations($sellerOwner);
         $terminalLocationId = $this->resolveActorLocationId($terminalActor);
-
         $candidates = User::query()
             ->with(['employee.assignedLocation'])
             ->where(function (Builder $query) use ($sellerOwner) {
-                $query->whereKey($sellerOwner->id)
-                    ->orWhere('seller_owner_id', $sellerOwner->id);
-            })
-            ->whereNull('banned_at')
-            ->get();
-
+                $query->whereKey($sellerOwner->id)->orWhere('seller_owner_id', $sellerOwner->id);
+            })->whereNull('banned_at')->get();
         return $candidates
             ->filter(function (User $candidate) use ($terminalActor, $activeLocationCount, $terminalLocationId) {
-                if (!$this->canActorVoidPos($candidate)) {
-                    return false;
-                }
-
-                if ($candidate->suspended_until !== null && $candidate->suspended_until->isFuture()) {
-                    return false;
-                }
-
+                if (!$this->canActorVoidPos($candidate)) { return false; }
+                if ($candidate->suspended_until !== null && $candidate->suspended_until->isFuture()) { return false; }
                 if ($candidate->isStaff()) {
                     if (
                         !$candidate->hasVerifiedEmail()
@@ -661,26 +413,18 @@ class PosCheckoutService
                     ) {
                         return false;
                     }
-
                     if ($activeLocationCount > 1 && !$terminalActor->isSellerOwner()) {
                         return $terminalLocationId !== null
                             && $this->resolveActorLocationId($candidate) === $terminalLocationId;
                     }
                 }
-
                 return true;
             })
             ->sortBy(function (User $candidate) use ($terminalActor) {
-                if ((int) $candidate->id === (int) $terminalActor->id) {
-                    return '0_' . $candidate->name;
-                }
-                if ($candidate->isSellerOwner()) {
-                    return '1_' . $candidate->name;
-                }
-
+                if ((int) $candidate->id === (int) $terminalActor->id) { return '0_' . $candidate->name; }
+                if ($candidate->isSellerOwner()) { return '1_' . $candidate->name; }
                 return '2_' . $candidate->name;
-            })
-            ->map(fn (User $candidate) => [
+            })->map(fn (User $candidate) => [
                 'id' => (int) $candidate->id,
                 'name' => (string) $candidate->name,
                 'role_label' => $this->resolveActorRoleLabel($candidate),
@@ -688,32 +432,11 @@ class PosCheckoutService
                     ? 'All Branches'
                     : ($candidate->employee?->assignedLocation?->name),
                 'has_pin' => $candidate->hasPosVoidPin(),
-            ])
-            ->values()
-            ->all();
+            ])->values()->all();
     }
-
-    private function verifyVoidSupervisorPin(
-        Order $order,
-        User $actor,
-        User $sellerOwner,
-        ?int $supervisorId,
-        ?string $supervisorPin,
-        array $auditContext
-    ): User {
-        if (!$supervisorId || $supervisorId <= 0) {
-            throw ValidationException::withMessages([
-                'supervisor_id' => 'Select the authorizing Shop Owner, Shop Manager, or Accounting supervisor.',
-            ]);
-        }
-
-        /** @var User|null $supervisor */
-        $supervisor = User::query()
-            ->with(['employee.assignedLocation'])
-            ->whereKey($supervisorId)
-            ->whereNull('banned_at')
-            ->first();
-
+    private function verifyVoidSupervisorPin(Order $order, User $actor, User $sellerOwner, ?int $supervisorId, ?string $supervisorPin, array $auditContext): User {
+        if (!$supervisorId || $supervisorId <= 0) { throw ValidationException::withMessages(['supervisor_id' => 'Select the authorizing Shop Owner, Shop Manager, or Accounting supervisor.']); }
+        $supervisor = User::query()->with(['employee.assignedLocation'])->whereKey($supervisorId)->whereNull('banned_at')->first();
         $belongsToStudio = $supervisor && (
             (int) $supervisor->id === (int) $sellerOwner->id
             || (
@@ -724,49 +447,33 @@ class PosCheckoutService
                 && !$supervisor->requiresStaffPasswordChange()
             )
         );
-
         if (
             !$belongsToStudio
             || !$this->canActorVoidPos($supervisor)
             || ($supervisor->suspended_until !== null && $supervisor->suspended_until->isFuture())
         ) {
-            throw ValidationException::withMessages([
-                'supervisor_id' => 'Selected user is not an active void supervisor for this studio.',
-            ]);
+            throw ValidationException::withMessages(['supervisor_id' => 'Selected user is not an active void supervisor for this studio.']);
         }
-
         if (!$this->canActorAccessPosOrder($supervisor, $sellerOwner, $order)) {
-            throw ValidationException::withMessages([
-                'supervisor_id' => 'The selected supervisor does not have branch authority for this walk-in receipt.',
-            ]);
+            throw ValidationException::withMessages(['supervisor_id' => 'The selected supervisor does not have branch authority for this walk-in receipt.']);
         }
-
         if (!$supervisor->hasPosVoidPin()) {
             throw ValidationException::withMessages([
                 'supervisor_pin' => "{$supervisor->name} has not configured a 6-digit Void PIN in Profile Settings yet.",
             ]);
         }
-
         $cleanPin = trim((string) $supervisorPin);
-        if (!preg_match('/^\d{6}$/', $cleanPin)) {
-            throw ValidationException::withMessages([
-                'supervisor_pin' => 'Enter the 6-digit numeric Void PIN for the selected supervisor.',
-            ]);
-        }
-
+        if (!preg_match('/^\d{6}$/', $cleanPin)) { throw ValidationException::withMessages(['supervisor_pin' => 'Enter the 6-digit numeric Void PIN for the selected supervisor.']); }
         $ip = filled($auditContext['ip_address'] ?? null) ? (string) $auditContext['ip_address'] : 'terminal';
         $rateKey = "pos-void-pin:{$sellerOwner->id}:{$supervisor->id}:{$ip}";
-
         if (RateLimiter::tooManyAttempts($rateKey, 5)) {
             $seconds = RateLimiter::availableIn($rateKey);
             throw ValidationException::withMessages([
                 'supervisor_pin' => "Too many incorrect Void PIN attempts. Try again in {$seconds} seconds.",
             ]);
         }
-
         if (!Hash::check($cleanPin, (string) $supervisor->pos_void_pin)) {
             RateLimiter::hit($rateKey, 300);
-
             SellerActivityLog::recordEvent([
                 'seller_owner_id' => $sellerOwner->id,
                 'actor_user_id' => $actor->id,
@@ -777,12 +484,7 @@ class PosCheckoutService
                 'severity' => 'warning',
                 'status' => 'denied',
                 'title' => 'Walk-In POS Void PIN Rejected',
-                'summary' => sprintf(
-                    'Invalid Void PIN attempt for %s by %s on receipt %s.',
-                    $supervisor->name,
-                    $actor->name,
-                    $order->order_number
-                ),
+                'summary' => sprintf('Invalid Void PIN attempt for %s by %s on receipt %s.', $supervisor->name, $actor->name, $order->order_number),
                 'subject_type' => Order::class,
                 'subject_id' => $order->id,
                 'subject_label' => $order->order_number,
@@ -794,147 +496,61 @@ class PosCheckoutService
                     'ip_address' => filled($auditContext['ip_address'] ?? null) ? (string) $auditContext['ip_address'] : null,
                 ],
             ]);
-
-            throw ValidationException::withMessages([
-                'supervisor_pin' => 'Incorrect 6-digit Void PIN for the selected supervisor.',
-            ]);
+            throw ValidationException::withMessages(['supervisor_pin' => 'Incorrect 6-digit Void PIN for the selected supervisor.']);
         }
-
         RateLimiter::clear($rateKey);
-
         return $supervisor;
     }
-
-    public function canActorAccessPosOrder(User $actor, User $sellerOwner, Order $order): bool
-    {
-        if ((int) $order->artisan_id !== (int) $sellerOwner->id || !$order->isPosWalkIn()) {
-            return false;
-        }
-
-        if ($actor->isSellerOwner()) {
-            return true;
-        }
-
+    public function canActorAccessPosOrder(User $actor, User $sellerOwner, Order $order): bool {
+        if ((int) $order->artisan_id !== (int) $sellerOwner->id || !$order->isPosWalkIn()) { return false; }
+        if ($actor->isSellerOwner()) { return true; }
         $activeLocationCount = $this->countActiveSellerLocations($sellerOwner);
         $actorLocationId = $this->resolveActorLocationId($actor);
-
         if ($this->isBranchSupervisorOrAccounting($actor)) {
-            if ($activeLocationCount <= 1) {
-                return true;
-            }
-
-            if ($actorLocationId !== null) {
-                return (int) $order->pos_location_id === (int) $actorLocationId;
-            }
-
+            if ($activeLocationCount <= 1) { return true; }
+            if ($actorLocationId !== null) { return (int) $order->pos_location_id === (int) $actorLocationId; }
             return (int) $order->pos_processed_by_user_id === (int) $actor->id;
         }
-
-        if ((int) $order->pos_processed_by_user_id !== (int) $actor->id) {
-            return false;
-        }
-
-        if ($activeLocationCount > 1 && $actorLocationId !== null) {
-            return (int) $order->pos_location_id === (int) $actorLocationId;
-        }
-
+        if ((int) $order->pos_processed_by_user_id !== (int) $actor->id) { return false; }
+        if ($activeLocationCount > 1 && $actorLocationId !== null) { return (int) $order->pos_location_id === (int) $actorLocationId; }
         return true;
     }
-
-    public function applyPosHistoryVisibilityScope(Builder $query, User $actor, User $sellerOwner): Builder
-    {
-        if ($actor->isSellerOwner()) {
-            return $query;
-        }
-
+    public function applyPosHistoryVisibilityScope(Builder $query, User $actor, User $sellerOwner): Builder {
+        if ($actor->isSellerOwner()) { return $query; }
         $activeLocationCount = $this->countActiveSellerLocations($sellerOwner);
         $actorLocationId = $this->resolveActorLocationId($actor);
-
         if ($this->isBranchSupervisorOrAccounting($actor)) {
-            if ($activeLocationCount <= 1) {
-                return $query;
-            }
-
-            if ($actorLocationId !== null) {
-                return $query->where('pos_location_id', $actorLocationId);
-            }
-
+            if ($activeLocationCount <= 1) { return $query; }
+            if ($actorLocationId !== null) { return $query->where('pos_location_id', $actorLocationId); }
             return $query->where('pos_processed_by_user_id', $actor->id);
         }
-
         $query->where('pos_processed_by_user_id', $actor->id);
-
-        if ($activeLocationCount > 1 && $actorLocationId !== null) {
-            $query->where('pos_location_id', $actorLocationId);
-        }
-
+        if ($activeLocationCount > 1 && $actorLocationId !== null) { $query->where('pos_location_id', $actorLocationId); }
         return $query;
     }
-
-    public function resolveActorLocationId(User $actor, ?StaffAttendanceSession $openSession = null): ?int
-    {
-        if ($actor->isSellerOwner()) {
-            return SellerLocation::query()
-                ->where('user_id', $actor->id)
-                ->active()
-                ->orderBy('id')
-                ->value('id');
-        }
-
+    public function resolveActorLocationId(User $actor, ?StaffAttendanceSession $openSession = null): ?int {
+        if ($actor->isSellerOwner()) { return SellerLocation::query()->where('user_id', $actor->id)->active()->orderBy('id')->value('id'); }
         $session = $openSession ?? app(StaffAttendanceService::class)->getOpenSession($actor);
-        if ($session?->seller_location_id) {
-            return (int) $session->seller_location_id;
-        }
-
+        if ($session?->seller_location_id) { return (int) $session->seller_location_id; }
         $employeeLocationId = $actor->employee()->value('assigned_location_id');
-
         return $employeeLocationId ? (int) $employeeLocationId : null;
     }
-
-    private function countActiveSellerLocations(User $sellerOwner): int
-    {
-        return SellerLocation::query()
-            ->where('user_id', $sellerOwner->id)
-            ->active()
-            ->count();
-    }
-
-    private function isBranchSupervisorOrAccounting(User $actor): bool
-    {
-        return $actor->isStaffManager() || $actor->canAccessSellerModule('accounting');
-    }
-
-    private function resolveActorRoleLabel(User $actor): string
-    {
-        if ($actor->isSellerOwner()) {
-            return 'Shop Owner';
-        }
-
-        if ($actor->isStaffManager()) {
-            return 'Shop Manager';
-        }
-
-        if ($actor->canAccessSellerModule('accounting')) {
-            return 'Accounting';
-        }
-
+    private function countActiveSellerLocations(User $sellerOwner): int { return SellerLocation::query()->where('user_id', $sellerOwner->id)->active()->count(); }
+    private function isBranchSupervisorOrAccounting(User $actor): bool { return $actor->isStaffManager() || $actor->canAccessSellerModule('accounting'); }
+    private function resolveActorRoleLabel(User $actor): string {
+        if ($actor->isSellerOwner()) { return 'Shop Owner'; }
+        if ($actor->isStaffManager()) { return 'Shop Manager'; }
+        if ($actor->canAccessSellerModule('accounting')) { return 'Accounting'; }
         return 'Staff Cashier';
     }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function resolveTerminalContext(User $actor, User $sellerOwner, array $auditContext, bool $enforceGeofence): array
-    {
+    private function resolveTerminalContext(User $actor, User $sellerOwner, array $auditContext, bool $enforceGeofence): array {
         $openSession = null;
         $location = null;
-
         if ($actor->isStaff()) {
             $openSession = app(StaffAttendanceService::class)->getOpenSession($actor);
             $openSession?->loadMissing('sellerLocation');
             $employee = $actor->employee()->with('assignedLocation')->first();
             $location = $openSession?->sellerLocation ?? $employee?->assignedLocation;
-
             if (
                 $enforceGeofence
                 && $location
@@ -947,14 +563,7 @@ class PosCheckoutService
                     ]);
                 }
             }
-        } else {
-            $location = SellerLocation::query()
-                ->where('user_id', $sellerOwner->id)
-                ->active()
-                ->orderBy('id')
-                ->first();
-        }
-
+        } else { $location = SellerLocation::query()->where('user_id', $sellerOwner->id)->active()->orderBy('id')->first(); }
         return [
             'location_id' => $location?->id,
             'location_name' => $location?->name,
@@ -970,16 +579,8 @@ class PosCheckoutService
                 : null,
         ];
     }
-
-    private function resolveStudioAddress(User $sellerOwner): string
-    {
-        $parts = array_filter([
-            $sellerOwner->street_address,
-            $sellerOwner->barangay,
-            $sellerOwner->city,
-            $sellerOwner->region ?: 'Cavite',
-        ], fn ($part) => filled($part));
-
+    private function resolveStudioAddress(User $sellerOwner): string {
+        $parts = array_filter([$sellerOwner->street_address, $sellerOwner->barangay, $sellerOwner->city, $sellerOwner->region ?: 'Cavite'], fn ($part) => filled($part));
         return !empty($parts)
             ? implode(', ', $parts)
             : 'In-Studio Walk-In Purchase';

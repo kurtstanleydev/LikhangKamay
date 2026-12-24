@@ -1,28 +1,10 @@
 <?php
-
 declare(strict_types=1);
-
 namespace App\Http\Requests\Consumer;
-
 use Illuminate\Foundation\Http\FormRequest;
-
-class QuoteShippingRequest extends FormRequest
-{
-    /**
-     * Determine if the user is authorized to make this request.
-     */
-    public function authorize(): bool
-    {
-        return true;
-    }
-
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
-    public function rules(): array
-    {
+class QuoteShippingRequest extends FormRequest {
+    public function authorize(): bool { return true; }
+    public function rules(): array {
         return [
             'items' => ['required', 'array', 'min:1'],
             'items.*.id' => ['required', 'integer'],
@@ -38,17 +20,5 @@ class QuoteShippingRequest extends FormRequest
             'shipping_postal_code' => ['nullable', 'string', 'max:20'],
         ];
     }
-
-    /**
-     * Get custom error messages for validator errors.
-     *
-     * @return array<string, string>
-     */
-    public function messages(): array
-    {
-        return [
-            'items.required' => 'Your cart is empty. Please add items to proceed.',
-            'items.min' => 'Your cart is empty. Please add items to proceed.',
-        ];
-    }
+    public function messages(): array { return ['items.required' => 'Your cart is empty. Please add items to proceed.', 'items.min' => 'Your cart is empty. Please add items to proceed.']; }
 }

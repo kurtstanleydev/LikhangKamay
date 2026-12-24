@@ -1,9 +1,6 @@
 <?php
-
 declare(strict_types=1);
-
 namespace App\Http\Controllers\Supplier;
-
 use App\Actions\Audit\RecordAuditActivity;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Supplier\SupplierSetupRequest;
@@ -20,32 +17,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
-
-class SupplierSetupController extends Controller
-{
-    /**
-     * Show the supplier onboarding setup screen.
-     */
-    public function create(): Response|RedirectResponse
-    {
-        /** @var User|null $user */
+class SupplierSetupController extends Controller {
+    public function create(): Response|RedirectResponse {
         $user = Auth::user();
-
-        if (!$user || !$user->isSupplier()) {
-            return redirect()->route('dashboard');
-        }
-
-        if ($user->isApproved()) {
-            return redirect()->route('supplier.dashboard');
-        }
-
-        if ($user->setup_completed_at && $user->artisan_status !== 'rejected') {
-            return redirect()->route('supplier.pending');
-        }
-
+        if (!$user || !$user->isSupplier()) { return redirect()->route('dashboard'); }
+        if ($user->isApproved()) { return redirect()->route('supplier.dashboard'); }
+        if ($user->setup_completed_at && $user->artisan_status !== 'rejected') { return redirect()->route('supplier.pending'); }
         $defaultAddress = $user->addresses()->where('label', 'Warehouse')->first()
             ?: $user->addresses()->where('is_default', true)->first();
-
         return Inertia::render('Supplier/Setup', [
             'supportedProvinces' => SupplierAddress::SUPPORTED_PROVINCES,
             'regionalCities' => SupplierAddress::REGIONAL_CITIES,
@@ -79,51 +58,31 @@ class SupplierSetupController extends Controller
             'rejectionReason' => $user->artisan_rejection_reason,
         ]);
     }
-
-    /**
-     * Store the warehouse address and verification documents.
-     */
-    public function store(
-        SupplierSetupRequest $request,
-        RecordAuditActivity $recordAudit
-    ): RedirectResponse {
-        /** @var User $user */
+    public function store(SupplierSetupRequest $request, RecordAuditActivity $recordAudit): RedirectResponse {
         $user = Auth::user();
-
         $validated = $request->validated();
-
         $docKeys = ['business_permit', 'dti_registration', 'valid_id', 'tin_id'];
         $docPaths = [];
-
         foreach ($docKeys as $key) {
             $docPaths[$key] = $user->{$key};
-
             if ($request->hasFile($key)) {
                 $docPaths[$key] = $request->file($key)->store('legal_docs', 'public');
             } elseif ($request->filled($key) && is_string($request->input($key))) {
                 $val = $request->input($key);
-                if (str_starts_with($val, 'legal_docs/')) {
-                    $docPaths[$key] = $val;
-                }
+                if (str_starts_with($val, 'legal_docs/')) { $docPaths[$key] = $val; }
             }
         }
-
-        // Process biometric face verification & ID match
         $faceService = app(FaceDescriptorService::class);
         $biometricUpdates = [];
-
         if ($request->filled('selfie_data_url')) {
             $selfiePath = $faceService->storeSelfieDataUrl((string) $request->input('selfie_data_url'), "u{$user->id}");
             if ($selfiePath) {
-                if ($user->kyc_selfie_path) {
-                    rescue(fn () => Storage::disk('public')->delete($user->kyc_selfie_path), false, report: false);
-                }
+                if ($user->kyc_selfie_path) { rescue(fn () => Storage::disk('public')->delete($user->kyc_selfie_path), false, report: false); }
                 $biometricUpdates['kyc_selfie_path'] = $selfiePath;
                 $biometricUpdates['kyc_liveness_verified_at'] = now();
                 $biometricUpdates['requires_checkout_face_check'] = false;
             }
         }
-
         $selfieDescriptor = $faceService->normalizeDescriptor($user->face_descriptor);
         if ($request->filled('face_descriptor')) {
             $incomingDesc = $faceService->normalizeDescriptor($request->input('face_descriptor'));
@@ -132,16 +91,11 @@ class SupplierSetupController extends Controller
                 $biometricUpdates['face_descriptor'] = $incomingDesc;
             }
         }
-
         $idDescriptor = $faceService->normalizeDescriptor($request->input('id_face_descriptor'))
             ?? $faceService->normalizeDescriptor($user->kyc_verification_meta['id_face_descriptor'] ?? null);
         $matchScore = $user->kyc_verification_meta['match_score'] ?? null;
         $idFaceDetected = $user->kyc_verification_meta['id_face_detected'] ?? null;
-
-        if ($request->has('id_face_detected')) {
-            $idFaceDetected = $request->boolean('id_face_detected');
-        }
-
+        if ($request->has('id_face_detected')) { $idFaceDetected = $request->boolean('id_face_detected'); }
         if ($selfieDescriptor && $idDescriptor) {
             $distance = $faceService->euclideanDistance($selfieDescriptor, $idDescriptor);
             $matchScore = $faceService->distanceToMatchPercentage($distance);
@@ -149,10 +103,8 @@ class SupplierSetupController extends Controller
         } elseif ($request->filled('face_match_score')) {
             $matchScore = max(0, min(100, (int) $request->input('face_match_score')));
         }
-
         $livenessPassed = isset($biometricUpdates['kyc_liveness_verified_at']) || $user->kyc_liveness_verified_at !== null;
         $existingMeta = is_array($user->kyc_verification_meta) ? $user->kyc_verification_meta : [];
-
         $biometricUpdates['kyc_verification_meta'] = array_merge($existingMeta, [
             'liveness_passed' => $livenessPassed,
             'match_score' => $matchScore,
@@ -161,7 +113,6 @@ class SupplierSetupController extends Controller
             'face_match_score' => $matchScore,
             'verified_at' => now()->toIso8601String(),
         ]);
-
         $normalizedAddress = StructuredAddress::formatPhilippineAddress([
             'street_address' => $validated['street_address'],
             'barangay' => $validated['barangay'],
@@ -169,10 +120,8 @@ class SupplierSetupController extends Controller
             'region' => $validated['province'],
             'postal_code' => $validated['postal_code'],
         ]);
-
         DB::transaction(function () use ($user, $validated, $docPaths, $biometricUpdates, $matchScore, $normalizedAddress, $recordAudit) {
             $previousStatus = $user->artisan_status;
-
             $user->update(array_merge($biometricUpdates, [
                 'phone_number' => $validated['phone_number'],
                 'street_address' => $validated['street_address'],
@@ -191,9 +140,7 @@ class SupplierSetupController extends Controller
                 'artisan_rejection_reason' => null,
                 'setup_completed_at' => now(),
             ]));
-
             $user->resolveActiveRevisions();
-
             $user->addresses()->updateOrCreate(
                 ['user_id' => $user->id, 'label' => 'Warehouse'],
                 [
@@ -211,13 +158,7 @@ class SupplierSetupController extends Controller
                     'is_default' => true,
                 ]
             );
-
-            ArtisanStatusLog::create([
-                'user_id' => $user->id,
-                'previous_status' => $previousStatus,
-                'new_status' => 'pending',
-            ]);
-
+            ArtisanStatusLog::create(['user_id' => $user->id, 'previous_status' => $previousStatus, 'new_status' => 'pending']);
             $recordAudit->execute(
                 action: 'supplier_setup_completed',
                 description: "Supplier {$user->shop_name} completed warehouse setup & verification submission.",
@@ -236,7 +177,6 @@ class SupplierSetupController extends Controller
                 actorId: $user->id
             );
         });
-
         return redirect()->route('supplier.pending')->with('success', 'Warehouse details and business permit submitted! Our admin team will review your application.');
     }
 }

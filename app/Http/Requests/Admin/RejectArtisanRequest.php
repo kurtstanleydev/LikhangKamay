@@ -1,29 +1,11 @@
 <?php
-
 declare(strict_types=1);
-
 namespace App\Http\Requests\Admin;
-
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
-
-class RejectArtisanRequest extends FormRequest
-{
-    /**
-     * Determine if the user is authorized to make this request.
-     */
-    public function authorize(): bool
-    {
-        return Gate::allows('admin-action');
-    }
-
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
-    public function rules(): array
-    {
+class RejectArtisanRequest extends FormRequest {
+    public function authorize(): bool { return Gate::allows('admin-action'); }
+    public function rules(): array {
         return [
             'reason' => ['nullable', 'string', 'max:1000'],
             'revision_items' => ['nullable', 'array', 'max:20'],
@@ -32,19 +14,11 @@ class RejectArtisanRequest extends FormRequest
             'revision_items.*.note' => ['nullable', 'string', 'max:500'],
         ];
     }
-
-    /**
-     * Ensure either at least one specific revision item or a 10+ char reason is provided.
-     */
-    public function withValidator($validator): void
-    {
+    public function withValidator($validator): void {
         $validator->after(function ($validator) {
             $reason = trim((string) $this->input('reason', ''));
             $items = $this->input('revision_items', []);
-
-            if (empty($items) && mb_strlen($reason) < 10) {
-                $validator->errors()->add('reason', 'Select at least one revision item or enter at least 10 characters of feedback.');
-            }
+            if (empty($items) && mb_strlen($reason) < 10) { $validator->errors()->add('reason', 'Select at least one revision item or enter at least 10 characters of feedback.'); }
         });
     }
 }

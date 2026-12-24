@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Services\Admin;
-
 use App\Mail\ArtisanApplicationReceivedMail;
 use App\Mail\BuyerOrderConfirmationMail;
 use App\Mail\PaymentReceiptMail;
@@ -18,29 +16,13 @@ use App\Notifications\VerifyEmailNotification;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use InvalidArgumentException;
-
-class TestMailDispatchService
-{
+class TestMailDispatchService {
     public const SUPPORTED_TEMPLATES = [
-        'verify_email',
-        'reset_password',
-        'order_receipt',
-        'product_moderation',
-        'sponsorship_status',
-        'dispute_update',
-        'low_stock',
-        'buyer_order_confirmation',
-        'artisan_application_received',
-        'payment_receipt',
-        'subscription_billing_receipt',
+        'verify_email', 'reset_password', 'order_receipt', 'product_moderation', 'sponsorship_status', 'dispute_update', 'low_stock',
+        'buyer_order_confirmation', 'artisan_application_received', 'payment_receipt', 'subscription_billing_receipt',
         'staff_welcome_invite',
     ];
-
-    /**
-     * Dispatch a sample transactional email for the given template and return its display label.
-     */
-    public function dispatch(string $email, string $template): string
-    {
+    public function dispatch(string $email, string $template): string {
         return match ($template) {
             'buyer_order_confirmation' => $this->sendBuyerOrderConfirmation($email),
             'artisan_application_received' => $this->sendArtisanApplicationReceived($email),
@@ -72,9 +54,7 @@ class TestMailDispatchService
             default => throw new InvalidArgumentException('Invalid template specified.'),
         };
     }
-
-    private function sendBuyerOrderConfirmation(string $email): string
-    {
+    private function sendBuyerOrderConfirmation(string $email): string {
         $sampleOrder = Order::with(['items', 'artisan'])->first() ?? new Order([
             'id' => 99999,
             'order_number' => 'LK-SAMPLE-1001',
@@ -84,25 +64,14 @@ class TestMailDispatchService
             'payment_status' => 'paid',
         ]);
         Mail::to($email)->send(new BuyerOrderConfirmationMail($sampleOrder));
-
         return 'Buyer Order Confirmation & Receipt';
     }
-
-    private function sendArtisanApplicationReceived(string $email): string
-    {
-        $sampleArtisan = User::where('role', 'artisan')->first() ?? new User([
-            'id' => 99999,
-            'name' => 'Maria Clara',
-            'email' => $email,
-            'shop_name' => 'Sampaguita Crafts Studio',
-        ]);
+    private function sendArtisanApplicationReceived(string $email): string {
+        $sampleArtisan = User::where('role', 'artisan')->first() ?? new User(['id' => 99999, 'name' => 'Maria Clara', 'email' => $email, 'shop_name' => 'Sampaguita Crafts Studio']);
         Mail::to($email)->send(new ArtisanApplicationReceivedMail($sampleArtisan));
-
         return 'Artisan Application Received Acknowledgment';
     }
-
-    private function sendPaymentReceipt(string $email): string
-    {
+    private function sendPaymentReceipt(string $email): string {
         $sampleOrder = Order::with(['items', 'artisan'])->first() ?? new Order([
             'id' => 99999,
             'order_number' => 'LK-SAMPLE-1001',
@@ -113,100 +82,51 @@ class TestMailDispatchService
             'payment_status' => 'paid',
         ]);
         Mail::to($email)->send(new PaymentReceiptMail($sampleOrder));
-
         return 'Online Payment Receipt';
     }
-
-    private function sendSubscriptionBillingReceipt(string $email): string
-    {
-        $sampleArtisan = User::where('role', 'artisan')->first() ?? new User([
-            'id' => 99999,
-            'name' => 'Maria Clara',
-            'email' => $email,
-            'shop_name' => 'Sampaguita Crafts Studio',
-            'premium_tier' => 'premium',
-        ]);
+    private function sendSubscriptionBillingReceipt(string $email): string {
+        $sampleArtisan = User::where('role', 'artisan')->first() ?? new User(['id' => 99999, 'name' => 'Maria Clara', 'email' => $email, 'shop_name' => 'Sampaguita Crafts Studio', 'premium_tier' => 'premium']);
         Mail::to($email)->send(new SubscriptionBillingReceiptMail($sampleArtisan, null, 'Premium', 499.00));
-
         return 'Subscription Billing Receipt';
     }
-
-    private function sendStaffWelcomeInvite(string $email): string
-    {
-        $sampleStaff = new User([
-            'id' => 99999,
-            'name' => 'Juan Dela Cruz',
-            'email' => $email,
-            'role' => 'staff',
-        ]);
+    private function sendStaffWelcomeInvite(string $email): string {
+        $sampleStaff = new User(['id' => 99999, 'name' => 'Juan Dela Cruz', 'email' => $email, 'role' => 'staff']);
         Mail::to($email)->send(new StaffWelcomeInviteMail($sampleStaff, null, 'Sampaguita Crafts Studio', 'TempPass@2026'));
-
         return 'Staff Account Welcome & Credentials Invite';
     }
-
-    private function sendVerifyEmail(string $email): string
-    {
+    private function sendVerifyEmail(string $email): string {
         Notification::route('mail', $email)->notify(
             new VerifyEmailNotification('849204', now()->addMinutes(15))
         );
-
         return 'Email Verification Code';
     }
-
-    private function sendResetPassword(string $email): string
-    {
+    private function sendResetPassword(string $email): string {
         $notifiable = new class($email) {
             public function __construct(public string $email) {}
-
-            public function getEmailForPasswordReset(): string
-            {
-                return $this->email;
-            }
-
-            public function getKey(): int
-            {
-                return 1;
-            }
+            public function getEmailForPasswordReset(): string { return $this->email; }
+            public function getKey(): int { return 1; }
         };
         Notification::send([$notifiable], new ResetPasswordNotification('sample-reset-token-12345'));
-
         return 'Password Reset Link';
     }
-
-    private function sendProductModeration(string $email): string
-    {
-        $sampleProduct = Product::first() ?? new Product([
-            'name' => 'Handcrafted Ceramic Vase',
-            'sku' => 'LK-SAMPLE-101',
-            'price' => 1250.00,
-        ]);
+    private function sendProductModeration(string $email): string {
+        $sampleProduct = Product::first() ?? new Product(['name' => 'Handcrafted Ceramic Vase', 'sku' => 'LK-SAMPLE-101', 'price' => 1250.00]);
         Notification::route('mail', $email)->notify(
             new ProductModerationNotification($sampleProduct, 'approved', 'Your product complies with all platform artisan quality guidelines.')
         );
-
         return 'Product Moderation Notice';
     }
-
-    private function sendSponsorshipStatus(string $email): string
-    {
-        $sampleSponsorship = SponsorshipRequest::with(['user', 'product'])->first() ?? new SponsorshipRequest([
-            'id' => 999,
-            'status' => 'approved',
-            'package_type' => 'featured_artisan',
-        ]);
+    private function sendSponsorshipStatus(string $email): string {
+        $sampleSponsorship = SponsorshipRequest::with(['user', 'product'])->first() ?? new SponsorshipRequest(['id' => 999, 'status' => 'approved', 'package_type' => 'featured_artisan']);
         Notification::route('mail', $email)->notify(
             new SponsorshipStatusNotification($sampleSponsorship)
         );
-
         return 'Sponsorship Status Notice';
     }
-
-    private function sendRawTemplate(string $email, string $subject, string $body, string $label): string
-    {
+    private function sendRawTemplate(string $email, string $subject, string $body, string $label): string {
         Mail::raw($body, function ($message) use ($email, $subject) {
             $message->to($email)->subject($subject);
         });
-
         return $label;
     }
 }

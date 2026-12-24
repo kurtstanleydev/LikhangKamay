@@ -1,30 +1,14 @@
 <?php
-
 declare(strict_types=1);
-
 namespace App\Http\Requests\Seller;
-
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
-
-class UpdateShopSettingsRequest extends FormRequest
-{
-    /**
-     * Determine if the user is authorized to make this request.
-     */
-    public function authorize(): bool
-    {
+class UpdateShopSettingsRequest extends FormRequest {
+    public function authorize(): bool {
         $user = $this->user()?->getEffectiveSeller();
         return (bool) ($user && $user->isArtisan());
     }
-
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
-    public function rules(): array
-    {
+    public function rules(): array {
         return [
             'bio' => 'nullable|string|max:500',
             'banner_image' => [
@@ -32,12 +16,8 @@ class UpdateShopSettingsRequest extends FormRequest
                 function ($attribute, $value, $fail) {
                     if ($value instanceof UploadedFile) {
                         $ext = strtolower($value->getClientOriginalExtension());
-                        if (!in_array($ext, ['jpeg', 'jpg', 'png', 'gif', 'webp'], true)) {
-                            $fail('The banner image must be a file of type: jpeg, png, jpg, gif, webp.');
-                        }
-                        if ($value->getSize() > 5242880) {
-                            $fail('The banner image must not be greater than 5120 kilobytes.');
-                        }
+                        if (!in_array($ext, ['jpeg', 'jpg', 'png', 'gif', 'webp'], true)) { $fail('The banner image must be a file of type: jpeg, png, jpg, gif, webp.'); }
+                        if ($value->getSize() > 5242880) { $fail('The banner image must not be greater than 5120 kilobytes.'); }
                     } elseif (!is_string($value)) {
                         $fail('The banner image must be a valid image file or storage key.');
                     }
@@ -48,12 +28,8 @@ class UpdateShopSettingsRequest extends FormRequest
                 function ($attribute, $value, $fail) {
                     if ($value instanceof UploadedFile) {
                         $ext = strtolower($value->getClientOriginalExtension());
-                        if (!in_array($ext, ['jpeg', 'jpg', 'png', 'gif', 'webp'], true)) {
-                            $fail('The avatar must be a file of type: jpeg, png, jpg, gif, webp.');
-                        }
-                        if ($value->getSize() > 10485760) {
-                            $fail('The avatar must not be greater than 10240 kilobytes.');
-                        }
+                        if (!in_array($ext, ['jpeg', 'jpg', 'png', 'gif', 'webp'], true)) { $fail('The avatar must be a file of type: jpeg, png, jpg, gif, webp.'); }
+                        if ($value->getSize() > 10485760) { $fail('The avatar must not be greater than 10240 kilobytes.'); }
                     } elseif (!is_string($value)) {
                         $fail('The avatar must be a valid image file or storage key.');
                     }

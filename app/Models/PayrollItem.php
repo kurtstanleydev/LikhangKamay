@@ -1,10 +1,7 @@
 <?php
-
 namespace App\Models;
-
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-
 /**
  * @property int $id
  * @property int $payroll_id
@@ -26,45 +23,15 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property-read \App\Models\Payroll $payroll
  * @property-read \App\Models\Employee|null $employee
  */
-class PayrollItem extends Model
-{
+class PayrollItem extends Model {
     use SoftDeletes;
-
     protected $fillable = [
-        'payroll_id',
-        'employee_id',
-        'base_salary',
-        'days_worked',
-        'absences_days',
-        'undertime_hours',
-        'overtime_hours',
-        'overtime_pay',
-        'rest_day_ot_hours',
-        'rest_day_ot_pay',
-        'holiday_ot_hours',
-        'holiday_ot_pay',
-        'paid_leave_days',
-        'gross_pay',
-        'taxable_income',
-        'sss_ee',
-        'sss_er',
-        'philhealth_ee',
-        'philhealth_er',
-        'pagibig_ee',
-        'pagibig_er',
-        'withholding_tax',
-        'deductions',
-        'bonus',
+        'payroll_id', 'employee_id', 'base_salary', 'days_worked', 'absences_days', 'undertime_hours', 'overtime_hours', 'overtime_pay',
+        'rest_day_ot_hours', 'rest_day_ot_pay', 'holiday_ot_hours', 'holiday_ot_pay', 'paid_leave_days', 'gross_pay', 'taxable_income',
+        'sss_ee', 'sss_er', 'philhealth_ee', 'philhealth_er', 'pagibig_ee', 'pagibig_er', 'withholding_tax', 'deductions', 'bonus',
         'net_pay'
     ];
-
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
-    protected function casts(): array
-    {
+    protected function casts(): array {
         return [
             'gross_pay' => 'float',
             'taxable_income' => 'float',
@@ -77,9 +44,7 @@ class PayrollItem extends Model
             'withholding_tax' => 'float',
         ];
     }
-
-    public static function filterSchemaCompatibleAttributes(array $attributes): array
-    {
+    public static function filterSchemaCompatibleAttributes(array $attributes): array {
         $absenceDeduction = (float) ($attributes['absence_deduction'] ?? 0);
         $undertimeDeduction = (float) ($attributes['undertime_deduction'] ?? 0);
         $statutoryEe = (float) (
@@ -88,28 +53,13 @@ class PayrollItem extends Model
             ($attributes['pagibig_ee'] ?? 0) +
             ($attributes['withholding_tax'] ?? 0)
         );
-
         unset($attributes['absence_deduction'], $attributes['undertime_deduction']);
-
-        if (!isset($attributes['deductions'])) {
-            $attributes['deductions'] = round($absenceDeduction + $undertimeDeduction + $statutoryEe, 2);
-        }
+        if (!isset($attributes['deductions'])) { $attributes['deductions'] = round($absenceDeduction + $undertimeDeduction + $statutoryEe, 2); }
         $attributes['bonus'] = (float) ($attributes['bonus'] ?? 0);
-
         return $attributes;
     }
-
-    public function payroll()
-    {
-        return $this->belongsTo(Payroll::class);
-    }
-
-    public function employee()
-    {
-        return $this->belongsTo(Employee::class)->withTrashed();
-    }
-    public static function forgetSchemaSupportCache(): void
-    {
-        // No-op for compatibility
+    public function payroll() { return $this->belongsTo(Payroll::class); }
+    public function employee() { return $this->belongsTo(Employee::class)->withTrashed(); }
+    public static function forgetSchemaSupportCache(): void {
     }
 }

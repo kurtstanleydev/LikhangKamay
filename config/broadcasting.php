@@ -1,7 +1,5 @@
 <?php
-
 return [
-
     /*
     |--------------------------------------------------------------------------
     | Default Broadcaster
@@ -14,9 +12,7 @@ return [
     | Supported: "reverb", "pusher", "ably", "redis", "log", "null"
     |
     */
-
     'default' => env('BROADCAST_CONNECTION', 'null'),
-
     /*
     |--------------------------------------------------------------------------
     | Broadcast Connections
@@ -27,9 +23,7 @@ return [
     | each available type of connection are provided inside this array.
     |
     */
-
     'connections' => [
-
         'pusher' => [
             'driver' => 'pusher',
             'key' => env('PUSHER_APP_KEY'),
@@ -46,25 +40,11 @@ return [
             'client_options' => [
                 'connect_timeout' => 5.0,
                 'timeout' => 5.0,
-                'curl' => [
-                    CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
-                ],
+                'curl' => [CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4],
             ],
         ],
-
-        'ably' => [
-            'driver' => 'ably',
-            'key' => env('ABLY_KEY'),
-        ],
-
-        'log' => [
-            'driver' => 'log',
-        ],
-
-        'null' => [
-            'driver' => 'null',
-        ],
-
+        'ably' => ['driver' => 'ably', 'key' => env('ABLY_KEY')],
+        'log' => ['driver' => 'log'],
+        'null' => ['driver' => 'null'],
     ],
-
 ];

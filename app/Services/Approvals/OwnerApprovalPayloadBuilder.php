@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Services\Approvals;
-
 use App\Models\Discount;
 use App\Models\Employee;
 use App\Models\Order;
@@ -12,16 +10,9 @@ use App\Models\User;
 use App\Models\Voucher;
 use App\Services\StorageUrl;
 use App\Support\HRWorkflowHelper;
-
-class OwnerApprovalPayloadBuilder
-{
-    public function buildPayrollPayload(Payroll $payroll, User $seller): array
-    {
-        $serialized = HRWorkflowHelper::serializePayrollRun($payroll->loadMissing([
-            'items.employee' => fn ($query) => $query->withTrashed(),
-            'requester',
-        ]), $seller);
-
+class OwnerApprovalPayloadBuilder {
+    public function buildPayrollPayload(Payroll $payroll, User $seller): array {
+        $serialized = HRWorkflowHelper::serializePayrollRun($payroll->loadMissing(['items.employee' => fn ($query) => $query->withTrashed(), 'requester']), $seller);
         $lineItems = collect($serialized['line_items'] ?? [])->map(function ($item) {
             return [
                 'name' => $item['employee_name'] ?? 'Employee',
@@ -46,7 +37,6 @@ class OwnerApprovalPayloadBuilder
                 'payment_method' => 'Direct Payout',
             ];
         })->values()->all();
-
         return [
             'period' => $payroll->month,
             'staff_count' => (int) $payroll->employee_count,
@@ -63,13 +53,7 @@ class OwnerApprovalPayloadBuilder
             'breakdown' => $lineItems,
         ];
     }
-
-    public function buildStaffRatePayload(
-        Employee $employee,
-        float $newRate,
-        ?string $justification = null,
-        ?string $effectiveDate = null
-    ): array {
+    public function buildStaffRatePayload(Employee $employee, float $newRate, ?string $justification = null, ?string $effectiveDate = null): array {
         return [
             'employee_id' => $employee->id,
             'employee_name' => $employee->name,
@@ -82,23 +66,13 @@ class OwnerApprovalPayloadBuilder
             'justification' => $justification,
         ];
     }
-
-    /**
-     * @param  array<string, mixed>  $proposed
-     */
-    public function buildProductDraftPayload(
-        Product $product,
-        array $proposed,
-        string $action = 'publish',
-        ?string $notes = null
-    ): array {
+    public function buildProductDraftPayload(Product $product, array $proposed, string $action = 'publish', ?string $notes = null): array {
         $oldPrice = (float) $product->price;
         $newPrice = isset($proposed['price']) ? (float) $proposed['price'] : $oldPrice;
         $oldCost = (float) ($product->cost_price ?? 0);
         $newCost = isset($proposed['cost_price']) ? (float) $proposed['cost_price'] : $oldCost;
         $marginAmount = max(0, $newPrice - $newCost);
         $marginPercent = $newPrice > 0 ? round(($marginAmount / $newPrice) * 100, 1) : 0.0;
-
         return [
             'product_id' => $product->id,
             'product_name' => $proposed['name'] ?? $product->name,
@@ -118,14 +92,8 @@ class OwnerApprovalPayloadBuilder
             'notes' => $notes,
         ];
     }
-
-    public function buildProcurementPayload(
-        Supply $supply,
-        int $quantity,
-        ?string $notes = null
-    ): array {
+    public function buildProcurementPayload(Supply $supply, int $quantity, ?string $notes = null): array {
         $unitCost = (float) $supply->unit_cost;
-
         return [
             'supply_id' => $supply->id,
             'materials' => $supply->name,
@@ -139,36 +107,20 @@ class OwnerApprovalPayloadBuilder
             'notes' => $notes,
         ];
     }
-
-    /**
-     * @param  array<int, int>  $productIds
-     */
-    public function buildDiscountPayload(Discount $discount, array $productIds): array
-    {
+    public function buildDiscountPayload(Discount $discount, array $productIds): array {
         $products = Product::whereIn('id', $productIds)->get(['id', 'name', 'sku', 'price']);
         $type = $discount->type ?? 'percentage';
         $val = (float) ($discount->value ?? 0);
         $display = $type === 'percentage' ? "{$val}% OFF" : '₱' . number_format($val, 2) . ' OFF';
-
         $lineItems = $products->map(function ($p) use ($type, $val) {
             $orig = (float) $p->price;
             $disc = $type === 'percentage'
                 ? max(0.00, $orig * (1 - ($val / 100)))
                 : max(0.00, $orig - $val);
-
-            return [
-                'id' => $p->id,
-                'name' => $p->name,
-                'sku' => $p->sku,
-                'original_price' => $orig,
-                'discounted_price' => round($disc, 2),
-                'savings' => round($orig - $disc, 2),
-            ];
+            return ['id' => $p->id, 'name' => $p->name, 'sku' => $p->sku, 'original_price' => $orig, 'discounted_price' => round($disc, 2), 'savings' => round($orig - $disc, 2)];
         })->values()->all();
-
         $startAt = $discount->start_at ? (is_string($discount->start_at) ? $discount->start_at : $discount->start_at->toDateString()) : null;
         $endAt = $discount->end_at ? (is_string($discount->end_at) ? $discount->end_at : $discount->end_at->toDateString()) : null;
-
         return [
             'discount_id' => $discount->id,
             'campaign_name' => $discount->name ?: 'Special Promotion',
@@ -185,44 +137,28 @@ class OwnerApprovalPayloadBuilder
             'items' => $lineItems,
         ];
     }
-
-    public function buildVoucherPayload(Voucher $voucher): array
-    {
+    public function buildVoucherPayload(Voucher $voucher): array {
         $type = $voucher->discount_type ?? Voucher::TYPE_PERCENTAGE;
         $val = (float) ($voucher->discount_value ?? 0);
         $display = $type === Voucher::TYPE_PERCENTAGE
             ? "{$val}% OFF"
             : 'PHP ' . number_format($val, 2) . ' OFF';
-
         $productIds = array_values(array_filter(array_map('intval', (array) ($voucher->applicable_products ?? []))));
         $products = !empty($productIds)
             ? Product::whereIn('id', $productIds)->get(['id', 'name', 'sku', 'price'])
             : collect();
-
         $lineItems = $products->map(function ($p) use ($type, $val, $voucher) {
             $orig = (float) $p->price;
             $saved = $type === Voucher::TYPE_PERCENTAGE
                 ? round($orig * ($val / 100), 2)
                 : $val;
-            if ($type === Voucher::TYPE_PERCENTAGE && $voucher->max_discount !== null && (float) $voucher->max_discount > 0) {
-                $saved = min($saved, (float) $voucher->max_discount);
-            }
+            if ($type === Voucher::TYPE_PERCENTAGE && $voucher->max_discount !== null && (float) $voucher->max_discount > 0) { $saved = min($saved, (float) $voucher->max_discount); }
             $disc = max(0.00, round($orig - $saved, 2));
-
-            return [
-                'id' => $p->id,
-                'name' => $p->name,
-                'sku' => $p->sku,
-                'original_price' => $orig,
-                'discounted_price' => $disc,
-                'savings' => round($orig - $disc, 2),
-            ];
+            return ['id' => $p->id, 'name' => $p->name, 'sku' => $p->sku, 'original_price' => $orig, 'discounted_price' => $disc, 'savings' => round($orig - $disc, 2)];
         })->values()->all();
-
         $schedule = ($voucher->starts_at || $voucher->expires_at)
             ? (($voucher->starts_at ? $voucher->starts_at->toDateString() : 'Immediate') . ' to ' . ($voucher->expires_at ? $voucher->expires_at->toDateString() : 'No Expiry'))
             : 'Immediate / Ongoing';
-
         return [
             'voucher_id' => $voucher->id,
             'voucher_code' => $voucher->code,
@@ -244,14 +180,8 @@ class OwnerApprovalPayloadBuilder
             'items' => $lineItems,
         ];
     }
-
-    public function buildRefundPayload(
-        Order $order,
-        string $actionType = 'refund',
-        ?string $resolutionDescription = null
-    ): array {
+    public function buildRefundPayload(Order $order, string $actionType = 'refund', ?string $resolutionDescription = null): array {
         $proofUrl = $order->return_proof_image ? StorageUrl::url($order->return_proof_image) : null;
-
         return [
             'order_id' => $order->id,
             'order_number' => $order->order_number,

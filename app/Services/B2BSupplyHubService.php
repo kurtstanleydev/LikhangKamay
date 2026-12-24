@@ -1,9 +1,6 @@
 <?php
-
 declare(strict_types=1);
-
 namespace App\Services;
-
 use App\Events\ProductWholesaleSettingsUpdated;
 use App\Models\Order;
 use App\Models\Product;
@@ -16,11 +13,8 @@ use App\Support\OrderWorkflowHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
-
-class B2BSupplyHubService
-{
+class B2BSupplyHubService {
     public const SUPPLY_CATEGORIES = FetchB2BCatalog::SUPPLY_CATEGORIES;
-
     public const SUPPLY_UNITS = [
         'pcs' => 'Pieces (pcs)',
         'kg' => 'Kilograms (kg)',
@@ -33,28 +27,13 @@ class B2BSupplyHubService
         'liters' => 'Liters / Liquid bottles',
         'set' => 'Sets',
     ];
-
-    public function __construct(
-        private readonly VehicleTypeResolver $vehicleTypeResolver
-    ) {}
-
-    /**
-     * Retrieve listings data for the seller's published wholesale materials.
-     */
-    public function getMyListingsData(User $actor): array
-    {
+    public function __construct(private readonly VehicleTypeResolver $vehicleTypeResolver) {}
+    public function getMyListingsData(User $actor): array {
         $activeOrdersCount = Order::where('user_id', $actor->id)
-            ->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')))
-            ->whereIn('status', ['Pending', 'Accepted', 'Processing', 'Shipped', 'Ready for Pickup', 'Delivered'])
-            ->count();
-
+            ->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')))->whereIn('status', ['Pending', 'Accepted', 'Processing', 'Shipped', 'Ready for Pickup', 'Delivered'])->count();
         $wholesaleSalesCount = Order::where('artisan_id', $actor->id)
-            ->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')))
-            ->whereIn('status', ['Pending', 'Accepted', 'Processing', 'Shipped', 'Ready for Pickup', 'Delivered'])
-            ->count();
-
-        $products = Product::where('user_id', $actor->id)
-            ->select([
+            ->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')))->whereIn('status', ['Pending', 'Accepted', 'Processing', 'Shipped', 'Ready for Pickup', 'Delivered'])->count();
+        $products = Product::where('user_id', $actor->id)->select([
                 'id', 'name', 'sku', 'category', 'price', 'stock',
                 'weight', 'is_b2b_supply', 'moq', 'wholesale_price',
                 'wholesale_min_qty', 'supply_unit', 'cover_photo_path',
@@ -80,7 +59,6 @@ class B2BSupplyHubService
                     'img' => $product->img,
                 ];
             });
-
         return [
             'products' => $products,
             'availableCategories' => self::SUPPLY_CATEGORIES,
@@ -90,12 +68,7 @@ class B2BSupplyHubService
             'wholesaleSalesCount' => $wholesaleSalesCount,
         ];
     }
-
-    /**
-     * Update wholesale listing configuration and emit decoupled activity event.
-     */
-    public function updateProductWholesaleSettings(User $actor, Product $product, array $validated): string
-    {
+    public function updateProductWholesaleSettings(User $actor, Product $product, array $validated): string {
         $product->update([
             'is_b2b_supply' => $validated['is_b2b_supply'],
             'moq' => $validated['moq'] ?? 1,
@@ -103,55 +76,23 @@ class B2BSupplyHubService
             'wholesale_min_qty' => $validated['wholesale_min_qty'] ?? null,
             'supply_unit' => $validated['supply_unit'] ?? ($product->supply_unit ?: 'pcs'),
         ]);
-
         $isListed = (bool) $validated['is_b2b_supply'];
-
         ProductWholesaleSettingsUpdated::dispatch($product, $actor, $validated, $isListed);
-
         return $isListed
             ? "Published \"{$product->name}\" to peer studio supplies."
             : "Unpublished \"{$product->name}\" from peer studio supplies.";
     }
-
-    /**
-     * Retrieve cart overview data for material procurement.
-     */
-    public function getCartData(User $actor): array
-    {
-        $myPublishedCount = Product::where('user_id', $actor->id)
-            ->where('is_b2b_supply', DB::raw('true'))
-            ->count();
-
+    public function getCartData(User $actor): array {
+        $myPublishedCount = Product::where('user_id', $actor->id)->where('is_b2b_supply', DB::raw('true'))->count();
         $activeOrdersCount = Order::where('user_id', $actor->id)
-            ->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')))
-            ->whereIn('status', ['Pending', 'Accepted', 'Processing', 'Shipped', 'Ready for Pickup', 'Delivered'])
-            ->count();
-
+            ->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')))->whereIn('status', ['Pending', 'Accepted', 'Processing', 'Shipped', 'Ready for Pickup', 'Delivered'])->count();
         $cart = (array) Session::get('cart', []);
-
-        return [
-            'cart' => $cart,
-            'myPublishedCount' => $myPublishedCount,
-            'activeOrdersCount' => $activeOrdersCount,
-            'openOrdersCount' => $activeOrdersCount,
-            'pricing' => OrderFinanceService::getPricingData(),
-        ];
+        return ['cart' => $cart, 'myPublishedCount' => $myPublishedCount, 'activeOrdersCount' => $activeOrdersCount, 'openOrdersCount' => $activeOrdersCount, 'pricing' => OrderFinanceService::getPricingData()];
     }
-
-    /**
-     * Retrieve checkout view data for procurement order.
-     */
-    public function getCheckoutData(User $actor, array $items): array
-    {
-        $myPublishedCount = Product::where('user_id', $actor->id)
-            ->where('is_b2b_supply', DB::raw('true'))
-            ->count();
-
+    public function getCheckoutData(User $actor, array $items): array {
+        $myPublishedCount = Product::where('user_id', $actor->id)->where('is_b2b_supply', DB::raw('true'))->count();
         $activeOrdersCount = Order::where('user_id', $actor->id)
-            ->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')))
-            ->whereIn('status', ['Pending', 'Accepted', 'Processing', 'Shipped', 'Ready for Pickup', 'Delivered'])
-            ->count();
-
+            ->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')))->whereIn('status', ['Pending', 'Accepted', 'Processing', 'Shipped', 'Ready for Pickup', 'Delivered'])->count();
         return [
             'items' => $items,
             'pricing' => OrderFinanceService::getPricingData(),
@@ -161,20 +102,10 @@ class B2BSupplyHubService
             'userAddresses' => $actor->addresses,
         ];
     }
-
-    /**
-     * Retrieve inbound B2B material sourcing orders.
-     */
-    public function getSourcingOrdersData(User $actor, Request $request): array
-    {
+    public function getSourcingOrdersData(User $actor, Request $request): array {
         $statusFilter = $request->input('status', 'all');
         $search = trim((string) $request->input('search', ''));
-
-        $query = Order::with(['items.product', 'seller', 'delivery'])
-            ->where('user_id', $actor->id)
-            ->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')))
-            ->latest();
-
+        $query = Order::with(['items.product', 'seller', 'delivery'])->where('user_id', $actor->id)->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')))->latest();
         if ($search !== '') {
             $like = DB::connection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'like';
             $query->where(function ($q) use ($search, $like) {
@@ -184,7 +115,6 @@ class B2BSupplyHubService
                   });
             });
         }
-
         if ($statusFilter !== 'all') {
             if ($statusFilter === 'active') {
                 $query->whereIn('status', ['Pending', 'Accepted', 'Processing', 'Shipped', 'Ready for Pickup']);
@@ -196,15 +126,12 @@ class B2BSupplyHubService
                 $query->whereIn('status', ['Cancelled', 'Refunded']);
             }
         }
-
         $orders = $query->paginate(8)->withQueryString();
-
         $orders->through(function ($order) {
             $merchandiseSubtotal = (float) ($order->merchandise_subtotal ?? $order->items->sum(fn($i) => ($i->price ?? $i->unit_price ?? 0) * $i->quantity));
             $shippingFee = $order->getResolvedShippingFeeAmount();
             $convenienceFee = (float) ($order->convenience_fee_amount ?? 0);
             $totalAmount = (float) ($order->total_amount ?? ($merchandiseSubtotal + $shippingFee + $convenienceFee));
-
             return [
                 'id' => $order->order_number ?: (string)$order->id,
                 'db_id' => $order->id,
@@ -242,32 +169,20 @@ class B2BSupplyHubService
                 ])->all(),
             ];
         });
-
-        $statusCounts = Order::where('user_id', $actor->id)
-            ->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')))
-            ->selectRaw("
+        $statusCounts = Order::where('user_id', $actor->id)->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')))->selectRaw("
                 SUM(CASE WHEN status IN ('Pending', 'Accepted', 'Processing', 'Shipped', 'Ready for Pickup') THEN 1 ELSE 0 END) as active_count,
                 SUM(CASE WHEN status = 'Delivered' THEN 1 ELSE 0 END) as delivered_count,
                 SUM(CASE WHEN status = 'Completed' THEN 1 ELSE 0 END) as completed_count,
                 SUM(CASE WHEN status IN ('Cancelled', 'Refunded') THEN 1 ELSE 0 END) as cancelled_count
-            ")
-            ->first();
-
+            ")->first();
         $activeOrdersCount = (int) ($statusCounts->active_count ?? 0);
         $deliveredOrdersCount = (int) ($statusCounts->delivered_count ?? 0);
         $completedOrdersCount = (int) ($statusCounts->completed_count ?? 0);
         $cancelledOrdersCount = (int) ($statusCounts->cancelled_count ?? 0);
         $openOrdersCount = $activeOrdersCount + $deliveredOrdersCount;
-
-        $myPublishedCount = Product::where('user_id', $actor->id)
-            ->where('is_b2b_supply', DB::raw('true'))
-            ->count();
-
+        $myPublishedCount = Product::where('user_id', $actor->id)->where('is_b2b_supply', DB::raw('true'))->count();
         $wholesaleSalesCount = Order::where('artisan_id', $actor->id)
-            ->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')))
-            ->whereIn('status', ['Pending', 'Accepted', 'Processing', 'Shipped', 'Ready for Pickup', 'Delivered'])
-            ->count();
-
+            ->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')))->whereIn('status', ['Pending', 'Accepted', 'Processing', 'Shipped', 'Ready for Pickup', 'Delivered'])->count();
         return [
             'orders' => $orders,
             'activeOrdersCount' => $activeOrdersCount,
@@ -277,28 +192,17 @@ class B2BSupplyHubService
             'openOrdersCount' => $openOrdersCount,
             'myPublishedCount' => $myPublishedCount,
             'wholesaleSalesCount' => $wholesaleSalesCount,
-            'filters' => [
-                'search' => $search,
-                'status' => $statusFilter,
-            ],
+            'filters' => ['search' => $search, 'status' => $statusFilter],
         ];
     }
-
-    /**
-     * Retrieve wholesale supply sales orders placed by peer artisans.
-     */
-    public function getWholesaleSalesData(User $actor, Request $request): array
-    {
+    public function getWholesaleSalesData(User $actor, Request $request): array {
         $statusFilter = $request->input('status', 'all');
         $search = trim((string) $request->input('search', ''));
-
         $query = Order::with(['items.product', 'user', 'delivery'])
             ->where('artisan_id', $actor->id)
             ->whereHas('items', function ($iq) {
                 $iq->where('is_b2b_supply', DB::raw('true'));
-            })
-            ->latest();
-
+            })->latest();
         if ($search !== '') {
             $like = DB::connection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'like';
             $query->where(function ($q) use ($search, $like) {
@@ -313,7 +217,6 @@ class B2BSupplyHubService
                   });
             });
         }
-
         if ($statusFilter !== 'all') {
             if ($statusFilter === 'pending') {
                 $query->where('status', 'Pending');
@@ -329,9 +232,7 @@ class B2BSupplyHubService
                 $query->whereIn('status', ['Cancelled', 'Refunded']);
             }
         }
-
         $orders = $query->paginate(8)->withQueryString();
-
         $orders->through(function ($order) use ($actor) {
             $bookingRequirements = OrderWorkflowHelper::lalamoveBookingRequirements($order, $actor);
             $vehicleInfo = $this->vehicleTypeResolver->resolveForItems($order->items);
@@ -378,35 +279,23 @@ class B2BSupplyHubService
                 ]),
             ];
         });
-
-        $statusCounts = Order::where('artisan_id', $actor->id)
-            ->whereHas('items', fn($iq) => $iq->where('is_b2b_supply', DB::raw('true')))
-            ->selectRaw("
+        $statusCounts = Order::where('artisan_id', $actor->id)->whereHas('items', fn($iq) => $iq->where('is_b2b_supply', DB::raw('true')))->selectRaw("
                 SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END) as pending_count,
                 SUM(CASE WHEN status IN ('Accepted', 'Processing') THEN 1 ELSE 0 END) as processing_count,
                 SUM(CASE WHEN status IN ('Shipped', 'Ready for Pickup') THEN 1 ELSE 0 END) as shipped_count,
                 SUM(CASE WHEN status = 'Delivered' THEN 1 ELSE 0 END) as delivered_count,
                 SUM(CASE WHEN status = 'Completed' THEN 1 ELSE 0 END) as completed_count,
                 SUM(CASE WHEN status IN ('Cancelled', 'Refunded') THEN 1 ELSE 0 END) as cancelled_count
-            ")
-            ->first();
-
-        $myPublishedCount = Product::where('user_id', $actor->id)
-            ->where('is_b2b_supply', DB::raw('true'))
-            ->count();
-
+            ")->first();
+        $myPublishedCount = Product::where('user_id', $actor->id)->where('is_b2b_supply', DB::raw('true'))->count();
         $inboundOrdersCount = Order::where('user_id', $actor->id)
-            ->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')))
-            ->whereIn('status', ['Pending', 'Accepted', 'Processing', 'Shipped', 'Ready for Pickup', 'Delivered'])
-            ->count();
-
+            ->whereHas('items', fn($q) => $q->where('is_b2b_supply', DB::raw('true')))->whereIn('status', ['Pending', 'Accepted', 'Processing', 'Shipped', 'Ready for Pickup', 'Delivered'])->count();
         $activeSalesCount = (int) (
             ($statusCounts->pending_count ?? 0) +
             ($statusCounts->processing_count ?? 0) +
             ($statusCounts->shipped_count ?? 0) +
             ($statusCounts->delivered_count ?? 0)
         );
-
         return [
             'orders' => $orders,
             'activeSalesCount' => $activeSalesCount,
@@ -420,18 +309,10 @@ class B2BSupplyHubService
             'activeOrdersCount' => $inboundOrdersCount,
             'openOrdersCount' => $inboundOrdersCount,
             'wholesaleSalesCount' => $activeSalesCount,
-            'filters' => [
-                'search' => $search,
-                'status' => $statusFilter,
-            ],
+            'filters' => ['search' => $search, 'status' => $statusFilter],
         ];
     }
-
-    /**
-     * Retrieve printable purchase order / commercial invoice.
-     */
-    public function getInvoiceOrder(User $actor, string $id): Order
-    {
+    public function getInvoiceOrder(User $actor, string $id): Order {
         return Order::with([
             'items' => function ($query) {
                 $query->select('id', 'order_id', 'product_id', 'product_name', 'variant', 'quantity', 'price', 'product_img', 'is_b2b_supply', 'supply_unit');
@@ -443,40 +324,17 @@ class B2BSupplyHubService
             ->where(function ($q) use ($id) {
                 if (is_numeric($id)) {
                     $q->where('id', (int) $id)->orWhere('order_number', (string) $id);
-                } else {
-                    $q->where('order_number', (string) $id);
-                }
+                } else { $q->where('order_number', (string) $id); }
             })
             ->where(function ($q) use ($actor) {
                 $q->where('user_id', $actor->id)->orWhere('artisan_id', $actor->id);
-            })
-            ->firstOrFail();
+            })->firstOrFail();
     }
-
-    /**
-     * Compute current month B2B procurement order usage and quota limits.
-     * Premium artisans: capped at 10 wholesale orders per billing month.
-     * Elite (super_premium) artisans: unlimited.
-     *
-     * @return array{used: int, limit: int|null, is_unlimited: bool, can_order: bool}
-     */
-    public function getMonthlySourcingUsage(User $actor): array
-    {
+    public function getMonthlySourcingUsage(User $actor): array {
         $isElite = $actor->getEffectivePremiumTier() === 'super_premium';
-
-        $usedCount = Order::where('user_id', $actor->id)
-            ->whereHas('items', fn ($q) => $q->where('is_b2b_supply', DB::raw('true')))
-            ->whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])
-            ->count();
-
+        $usedCount = Order::where('user_id', $actor->id)->whereHas('items', fn ($q) => $q->where('is_b2b_supply', DB::raw('true')))->whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])->count();
         $limit = $isElite ? null : 10;
         $canOrder = $isElite || $usedCount < 10;
-
-        return [
-            'used' => $usedCount,
-            'limit' => $limit,
-            'is_unlimited' => $isElite,
-            'can_order' => $canOrder,
-        ];
+        return ['used' => $usedCount, 'limit' => $limit, 'is_unlimited' => $isElite, 'can_order' => $canOrder];
     }
 }

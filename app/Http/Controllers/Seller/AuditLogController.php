@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Http\Controllers\Seller;
-
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Concerns\InteractsWithSellerContext;
 use App\Services\Audit\AuditLogAggregationService;
@@ -10,25 +8,13 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-
-class AuditLogController extends Controller
-{
+class AuditLogController extends Controller {
     use InteractsWithSellerContext;
-
-    /**
-     * Display the aggregated audit log dashboard.
-     *
-     * @param AuditLogAggregationService $auditService
-     * @return Response
-     */
-    public function index(Request $request, AuditLogAggregationService $auditService): Response
-    {
+    public function index(Request $request, AuditLogAggregationService $auditService): Response {
         $user = $request->user();
         $seller = $this->sellerOwner();
         $isStaff = $user->id !== $seller->id;
-
         $sources = $auditService->getAuditSources($seller);
-
         $entries = collect($sources)
             ->pluck('entries')
             ->flatten(1)
@@ -38,13 +24,7 @@ class AuditLogController extends Controller
                         || (isset($entry['actor_user_id']) && (int)$entry['actor_user_id'] === (int)$user->id)
                         || (isset($entry['user_id']) && (int)$entry['user_id'] === (int)$user->id);
                 });
-            })
-            ->sortByDesc('sort_at')
-            ->take(120)
-            ->values()
-            ->map(fn (array $entry) => collect($entry)->except('sort_at')->all())
-            ->all();
-
+            })->sortByDesc('sort_at')->take(120)->values()->map(fn (array $entry) => collect($entry)->except('sort_at')->all())->all();
         $coverage = collect($sources)->map(function (array $source, string $key) {
             return [
                 'key' => $key,
@@ -56,7 +36,6 @@ class AuditLogController extends Controller
                     : 'This source is not fully tracked in the current database state.',
             ];
         })->values()->all();
-
         return Inertia::render('Seller/Profile/AuditLog', [
             'auditLog' => [
                 'summary' => [
@@ -76,22 +55,13 @@ class AuditLogController extends Controller
                     'latest_event_at' => $entries[0]['occurred_at'] ?? null,
                     'coverage' => $coverage,
                     'is_staff_view' => $isStaff,
-                    'missing_sources' => collect($coverage)
-                        ->filter(fn (array $source) => !$source['available'])
-                        ->pluck('label')
-                        ->values()
-                        ->all(),
+                    'missing_sources' => collect($coverage)->filter(fn (array $source) => !$source['available'])->pluck('label')->values()->all(),
                 ],
                 'entries' => $entries,
             ],
         ]);
     }
-
-    /**
-     * Get JSON array of audit entries for the ActivityHistoryDrawer.
-     */
-    public function apiData(Request $request, AuditLogAggregationService $auditService)
-    {
+    public function apiData(Request $request, AuditLogAggregationService $auditService) {
         $user = $request->user();
         if ($user && in_array($user->role, ['admin', 'super_admin'])) {
             $activities = \App\Models\PlatformActivity::with('user:id,name,email,role')
@@ -107,14 +77,12 @@ class AuditLogController extends Controller
                         str_contains($action, 'setting') || str_contains($action, 'config') || str_contains($action, 'taxonomy') || str_contains($action, 'cache') || str_contains($action, 'branding') => 'Settings',
                         default => 'System',
                     };
-
                     $severity = match (true) {
                         str_contains($action, 'rejected') || str_contains($action, 'deleted') || str_contains($action, 'suspended') || str_contains($action, 'takedown') => 'danger',
                         str_contains($action, 'flagged') || str_contains($action, 'dispute') || str_contains($action, 'pending') => 'warning',
                         str_contains($action, 'approved') || str_contains($action, 'restored') || str_contains($action, 'disbursed') || str_contains($action, 'resolved') => 'success',
                         default => 'info',
                     };
-
                     return [
                         'id' => $activity->id,
                         'title' => str_replace('_', ' ', ucwords(strtolower($activity->action))),
@@ -130,14 +98,11 @@ class AuditLogController extends Controller
                         'ip_address' => $activity->ip_address ?? '127.0.0.1',
                     ];
                 });
-
             return response()->json(['entries' => $activities]);
         }
-
         $seller = $this->sellerOwner();
         $isStaff = $user->id !== $seller->id;
         $sources = $auditService->getAuditSources($seller);
-
         $entries = collect($sources)
             ->pluck('entries')
             ->flatten(1)
@@ -147,37 +112,11 @@ class AuditLogController extends Controller
                         || (isset($entry['actor_user_id']) && (int)$entry['actor_user_id'] === (int)$user->id)
                         || (isset($entry['user_id']) && (int)$entry['user_id'] === (int)$user->id);
                 });
-            })
-            ->sortByDesc('sort_at')
-            ->take(100)
-            ->values()
-            ->map(fn (array $entry) => collect($entry)->except('sort_at')->all())
-            ->all();
-
+            })->sortByDesc('sort_at')->take(100)->values()->map(fn (array $entry) => collect($entry)->except('sort_at')->all())->all();
         return response()->json(['entries' => $entries]);
     }
-
-    /**
-     * Export the filtered activity history to a CSV streamed response.
-     *
-     * @param Request $request
-     * @param AuditLogAggregationService $auditService
-     * @param ExportAuditLogCsv $exporter
-     * @return StreamedResponse
-     */
-    public function export(Request $request, AuditLogAggregationService $auditService, ExportAuditLogCsv $exporter): StreamedResponse
-    {
+    public function export(Request $request, AuditLogAggregationService $auditService, ExportAuditLogCsv $exporter): StreamedResponse {
         $seller = $this->sellerOwner();
-
-        return $exporter->execute($seller, $auditService, $request->only([
-            'category',
-            'module',
-            'status',
-            'severity',
-            'actor_type',
-            'start_date',
-            'end_date',
-            'search',
-        ]));
+        return $exporter->execute($seller, $auditService, $request->only(['category', 'module', 'status', 'severity', 'actor_type', 'start_date', 'end_date', 'search']));
     }
 }

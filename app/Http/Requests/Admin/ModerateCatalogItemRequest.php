@@ -1,28 +1,10 @@
 <?php
-
 declare(strict_types=1);
-
 namespace App\Http\Requests\Admin;
-
 use Illuminate\Foundation\Http\FormRequest;
-
-class ModerateCatalogItemRequest extends FormRequest
-{
-    /**
-     * Determine if the user is authorized to make this request.
-     */
-    public function authorize(): bool
-    {
-        return (bool) $this->user()?->isAdmin();
-    }
-
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
-    public function rules(): array
-    {
+class ModerateCatalogItemRequest extends FormRequest {
+    public function authorize(): bool { return (bool) $this->user()?->isAdmin(); }
+    public function rules(): array {
         return [
             'ids' => ['required', 'array', 'min:1'],
             'ids.*' => ['exists:products,id'],
@@ -34,17 +16,11 @@ class ModerateCatalogItemRequest extends FormRequest
             'revision_items.*.note' => ['nullable', 'string', 'max:500'],
         ];
     }
-
-    /**
-     * Configure the validator instance.
-     */
-    public function withValidator($validator): void
-    {
+    public function withValidator($validator): void {
         $validator->after(function ($validator) {
             $action = $this->input('action');
             $feedback = trim((string) $this->input('feedback', ''));
             $items = $this->input('revision_items', []);
-
             if (in_array($action, ['reject', 'flag'], true) && empty($feedback) && empty($items)) {
                 $validator->errors()->add('feedback', 'Select at least one revision item or enter feedback when rejecting or flagging products.');
             }

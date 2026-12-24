@@ -1,21 +1,9 @@
 <?php
-
 declare(strict_types=1);
-
 namespace App\Support;
-
-class HelpCenterDirectory
-{
-    /**
-     * Retrieve categorized FAQs for buyers.
-     *
-     * @param array<string, mixed> $dynamicParams
-     * @return array<int, array<string, mixed>>
-     */
-    public static function getBuyerFaqs(array $dynamicParams = []): array
-    {
+class HelpCenterDirectory {
+    public static function getBuyerFaqs(array $dynamicParams = []): array {
         $returnWindowHours = $dynamicParams['return_window_hours'] ?? 24;
-
         return [
             [
                 'id' => 'cavite-shipping-logistics',
@@ -23,10 +11,7 @@ class HelpCenterDirectory
                 'question' => 'How does delivery work for handcrafted Cavite pottery?',
                 'answer' => 'All pottery on LikhangKamay is crafted within Cavite artisan workshops. Depending on the workshop\'s setup, orders are dispatched either via integrated on-demand couriers (such as Lalamove) or through the artisan\'s dedicated in-house delivery staff. You will receive live GPS telemetry or step-by-step dispatch updates with electronic proof of delivery.',
                 'tags' => ['shipping', 'delivery', 'lalamove', 'cavite', 'tracking'],
-                'deep_link' => [
-                    'label' => 'Track Your Orders',
-                    'route' => 'my-orders.index',
-                ],
+                'deep_link' => ['label' => 'Track Your Orders', 'route' => 'my-orders.index'],
             ],
             [
                 'id' => 'fragile-pottery-packaging',
@@ -41,10 +26,7 @@ class HelpCenterDirectory
                 'question' => "What should I do if my pottery arrives broken or defective?",
                 'answer' => "Under LikhangKamay's dynamic return policy, you have a {$returnWindowHours}-hour inspection window upon delivery. If an item arrives cracked, chipped, or damaged in transit, click 'Request Return / Dispute' on your orders page, select the defect reason, and upload clear photos showing the damaged areas. The artisan can accept a replacement or refund, and our platform admin arbitrates if unresolved.",
                 'tags' => ['returns', 'refund', 'broken', 'dispute', 'warranty', 'damage'],
-                'deep_link' => [
-                    'label' => 'View Order Purchases',
-                    'route' => 'my-orders.index',
-                ],
+                'deep_link' => ['label' => 'View Order Purchases', 'route' => 'my-orders.index'],
             ],
             [
                 'id' => 'payment-methods-and-fees',
@@ -59,10 +41,7 @@ class HelpCenterDirectory
                 'question' => 'Can I download an official BIR Sales Invoice for my purchase?',
                 'answer' => 'Yes. Once an order is confirmed and completed, you can generate and download a compliant BIR Sales Invoice directly from your order details page. For VAT-registered artisan sellers, the invoice transparently displays the 12% inclusive VAT breakdown, tax identification number (TIN), and registered business name.',
                 'tags' => ['invoice', 'vat', 'bir', 'receipt', 'tax'],
-                'deep_link' => [
-                    'label' => 'My Purchases & Invoices',
-                    'route' => 'my-orders.index',
-                ],
+                'deep_link' => ['label' => 'My Purchases & Invoices', 'route' => 'my-orders.index'],
             ],
             [
                 'id' => 'quick-face-check-verification',
@@ -70,10 +49,7 @@ class HelpCenterDirectory
                 'question' => 'Why does the platform ask for a quick face check during registration or checkout?',
                 'answer' => 'To safeguard Cavite artisans against fraudulent orders and bot accounts, first-time buyers undergo a one-time quick face check. The verification processes a 128-dimensional facial embedding client-side without storing raw biometric video. Once verified, you will not be prompted again during checkout.',
                 'tags' => ['face check', 'verification', 'biometrics', 'security', 'privacy'],
-                'deep_link' => [
-                    'label' => 'Check Profile Status',
-                    'route' => 'profile.edit',
-                ],
+                'deep_link' => ['label' => 'Check Profile Status', 'route' => 'profile.edit'],
             ],
             [
                 'id' => 'shop-vouchers-discounts',
@@ -81,10 +57,7 @@ class HelpCenterDirectory
                 'question' => 'How do shop discount vouchers and platform promotions work?',
                 'answer' => 'Artisans can create store-specific promo vouchers (percentage off or fixed amount discounts with minimum spend rules). You can apply valid voucher codes inside your shopping cart or checkout drawer. Vouchers adjust item sub-totals while maintaining accurate BIR tax and delivery fee balances.',
                 'tags' => ['vouchers', 'discounts', 'coupons', 'promo', 'checkout'],
-                'deep_link' => [
-                    'label' => 'Browse Ceramics Catalog',
-                    'route' => 'shop.index',
-                ],
+                'deep_link' => ['label' => 'Browse Ceramics Catalog', 'route' => 'shop.index'],
             ],
             [
                 'id' => 'handmade-pottery-variations',
@@ -95,15 +68,7 @@ class HelpCenterDirectory
             ],
         ];
     }
-
-    /**
-     * Retrieve categorized FAQs for artisan sellers.
-     *
-     * @param array<string, mixed> $dynamicParams
-     * @return array<int, array<string, mixed>>
-     */
-    public static function getArtisanFaqs(array $dynamicParams = []): array
-    {
+    public static function getArtisanFaqs(array $dynamicParams = []): array {
         return [
             [
                 'id' => 'artisan-registration-cavite',
@@ -111,10 +76,7 @@ class HelpCenterDirectory
                 'question' => 'What are the qualifications to sell on LikhangKamay as an artisan?',
                 'answer' => 'Sellers must operate a legitimate pottery, ceramics, or craft workshop located within Cavite province. During onboarding, our automated system inspects your workshop location and permits (Cavite LGU Mayor\'s Permit, DTI Business Name Registration, or BIR Form 2303) using client-side OCR for swift approval.',
                 'tags' => ['artisan', 'seller', 'cavite', 'dti', 'mayor permit', 'registration'],
-                'deep_link' => [
-                    'label' => 'Become an Artisan',
-                    'route' => 'artisan.register',
-                ],
+                'deep_link' => ['label' => 'Become an Artisan', 'route' => 'artisan.register'],
             ],
             [
                 'id' => 'document-ocr-and-revisions',
@@ -160,15 +122,7 @@ class HelpCenterDirectory
             ],
         ];
     }
-
-    /**
-     * Retrieve categorized FAQs for B2B wholesale suppliers.
-     *
-     * @param array<string, mixed> $dynamicParams
-     * @return array<int, array<string, mixed>>
-     */
-    public static function getSupplierFaqs(array $dynamicParams = []): array
-    {
+    public static function getSupplierFaqs(array $dynamicParams = []): array {
         return [
             [
                 'id' => 'supplier-registration-qualifications',
@@ -176,10 +130,7 @@ class HelpCenterDirectory
                 'question' => 'What are the qualifications to supply raw crafting materials on LikhangKamay?',
                 'answer' => 'Wholesale suppliers must operate a verified warehouse, depot, or supply facility in ' . implode(', ', SupplierAddress::SUPPORTED_PROVINCES) . '. During onboarding, applicants upload a business permit from the local government where the warehouse is located, DTI/SEC registration, BIR Form 2303, and proof of the warehouse address, then complete a face check.',
                 'tags' => ['supplier', 'onboarding', 'warehouse', 'cavite', 'permits', 'b2b'],
-                'deep_link' => [
-                    'label' => 'Warehouse Profile',
-                    'route' => 'profile.edit',
-                ],
+                'deep_link' => ['label' => 'Warehouse Profile', 'route' => 'profile.edit'],
             ],
             [
                 'id' => 'supplier-legal-documents',
@@ -194,10 +145,7 @@ class HelpCenterDirectory
                 'question' => 'How do I list bulk raw crafting materials and industrial units?',
                 'answer' => 'Through your Wholesale Catalog, you can add bulk crafting supplies such as stoneware clay, terracotta, pottery glazes, slip, plaster, stains, and kiln accessories. You can specify standard industrial units (25kg bags, 50kg sacks, metric tons, liters, drums, or piece bundles) and assign SKU codes for inventory tracking.',
                 'tags' => ['materials', 'catalog', 'industrial units', 'clay', 'glaze', 'sku'],
-                'deep_link' => [
-                    'label' => 'Manage Wholesale Catalog',
-                    'route' => 'supplier.materials.index',
-                ],
+                'deep_link' => ['label' => 'Manage Wholesale Catalog', 'route' => 'supplier.materials.index'],
             ],
             [
                 'id' => 'supplier-pricing-and-moq',
@@ -205,10 +153,7 @@ class HelpCenterDirectory
                 'question' => 'How do Minimum Order Quantities (MOQ) and wholesale pricing work?',
                 'answer' => 'Each material listing allows you to define a Minimum Order Quantity (MOQ) to prevent broken packaging and ensure commercial-scale viability. Artisan workshops purchasing through the B2B Supply Hub must meet or exceed your specified MOQ threshold before checkout.',
                 'tags' => ['moq', 'pricing', 'wholesale', 'bulk', 'orders'],
-                'deep_link' => [
-                    'label' => 'List New Material',
-                    'route' => 'supplier.materials.index',
-                ],
+                'deep_link' => ['label' => 'List New Material', 'route' => 'supplier.materials.index'],
             ],
             [
                 'id' => 'supplier-order-fulfillment-dispatch',
@@ -216,10 +161,7 @@ class HelpCenterDirectory
                 'question' => 'How do I fulfill and dispatch procurement orders from Cavite artisan studios?',
                 'answer' => 'When a verified artisan studio orders wholesale materials, an alert appears in your Workshop Orders portal. Once prepared in your warehouse, you can transition order status from Pending to Confirmed, In Transit, and Delivered, logging courier dispatch details and tracking information.',
                 'tags' => ['orders', 'fulfillment', 'dispatch', 'logistics', 'workshop'],
-                'deep_link' => [
-                    'label' => 'View Workshop Orders',
-                    'route' => 'supplier.orders.index',
-                ],
+                'deep_link' => ['label' => 'View Workshop Orders', 'route' => 'supplier.orders.index'],
             ],
             [
                 'id' => 'supplier-order-cancellations',
@@ -241,10 +183,7 @@ class HelpCenterDirectory
                 'question' => 'Can I generate and issue official BIR Sales Invoices for wholesale orders?',
                 'answer' => 'Yes. Completed wholesale orders support compliant commercial sales invoices showing itemized industrial units, unit costs, 12% value-added tax (VAT) breakdown, and buyer/seller TINs to satisfy Philippine tax reporting and artisan studio expense accounting.',
                 'tags' => ['invoices', 'vat', 'bir', 'tax', 'sales invoice', 'receipt'],
-                'deep_link' => [
-                    'label' => 'View Completed Orders',
-                    'route' => 'supplier.orders.index',
-                ],
+                'deep_link' => ['label' => 'View Completed Orders', 'route' => 'supplier.orders.index'],
             ],
         ];
     }

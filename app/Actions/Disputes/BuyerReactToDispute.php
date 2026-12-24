@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Actions\Disputes;
-
 use App\Models\Order;
 use App\Models\Dispute;
 use App\Models\Product;
@@ -12,29 +10,12 @@ use App\Notifications\ReplacementResolutionNotification;
 use App\Services\OrderLogisticsService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-
-class BuyerReactToDispute
-{
-    /**
-     * Execute buyer reaction.
-     *
-     * @param string $disputeId
-     * @param string $actionType
-     * @param string|null $escalationReason
-     * @param int $buyerId
-     * @return void
-     * @throws \Exception
-     */
-    public function execute(string $disputeId, string $actionType, ?string $escalationReason, int $buyerId): void
-    {
+class BuyerReactToDispute {
+    public function execute(string $disputeId, string $actionType, ?string $escalationReason, int $buyerId): void {
         DB::transaction(function () use ($disputeId, $actionType, $escalationReason, $buyerId) {
             $dispute = Dispute::lockForUpdate()->findOrFail($disputeId);
             $order = Order::lockForUpdate()->findOrFail($dispute->order_id);
-
-            if ($order->user_id !== $buyerId) {
-                abort(403, 'Unauthorized.');
-            }
-
+            if ($order->user_id !== $buyerId) { abort(403, 'Unauthorized.'); }
             if ($actionType === 'accept_replacement') {
                 $this->handleReplacementAcceptance($dispute, $order, $buyerId);
             } elseif ($actionType === 'escalate') {
@@ -42,39 +23,17 @@ class BuyerReactToDispute
             }
         });
     }
-
-    /**
-     * Handle replacement acceptance logic.
-     */
-    private function handleReplacementAcceptance(Dispute $dispute, Order $order, int $buyerId): void
-    {
-        if ($dispute->status !== 'seller_proposed_replacement') {
-            throw new \Exception('No replacement offer exists for this dispute.');
-        }
-
-        // Decrement stock for items
+    private function handleReplacementAcceptance(Dispute $dispute, Order $order, int $buyerId): void {
+        if ($dispute->status !== 'seller_proposed_replacement') { throw new \Exception('No replacement offer exists for this dispute.'); }
         $order->load('items');
         foreach ($order->items as $item) {
             $product = Product::lockForUpdate()->find($item->product_id);
-            if (!$product || $product->stock < $item->quantity) {
-                throw new \Exception("Insufficient stock to replace " . ($product ? $product->name : 'Unknown Product') . ".");
-            }
+            if (!$product || $product->stock < $item->quantity) { throw new \Exception("Insufficient stock to replace " . ($product ? $product->name : 'Unknown Product') . "."); }
             $product->decrement('stock', $item->quantity);
             $product->refresh();
-            if ($product->track_as_supply && $product->supply) {
-                $product->supply->update(['quantity' => $product->stock]);
-            }
+            if ($product->track_as_supply && $product->supply) { $product->supply->update(['quantity' => $product->stock]); }
         }
-
-        // Archive/cancel existing delivery record for audit trail instead of hard deletion
-        if ($order->shipping_method === 'Delivery' && $order->delivery) {
-            $order->delivery->update([
-                'status' => 'CANCELLED',
-                'failure_reason' => 'Superseded by replacement dispatch',
-            ]);
-        }
-
-        // Reset order status to 'Accepted' for delivery
+        if ($order->shipping_method === 'Delivery' && $order->delivery) { $order->delivery->update(['status' => 'CANCELLED', 'failure_reason' => 'Superseded by replacement dispatch']); }
         $order->update([
             'status' => 'Accepted',
             'accepted_at' => now(),
@@ -89,14 +48,7 @@ class BuyerReactToDispute
             'replacement_started_at' => now(),
             'replacement_resolved_at' => null,
         ]);
-
-        // Resolve dispute
-        $dispute->update([
-            'status' => 'resolved_replacement',
-            'resolved_at' => now(),
-        ]);
-
-        // Attempt auto-booking
+        $dispute->update(['status' => 'resolved_replacement', 'resolved_at' => now()]);
         if ($order->shipping_method === 'Delivery') {
             try {
                 $seller = User::withTrashed()->find($order->artisan_id);
@@ -105,8 +57,6 @@ class BuyerReactToDispute
                 Log::warning("Failed to auto-book Lalamove: " . $e->getMessage());
             }
         }
-
-        // Record audit log
         SellerActivityLog::recordEvent([
             'seller_owner_id' => $order->artisan_id,
             'actor_user_id' => $buyerId,
@@ -124,29 +74,12 @@ class BuyerReactToDispute
             'reference' => $order->customer_name,
             'amount_label' => 'PHP ' . number_format((float) $order->total_amount, 2),
         ]);
-
-        // Notify seller
         $seller = User::withTrashed()->find($order->artisan_id);
-        if ($seller) {
-            $seller->notify(new ReplacementResolutionNotification($order, $dispute->seller_proposed_description ?? ''));
-        }
+        if ($seller) { $seller->notify(new ReplacementResolutionNotification($order, $dispute->seller_proposed_description ?? '')); }
     }
-
-    /**
-     * Handle dispute escalation.
-     */
-    private function handleDisputeEscalation(Dispute $dispute, Order $order, ?string $escalationReason, int $buyerId): void
-    {
-        if (!in_array($dispute->status, ['seller_proposed_replacement', 'seller_rejected'])) {
-            throw new \Exception('You cannot escalate this dispute yet.');
-        }
-
-        $dispute->update([
-            'status' => 'escalated',
-            'escalation_reason' => $escalationReason,
-        ]);
-
-        // Record audit log
+    private function handleDisputeEscalation(Dispute $dispute, Order $order, ?string $escalationReason, int $buyerId): void {
+        if (!in_array($dispute->status, ['seller_proposed_replacement', 'seller_rejected'])) { throw new \Exception('You cannot escalate this dispute yet.'); }
+        $dispute->update(['status' => 'escalated', 'escalation_reason' => $escalationReason]);
         SellerActivityLog::recordEvent([
             'seller_owner_id' => $order->artisan_id,
             'actor_user_id' => $buyerId,
@@ -164,8 +97,6 @@ class BuyerReactToDispute
             'reference' => $order->customer_name,
             'amount_label' => 'PHP ' . number_format((float) $order->total_amount, 2),
         ]);
-
-        // Notify super admins
         $admins = User::where('role', 'super_admin')->get();
         foreach ($admins as $admin) {
             $admin->notify(new DisputeStatusNotification(
@@ -180,9 +111,7 @@ class BuyerReactToDispute
                     $mailable = new \App\Mail\DisputeEscalated($order, $escalationReason ?? 'No reason provided.');
                     if (app()->environment('production') && config('queue.default') !== 'sync') {
                         $mailer->queue($mailable);
-                    } else {
-                        $mailer->send($mailable);
-                    }
+                    } else { $mailer->send($mailable); }
                 } catch (\Throwable $e) {
                     report($e);
                     \Illuminate\Support\Facades\Log::warning("Failed to send dispute escalation mail to Admin: " . $e->getMessage());

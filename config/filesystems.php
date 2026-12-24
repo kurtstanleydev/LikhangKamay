@@ -1,18 +1,14 @@
 <?php
-
 $mediaProxyPath = env('MEDIA_PROXY_PATH');
 $mediaProxyUrl = $mediaProxyPath
     ? (rtrim((string) env('APP_URL', ''), '/') !== ''
         ? rtrim((string) env('APP_URL', ''), '/') . '/' . trim((string) $mediaProxyPath, '/')
         : '/' . trim((string) $mediaProxyPath, '/'))
     : null;
-
 $supabasePublicUrl = env('AWS_ENDPOINT') && str_contains((string) env('AWS_ENDPOINT'), 'supabase.co')
     ? str_replace('/s3', '/object/public/' . env('AWS_BUCKET'), (string) env('AWS_ENDPOINT'))
     : null;
-
 return [
-
     /*
     |--------------------------------------------------------------------------
     | Default Filesystem Disk
@@ -23,11 +19,8 @@ return [
     | based disks are available to your application for file storage.
     |
     */
-
     'default' => env('FILESYSTEM_DISK', 'local'),
-
     'media_proxy_path' => $mediaProxyPath,
-
     /*
     |--------------------------------------------------------------------------
     | Filesystem Disks
@@ -40,17 +33,8 @@ return [
     | Supported drivers: "local", "ftp", "sftp", "s3"
     |
     */
-
     'disks' => [
-
-        'local' => [
-            'driver' => 'local',
-            'root' => env('FILESYSTEM_LOCAL_ROOT', storage_path('app/private')),
-            'serve' => true,
-            'throw' => false,
-            'report' => false,
-        ],
-
+        'local' => ['driver' => 'local', 'root' => env('FILESYSTEM_LOCAL_ROOT', storage_path('app/private')), 'serve' => true, 'throw' => false, 'report' => false],
         'private' => env('PRIVATE_DISK_DRIVER', env('FILESYSTEM_DISK', 'local')) === 's3' ? [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),
@@ -62,14 +46,7 @@ return [
             'visibility' => 'private',
             'throw' => false,
             'report' => false,
-        ] : [
-            'driver' => 'local',
-            'root' => env('FILESYSTEM_LOCAL_ROOT', storage_path('app/private')),
-            'visibility' => 'private',
-            'throw' => false,
-            'report' => false,
-        ],
-
+        ] : ['driver' => 'local', 'root' => env('FILESYSTEM_LOCAL_ROOT', storage_path('app/private')), 'visibility' => 'private', 'throw' => false, 'report' => false],
         's3_private' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),
@@ -82,7 +59,6 @@ return [
             'throw' => false,
             'report' => false,
         ],
-
         'public' => env('PUBLIC_DISK_DRIVER', env('FILESYSTEM_DISK', 'local')) === 's3' ? [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),
@@ -95,15 +71,7 @@ return [
             'visibility' => 'public',
             'throw' => false,
             'report' => false,
-        ] : [
-            'driver' => 'local',
-            'root' => storage_path('app/public'),
-            'url' => env('APP_URL').'/storage',
-            'visibility' => 'public',
-            'throw' => false,
-            'report' => false,
-        ],
-
+        ] : ['driver' => 'local', 'root' => storage_path('app/public'), 'url' => env('APP_URL').'/storage', 'visibility' => 'public', 'throw' => false, 'report' => false],
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),
@@ -117,9 +85,7 @@ return [
             'throw' => false,
             'report' => false,
         ],
-
     ],
-
     /*
     |--------------------------------------------------------------------------
     | Symbolic Links
@@ -130,9 +96,5 @@ return [
     | the locations of the links and the values should be their targets.
     |
     */
-
-    'links' => [
-        public_path('storage') => storage_path('app/public'),
-    ],
-
+    'links' => [public_path('storage') => storage_path('app/public')],
 ];

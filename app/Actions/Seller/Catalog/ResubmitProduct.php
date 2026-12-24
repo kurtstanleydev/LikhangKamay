@@ -1,7 +1,5 @@
 <?php
-
 namespace App\Actions\Seller\Catalog;
-
 use App\Models\Product;
 use App\Models\ProductResubmission;
 use App\Models\SellerActivityLog;
@@ -9,30 +7,20 @@ use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
-
-class ResubmitProduct
-{
-    public function execute(Product $product, array $validated): void
-    {
+class ResubmitProduct {
+    public function execute(Product $product, array $validated): void {
         DB::transaction(function () use ($product, $validated) {
             ProductResubmission::create([
                 'product_id' => $product->id,
                 'notes' => strip_tags($validated['notes'] ?? ''),
                 'rejection_reason' => $product->rejection_reason,
             ]);
-
             Product::$bypassReview = true;
-            $product->update([
-                'status' => 'pending_review',
-                'rejection_reason' => null,
-            ]);
+            $product->update(['status' => 'pending_review', 'rejection_reason' => null]);
             Product::$bypassReview = false;
-
             $product->resolveActiveRevisions();
-
             $admins = User::where('role', 'super_admin')->get();
             Notification::send($admins, new \App\Notifications\ProductPendingReviewNotification($product));
-
             SellerActivityLog::recordEvent([
                 'seller_owner_id' => $product->user_id,
                 'actor_user_id' => Auth::id(),

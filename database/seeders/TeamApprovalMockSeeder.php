@@ -1,7 +1,5 @@
 <?php
-
 namespace Database\Seeders;
-
 use App\Models\Discount;
 use App\Models\Employee;
 use App\Models\Order;
@@ -17,50 +15,22 @@ use App\Models\Voucher;
 use App\Services\OwnerApprovalService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
-
-class TeamApprovalMockSeeder extends Seeder
-{
-    /**
-     * Local-only comprehensive mock data seeder for Team Approvals.
-     * Seeds realistic pending, approved, and declined requests across every domain.
-     */
-    public function run(): void
-    {
+class TeamApprovalMockSeeder extends Seeder {
+    public function run(): void {
         if (!app()->isLocal()) {
             $this->command?->warn('Skipped TeamApprovalMockSeeder: this seeder only runs in the local environment.');
             return;
         }
-
-        $targetEmails = array_filter([
-            env('APPROVAL_MOCK_SELLER_EMAIL'),
-            'kurtapexlegends@gmail.com',
-            'artisan@likhangkamay.com',
-            'test.artisan@likhangkamay.local',
-        ]);
-
-        $sellers = User::query()
-            ->where('role', 'artisan')
-            ->where('artisan_status', 'approved')
-            ->whereIn('email', $targetEmails)
-            ->get();
-
+        $targetEmails = array_filter([env('APPROVAL_MOCK_SELLER_EMAIL'), 'kurtapexlegends@gmail.com', 'artisan@likhangkamay.com', 'test.artisan@likhangkamay.local']);
+        $sellers = User::query()->where('role', 'artisan')->where('artisan_status', 'approved')->whereIn('email', $targetEmails)->get();
         if ($sellers->isEmpty()) {
-            $fallback = User::query()
-                ->where('role', 'artisan')
-                ->where('artisan_status', 'approved')
-                ->whereIn('premium_tier', ['premium', 'super_premium'])
-                ->first();
-
-            if ($fallback) {
-                $sellers = collect([$fallback]);
-            }
+            $fallback = User::query()->where('role', 'artisan')->where('artisan_status', 'approved')->whereIn('premium_tier', ['premium', 'super_premium'])->first();
+            if ($fallback) { $sellers = collect([$fallback]); }
         }
-
         if ($sellers->isEmpty()) {
             $this->command?->warn('No approved local artisan shops found for TeamApprovalMockSeeder.');
             return;
         }
-
         $approvalService = app(OwnerApprovalService::class);
         $buyer = User::withTrashed()->updateOrCreate(
             ['email' => 'mock.buyer.approvals@likhangkamay.local'],
@@ -76,45 +46,21 @@ class TeamApprovalMockSeeder extends Seeder
                 'deleted_at' => null,
             ]
         );
-
         foreach ($sellers as $seller) {
             $this->seedShopApprovals($seller, $buyer, $approvalService);
             $this->command?->info("Seeded Team Approval mock queue for [{$seller->id}] {$seller->name} ({$seller->email})");
         }
     }
-
-    protected function seedShopApprovals(User $seller, User $buyer, OwnerApprovalService $approvalService): void
-    {
-        // Clean legacy E2E / mock records scoped to this seeder prefix isn't destructive; we match by seller+domain+title.
+    protected function seedShopApprovals(User $seller, User $buyer, OwnerApprovalService $approvalService): void {
         $password = Hash::make('MockStaff@2026!');
-
-        $managerEmp = $this->upsertEmployee($seller, "EMP-MGR-{$seller->id}", [
-            'name' => 'Liza Mendoza',
-            'role' => 'Shop Manager',
-            'salary' => 26000.00,
-        ]);
-        $hrEmp = $this->upsertEmployee($seller, "EMP-HR-{$seller->id}", [
-            'name' => 'Marco Villanueva',
-            'role' => 'HR & Payroll Coordinator',
-            'salary' => 21000.00,
-        ]);
-        $clerkEmp = $this->upsertEmployee($seller, "EMP-CLK-{$seller->id}", [
-            'name' => 'Carlo Reyes',
-            'role' => 'Studio Stock Clerk',
-            'salary' => 16500.00,
-        ]);
-        $promoEmp = $this->upsertEmployee($seller, "EMP-PRM-{$seller->id}", [
-            'name' => 'Bea Santos',
-            'role' => 'Promo & Customer Care Lead',
-            'salary' => 18000.00,
-        ]);
-
+        $managerEmp = $this->upsertEmployee($seller, "EMP-MGR-{$seller->id}", ['name' => 'Liza Mendoza', 'role' => 'Shop Manager', 'salary' => 26000.00]);
+        $hrEmp = $this->upsertEmployee($seller, "EMP-HR-{$seller->id}", ['name' => 'Marco Villanueva', 'role' => 'HR & Payroll Coordinator', 'salary' => 21000.00]);
+        $clerkEmp = $this->upsertEmployee($seller, "EMP-CLK-{$seller->id}", ['name' => 'Carlo Reyes', 'role' => 'Studio Stock Clerk', 'salary' => 16500.00]);
+        $promoEmp = $this->upsertEmployee($seller, "EMP-PRM-{$seller->id}", ['name' => 'Bea Santos', 'role' => 'Promo & Customer Care Lead', 'salary' => 18000.00]);
         $managerUser = $this->upsertStaffUser($seller, $managerEmp, "mock.manager.s{$seller->id}@likhangkamay.local", $password, true);
         $hrUser = $this->upsertStaffUser($seller, $hrEmp, "mock.hr.s{$seller->id}@likhangkamay.local", $password, false);
         $clerkUser = $this->upsertStaffUser($seller, $clerkEmp, "mock.clerk.s{$seller->id}@likhangkamay.local", $password, false);
         $promoUser = $this->upsertStaffUser($seller, $promoEmp, "mock.promo.s{$seller->id}@likhangkamay.local", $password, false);
-
-        // 1. Products (wrapped with $bypassReview = true so Active mock items stay Active)
         Product::$bypassReview = true;
         try {
             $vaseProduct = Product::withTrashed()->updateOrCreate(
@@ -135,7 +81,6 @@ class TeamApprovalMockSeeder extends Seeder
                     'deleted_at' => null,
                 ]
             );
-
             $mugProduct = Product::withTrashed()->updateOrCreate(
                 ['sku' => "MOCK-S{$seller->id}-MUG"],
                 [
@@ -154,7 +99,6 @@ class TeamApprovalMockSeeder extends Seeder
                     'deleted_at' => null,
                 ]
             );
-
             $draftTrayProduct = Product::withTrashed()->updateOrCreate(
                 ['sku' => "MOCK-S{$seller->id}-TRAY"],
                 [
@@ -173,7 +117,6 @@ class TeamApprovalMockSeeder extends Seeder
                     'deleted_at' => null,
                 ]
             );
-
             $runnerProduct = Product::withTrashed()->updateOrCreate(
                 ['sku' => "MOCK-S{$seller->id}-RUNNER"],
                 [
@@ -192,7 +135,6 @@ class TeamApprovalMockSeeder extends Seeder
                     'deleted_at' => null,
                 ]
             );
-
             $approvedProduct = Product::withTrashed()->updateOrCreate(
                 ['sku' => "MOCK-S{$seller->id}-INFUSER"],
                 [
@@ -214,8 +156,6 @@ class TeamApprovalMockSeeder extends Seeder
         } finally {
             Product::$bypassReview = false;
         }
-
-        // 2. Supplies & Stock Requests (Procurement)
         $claySupply = Supply::withTrashed()->updateOrCreate(
             ['user_id' => $seller->id, 'sku' => "SUP-MOCK-S{$seller->id}-CLAY"],
             [
@@ -231,7 +171,6 @@ class TeamApprovalMockSeeder extends Seeder
                 'deleted_at' => null,
             ]
         );
-
         $glazeSupply = Supply::withTrashed()->updateOrCreate(
             ['user_id' => $seller->id, 'sku' => "SUP-MOCK-S{$seller->id}-GLAZE"],
             [
@@ -247,7 +186,6 @@ class TeamApprovalMockSeeder extends Seeder
                 'deleted_at' => null,
             ]
         );
-
         $cobaltSupply = Supply::withTrashed()->updateOrCreate(
             ['user_id' => $seller->id, 'sku' => "SUP-MOCK-S{$seller->id}-COBALT"],
             [
@@ -263,61 +201,31 @@ class TeamApprovalMockSeeder extends Seeder
                 'deleted_at' => null,
             ]
         );
-
         $pendingStockReq = $this->upsertStockRequest($seller, $clerkUser, $claySupply, StockRequest::STATUS_PENDING, 40, StockRequest::URGENCY_IMMEDIATE, 'Kiln firing batch starts Wednesday — down to last 4 bags.');
         $approvedStockReq = $this->upsertStockRequest($seller, $clerkUser, $glazeSupply, StockRequest::STATUS_ACCOUNTING_APPROVED, 20, StockRequest::URGENCY_SOON, 'Regular monthly stoneware dip batch.');
         $rejectedStockReq = $this->upsertStockRequest($seller, $clerkUser, $cobaltSupply, StockRequest::STATUS_REJECTED, 15, StockRequest::URGENCY_ROUTINE, 'Stocking cobalt pigment for holiday line.', 'Quantity is 3x above 6-month usage. Reduce order to 4kg first.');
-
-        // 3. Payroll Runs (HR Payroll)
         $pendingPayroll = $this->upsertPayrollRun($seller, $hrUser, 'Nov 2026 (Mock 1st Half)', 'pending', null, [
             ['employee' => $hrEmp, 'base_salary' => 21000, 'days_worked' => 11, 'overtime_pay' => 680, 'bonus' => 0, 'sss_ee' => 525, 'philhealth_ee' => 262.50, 'pagibig_ee' => 100, 'withholding_tax' => 310, 'sss_er' => 945, 'philhealth_er' => 262.50, 'pagibig_er' => 100],
             ['employee' => $clerkEmp, 'base_salary' => 16500, 'days_worked' => 11, 'overtime_pay' => 420, 'bonus' => 500, 'sss_ee' => 412.50, 'philhealth_ee' => 206.25, 'pagibig_ee' => 100, 'withholding_tax' => 0, 'sss_er' => 742.50, 'philhealth_er' => 206.25, 'pagibig_er' => 100],
             ['employee' => $promoEmp, 'base_salary' => 18000, 'days_worked' => 11, 'overtime_pay' => 0, 'bonus' => 750, 'sss_ee' => 450, 'philhealth_ee' => 225, 'pagibig_ee' => 100, 'withholding_tax' => 140, 'sss_er' => 810, 'philhealth_er' => 225, 'pagibig_er' => 100],
         ]);
-
         $approvedPayroll = $this->upsertPayrollRun($seller, $hrUser, 'Oct 2026 (Mock 2nd Half)', 'approved', null, [
             ['employee' => $managerEmp, 'base_salary' => 26000, 'days_worked' => 12, 'overtime_pay' => 0, 'bonus' => 1000, 'sss_ee' => 650, 'philhealth_ee' => 325, 'pagibig_ee' => 100, 'withholding_tax' => 640, 'sss_er' => 1170, 'philhealth_er' => 325, 'pagibig_er' => 100],
             ['employee' => $clerkEmp, 'base_salary' => 16500, 'days_worked' => 12, 'overtime_pay' => 350, 'bonus' => 0, 'sss_ee' => 412.50, 'philhealth_ee' => 206.25, 'pagibig_ee' => 100, 'withholding_tax' => 0, 'sss_er' => 742.50, 'philhealth_er' => 206.25, 'pagibig_er' => 100],
         ]);
-
-        // 4. Orders (Cash Refunds)
         $refundGcashOrder = $this->upsertMockOrder($seller, $buyer, $vaseProduct, "ORD-MOCK-{$seller->id}-901", 'Refund Requested', 'gcash', 'paid', 1350.00, 'Ceramic pitcher spout arrived hairline-chipped despite outer box remaining intact.');
         $refundCodOrder = $this->upsertMockOrder($seller, $buyer, $runnerProduct, "ORD-MOCK-{$seller->id}-902", 'Refund Requested', 'cod', 'paid', 990.00, 'Received 120cm runner instead of ordered 180cm size. Buyer prefers cash refund.');
         $declinedRefundOrder = $this->upsertMockOrder($seller, $buyer, $mugProduct, "ORD-MOCK-{$seller->id}-899", 'Completed', 'gcash', 'paid', 540.00, 'Glaze color looks slightly warmer under indoor lamp than studio sunlight photo.');
-
-        // 5. Discounts & Vouchers
         $pendingDiscount = Discount::updateOrCreate(
             ['user_id' => $seller->id, 'name' => 'Ber-Months Pottery Showcase'],
-            [
-                'type' => 'percentage',
-                'value' => 15,
-                'promo_stock' => 25,
-                'promo_sold' => 0,
-                'max_purchase_limit' => 3,
-                'start_at' => now()->addDay(),
-                'end_at' => now()->addDays(14),
-                'is_active' => false,
-                'is_followers_only' => false,
-            ]
+            ['type' => 'percentage', 'value' => 15, 'promo_stock' => 25, 'promo_sold' => 0, 'max_purchase_limit' => 3, 'start_at' => now()->addDay(), 'end_at' => now()->addDays(14), 'is_active' => false, 'is_followers_only' => false]
         );
         $pendingDiscount->products()->syncWithoutDetaching([$vaseProduct->id, $mugProduct->id]);
-
         $approvedDiscount = Discount::updateOrCreate(
             ['user_id' => $seller->id, 'name' => 'Weekend Clay Mug Bundle'],
-            [
-                'type' => 'percentage',
-                'value' => 10,
-                'promo_stock' => 30,
-                'promo_sold' => 4,
-                'max_purchase_limit' => 5,
-                'start_at' => now()->subDays(3),
-                'end_at' => now()->addDays(7),
-                'is_active' => true,
-                'is_followers_only' => false,
-            ]
+            ['type' => 'percentage', 'value' => 10, 'promo_stock' => 30, 'promo_sold' => 4, 'max_purchase_limit' => 5, 'start_at' => now()->subDays(3), 'end_at' => now()->addDays(7), 'is_active' => true, 'is_followers_only' => false]
         );
         $approvedDiscount->products()->syncWithoutDetaching([$mugProduct->id]);
-
         $pendingVoucher = Voucher::withTrashed()->updateOrCreate(
             ['shop_id' => $seller->id, 'code' => "KAMAYVIP{$seller->id}"],
             [
@@ -338,16 +246,12 @@ class TeamApprovalMockSeeder extends Seeder
                 'deleted_at' => null,
             ]
         );
-
-        // --- SEED ALL OWNER APPROVAL RECORDS ---
-        // A. PENDING QUEUE (9 requests across all 6 domains)
         $this->upsertApproval($seller, $hrUser, OwnerApproval::DOMAIN_HR_PAYROLL, Payroll::class, $pendingPayroll->id,
             "Payroll Run: {$pendingPayroll->month}",
             "3 staff • Net Payout PHP " . number_format((float) $pendingPayroll->total_amount, 2),
             $approvalService->buildPayrollPayload($pendingPayroll, $seller),
             OwnerApproval::STATUS_PENDING, null, null, null, now()->subHours(2)
         );
-
         $this->upsertApproval($seller, $hrUser, OwnerApproval::DOMAIN_STAFF_RATE, Employee::class, $clerkEmp->id,
             "Monthly Salary Update: {$clerkEmp->name}",
             "Regularization increase from PHP 16,500.00 to PHP 19,500.00 monthly.",
@@ -359,28 +263,24 @@ class TeamApprovalMockSeeder extends Seeder
             ),
             OwnerApproval::STATUS_PENDING, null, null, null, now()->subHours(5)
         );
-
         $this->upsertApproval($seller, $clerkUser, OwnerApproval::DOMAIN_PROCUREMENT, StockRequest::class, $pendingStockReq->id,
             "Materials Restock: {$claySupply->name}",
             "40 bags • Est. PHP 12,800.00 (Immediate)",
             $approvalService->buildProcurementPayload($claySupply, 40, $pendingStockReq->notes),
             OwnerApproval::STATUS_PENDING, null, null, null, now()->subHours(6)
         );
-
         $this->upsertApproval($seller, $promoUser, OwnerApproval::DOMAIN_REFUND, Order::class, $refundGcashOrder->id,
             "Cash Refund: Order #{$refundGcashOrder->order_number}",
             "PayMongo GCash refund of PHP 1,350.00 for damaged spout.",
             $approvalService->buildRefundPayload($refundGcashOrder, 'refund'),
             OwnerApproval::STATUS_PENDING, null, null, null, now()->subHours(9)
         );
-
         $this->upsertApproval($seller, $promoUser, OwnerApproval::DOMAIN_REFUND, Order::class, $refundCodOrder->id,
             "Cash Refund: Order #{$refundCodOrder->order_number}",
             "Manual COD refund of PHP 990.00 due to wrong table runner length.",
             $approvalService->buildRefundPayload($refundCodOrder, 'refund'),
             OwnerApproval::STATUS_PENDING, null, null, null, now()->subHours(14)
         );
-
         $discountPayload = $approvalService->buildDiscountPayload($pendingDiscount, [$vaseProduct->id, $mugProduct->id]);
         $discountPayload['mode'] = 'create';
         $this->upsertApproval($seller, $promoUser, OwnerApproval::DOMAIN_DISCOUNT, Discount::class, $pendingDiscount->id,
@@ -389,7 +289,6 @@ class TeamApprovalMockSeeder extends Seeder
             $discountPayload,
             OwnerApproval::STATUS_PENDING, null, null, null, now()->subHours(16)
         );
-
         $voucherPayload = $approvalService->buildVoucherPayload($pendingVoucher);
         $voucherPayload['mode'] = 'create';
         $this->upsertApproval($seller, $promoUser, OwnerApproval::DOMAIN_DISCOUNT, Voucher::class, $pendingVoucher->id,
@@ -398,46 +297,30 @@ class TeamApprovalMockSeeder extends Seeder
             $voucherPayload,
             OwnerApproval::STATUS_PENDING, null, null, null, now()->subHours(19)
         );
-
         $this->upsertApproval($seller, $clerkUser, OwnerApproval::DOMAIN_PRODUCT_DRAFT, Product::class, $draftTrayProduct->id,
             "Publish Product: {$draftTrayProduct->name}",
             "Move Draft to Active catalog at PHP 1,450.00.",
-            $approvalService->buildProductDraftPayload(
-                $draftTrayProduct,
-                ['status' => 'Active', 'price' => 1450.00, 'cost_price' => 720.00],
-                'publish',
-                'Studio studio photos uploaded and kiln-cured moisture check passed.'
-            ),
+            $approvalService->buildProductDraftPayload($draftTrayProduct, ['status' => 'Active', 'price' => 1450.00, 'cost_price' => 720.00], 'publish', 'Studio studio photos uploaded and kiln-cured moisture check passed.'),
             OwnerApproval::STATUS_PENDING, null, null, null, now()->subDays(1)
         );
-
         $this->upsertApproval($seller, $clerkUser, OwnerApproval::DOMAIN_PRODUCT_DRAFT, Product::class, $runnerProduct->id,
             "Price Update: {$runnerProduct->name}",
             "Old Price: PHP 890.00 -> Proposed: PHP 980.00",
-            $approvalService->buildProductDraftPayload(
-                $runnerProduct,
-                ['status' => 'Active', 'price' => 980.00, 'cost_price' => 430.00],
-                'price_change',
-                'Updated abaca yarn supplier cost added PHP 20/unit.'
-            ),
+            $approvalService->buildProductDraftPayload($runnerProduct, ['status' => 'Active', 'price' => 980.00, 'cost_price' => 430.00], 'price_change', 'Updated abaca yarn supplier cost added PHP 20/unit.'),
             OwnerApproval::STATUS_PENDING, null, null, null, now()->subDays(1)->subHours(3)
         );
-
-        // B. APPROVED HISTORY (4 requests across Owner + Shop Manager review)
         $this->upsertApproval($seller, $hrUser, OwnerApproval::DOMAIN_HR_PAYROLL, Payroll::class, $approvedPayroll->id,
             "Payroll Run: {$approvedPayroll->month}",
             "2 staff • Released PHP " . number_format((float) $approvedPayroll->total_amount, 2),
             $approvalService->buildPayrollPayload($approvedPayroll, $seller),
             OwnerApproval::STATUS_APPROVED, $seller->id, null, now()->subDays(3), now()->subDays(4)
         );
-
         $this->upsertApproval($seller, $clerkUser, OwnerApproval::DOMAIN_PROCUREMENT, StockRequest::class, $approvedStockReq->id,
             "Materials Restock: {$glazeSupply->name}",
             "20 liters • PHP 10,800.00 approved for PO release.",
             $approvalService->buildProcurementPayload($glazeSupply, 20, $approvedStockReq->notes),
             OwnerApproval::STATUS_APPROVED, $seller->id, null, now()->subDays(2), now()->subDays(3)
         );
-
         $approvedDiscountPayload = $approvalService->buildDiscountPayload($approvedDiscount, [$mugProduct->id]);
         $approvedDiscountPayload['mode'] = 'create';
         $this->upsertApproval($seller, $promoUser, OwnerApproval::DOMAIN_DISCOUNT, Discount::class, $approvedDiscount->id,
@@ -446,20 +329,12 @@ class TeamApprovalMockSeeder extends Seeder
             $approvedDiscountPayload,
             OwnerApproval::STATUS_APPROVED, $managerUser->id, null, now()->subDays(2), now()->subDays(2)->subHours(4)
         );
-
         $this->upsertApproval($seller, $clerkUser, OwnerApproval::DOMAIN_PRODUCT_DRAFT, Product::class, $approvedProduct->id,
             "Publish Product: {$approvedProduct->name}",
             "Published to Active catalog by Shop Manager.",
-            $approvalService->buildProductDraftPayload(
-                $approvedProduct,
-                ['status' => 'Active', 'price' => 620.00, 'cost_price' => 270.00],
-                'publish',
-                'Ready for weekend pop-up inventory.'
-            ),
+            $approvalService->buildProductDraftPayload($approvedProduct, ['status' => 'Active', 'price' => 620.00, 'cost_price' => 270.00], 'publish', 'Ready for weekend pop-up inventory.'),
             OwnerApproval::STATUS_APPROVED, $managerUser->id, null, now()->subDays(4), now()->subDays(5)
         );
-
-        // C. DECLINED HISTORY (3 requests with structured revision checklists)
         $declinedProc = $this->upsertApproval($seller, $clerkUser, OwnerApproval::DOMAIN_PROCUREMENT, StockRequest::class, $rejectedStockReq->id,
             "Materials Restock: {$cobaltSupply->name}",
             "15 kg • Est. PHP 36,000.00",
@@ -469,7 +344,6 @@ class TeamApprovalMockSeeder extends Seeder
         $declinedProc->recordRevision('stock_request', [
             ['key' => 'quantity', 'note' => 'Trim from 15 kg down to 4 kg for Q4 batch only.'],
         ], 'Please revise quantity before resubmitting.', $seller->id);
-
         $declinedRate = $this->upsertApproval($seller, $hrUser, OwnerApproval::DOMAIN_STAFF_RATE, Employee::class, $promoEmp->id,
             "Monthly Salary Update: {$promoEmp->name}",
             "Proposed raise from PHP 18,000.00 to PHP 28,000.00.",
@@ -484,31 +358,21 @@ class TeamApprovalMockSeeder extends Seeder
         $declinedRate->recordRevision('owner_approval', [
             ['key' => 'amount_budget', 'label' => 'Proposed Monthly Salary', 'note' => 'Keep adjustment within approved 15% annual band.'],
         ], 'Out of quarterly payroll budget.', $seller->id);
-
         $this->upsertApproval($seller, $promoUser, OwnerApproval::DOMAIN_REFUND, Order::class, $declinedRefundOrder->id,
             "Cash Refund: Order #{$declinedRefundOrder->order_number}",
             "Customer requested refund of PHP 540.00 for glaze tone difference.",
             $approvalService->buildRefundPayload($declinedRefundOrder, 'refund'),
             OwnerApproval::STATUS_REJECTED, $seller->id, 'Natural wood-ash kiln glaze variation is documented in the listing description.', now()->subDays(4), now()->subDays(5)
         );
-
         $approvalService->forgetPendingCountCache($seller->id);
     }
-
-    protected function upsertEmployee(User $seller, string $code, array $attributes): Employee
-    {
+    protected function upsertEmployee(User $seller, string $code, array $attributes): Employee {
         return Employee::withTrashed()->updateOrCreate(
             ['user_id' => $seller->id, 'employee_id' => $code],
-            array_merge([
-                'status' => 'active',
-                'join_date' => now()->subMonths(8)->toDateString(),
-                'deleted_at' => null,
-            ], $attributes)
+            array_merge(['status' => 'active', 'join_date' => now()->subMonths(8)->toDateString(), 'deleted_at' => null], $attributes)
         );
     }
-
-    protected function upsertStaffUser(User $seller, Employee $employee, string $email, string $password, bool $isManager): User
-    {
+    protected function upsertStaffUser(User $seller, Employee $employee, string $email, string $password, bool $isManager): User {
         $permissions = $isManager
             ? User::withWorkspaceAccessFlag(User::withStaffUserLevelFlag([
                 'products' => User::STAFF_ACCESS_PERMISSION_CAN_EDIT,
@@ -523,7 +387,6 @@ class TeamApprovalMockSeeder extends Seeder
                 'hr' => User::STAFF_ACCESS_PERMISSION_CAN_EDIT,
                 'procurement' => User::STAFF_ACCESS_PERMISSION_CAN_EDIT,
             ], 'standard_staff'), true);
-
         return User::withTrashed()->updateOrCreate(
             ['email' => $email],
             [
@@ -542,17 +405,7 @@ class TeamApprovalMockSeeder extends Seeder
             ]
         );
     }
-
-    protected function upsertStockRequest(
-        User $seller,
-        User $requester,
-        Supply $supply,
-        string $status,
-        int $qty,
-        string $urgency,
-        string $notes,
-        ?string $rejectionReason = null
-    ): StockRequest {
+    protected function upsertStockRequest(User $seller, User $requester, Supply $supply, string $status, int $qty, string $urgency, string $notes, ?string $rejectionReason = null): StockRequest {
         return StockRequest::updateOrCreate(
             ['user_id' => $seller->id, 'supply_id' => $supply->id, 'status' => $status],
             [
@@ -566,18 +419,9 @@ class TeamApprovalMockSeeder extends Seeder
             ]
         );
     }
-
-    protected function upsertPayrollRun(
-        User $seller,
-        User $requester,
-        string $month,
-        string $status,
-        ?string $rejectionReason,
-        array $rows
-    ): Payroll {
+    protected function upsertPayrollRun(User $seller, User $requester, string $month, string $status, ?string $rejectionReason, array $rows): Payroll {
         $totalNet = 0.0;
         $computed = [];
-
         foreach ($rows as $row) {
             $gross = (float) $row['base_salary'] + (float) $row['overtime_pay'] + (float) $row['bonus'];
             $statEe = (float) $row['sss_ee'] + (float) $row['philhealth_ee'] + (float) $row['pagibig_ee'];
@@ -585,28 +429,12 @@ class TeamApprovalMockSeeder extends Seeder
             $deductions = $statEe + (float) $row['withholding_tax'];
             $net = max(0.0, $gross - $deductions);
             $totalNet += $net;
-
-            $computed[] = array_merge($row, [
-                'gross_pay' => $gross,
-                'taxable_income' => $taxable,
-                'deductions' => $deductions,
-                'net_pay' => $net,
-            ]);
+            $computed[] = array_merge($row, ['gross_pay' => $gross, 'taxable_income' => $taxable, 'deductions' => $deductions, 'net_pay' => $net]);
         }
-
         $payroll = Payroll::withTrashed()->updateOrCreate(
             ['user_id' => $seller->id, 'month' => $month],
-            [
-                'requested_by_user_id' => $requester->id,
-                'total_amount' => round($totalNet, 2),
-                'employee_count' => count($computed),
-                'status' => $status,
-                'rejection_reason' => $rejectionReason,
-                'is_test' => true,
-                'deleted_at' => null,
-            ]
+            ['requested_by_user_id' => $requester->id, 'total_amount' => round($totalNet, 2), 'employee_count' => count($computed), 'status' => $status, 'rejection_reason' => $rejectionReason, 'is_test' => true, 'deleted_at' => null]
         );
-
         foreach ($computed as $item) {
             PayrollItem::withTrashed()->updateOrCreate(
                 ['payroll_id' => $payroll->id, 'employee_id' => $item['employee']->id],
@@ -638,21 +466,9 @@ class TeamApprovalMockSeeder extends Seeder
                 ]
             );
         }
-
         return $payroll;
     }
-
-    protected function upsertMockOrder(
-        User $seller,
-        User $buyer,
-        Product $product,
-        string $orderNumber,
-        string $status,
-        string $paymentMethod,
-        string $paymentStatus,
-        float $totalAmount,
-        string $returnReason
-    ): Order {
+    protected function upsertMockOrder(User $seller, User $buyer, Product $product, string $orderNumber, string $status, string $paymentMethod, string $paymentStatus, float $totalAmount, string $returnReason): Order {
         $order = Order::withTrashed()->updateOrCreate(
             ['order_number' => $orderNumber],
             [
@@ -676,21 +492,12 @@ class TeamApprovalMockSeeder extends Seeder
                 'deleted_at' => null,
             ]
         );
-
         OrderItem::updateOrCreate(
             ['order_id' => $order->id, 'product_id' => $product->id],
-            [
-                'product_name' => $product->name,
-                'price' => $product->price,
-                'cost' => $product->cost_price ?? 0,
-                'quantity' => 1,
-                'product_img' => $product->cover_photo_path,
-            ]
+            ['product_name' => $product->name, 'price' => $product->price, 'cost' => $product->cost_price ?? 0, 'quantity' => 1, 'product_img' => $product->cover_photo_path]
         );
-
         return $order;
     }
-
     protected function upsertApproval(
         User $seller,
         User $requester,
@@ -707,11 +514,7 @@ class TeamApprovalMockSeeder extends Seeder
         \Illuminate\Support\Carbon $createdAt
     ): OwnerApproval {
         $approval = OwnerApproval::updateOrCreate(
-            [
-                'seller_id' => $seller->id,
-                'domain' => $domain,
-                'title' => $title,
-            ],
+            ['seller_id' => $seller->id, 'domain' => $domain, 'title' => $title],
             [
                 'requester_id' => $requester->id,
                 'reviewer_id' => $reviewerId,
@@ -724,9 +527,7 @@ class TeamApprovalMockSeeder extends Seeder
                 'reviewed_at' => $reviewedAt,
             ]
         );
-
         $approval->forceFill(['created_at' => $createdAt])->saveQuietly();
-
         return $approval;
     }
 }

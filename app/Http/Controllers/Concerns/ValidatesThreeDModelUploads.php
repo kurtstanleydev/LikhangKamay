@@ -1,20 +1,9 @@
 <?php
-
 namespace App\Http\Controllers\Concerns;
-
 use Closure;
 use Illuminate\Http\UploadedFile;
-
-trait ValidatesThreeDModelUploads
-{
-    /**
-     * Railway can report .glb/.gltf uploads with MIME types that do not map
-     * cleanly through Laravel's mimes rule. Validate by file extension instead.
-     *
-     * @return array<int, mixed>
-     */
-    protected function threeDModelUploadRules(bool $required = false): array
-    {
+trait ValidatesThreeDModelUploads {
+    protected function threeDModelUploadRules(bool $required = false): array {
         return [
             $required ? 'required' : 'nullable',
             function (string $attribute, mixed $value, Closure $fail): void {
@@ -25,7 +14,6 @@ trait ValidatesThreeDModelUploads
                     }
                     return;
                 }
-
                 if ($value instanceof UploadedFile) {
                     $extension = strtolower((string) $value->getClientOriginalExtension());
                     if (!in_array($extension, ['glb', 'gltf'], true)) {
@@ -36,7 +24,6 @@ trait ValidatesThreeDModelUploads
                     }
                     return;
                 }
-
                 $fail("The {$attribute} must be a file or a valid storage path.");
             },
         ];

@@ -1,83 +1,42 @@
 <?php
-
 namespace App\Console\Commands;
-
 use App\Services\LalamoveService;
 use App\Services\Logistics\LalamoveWebhookService;
 use App\Services\PayMongoService;
 use Illuminate\Console\Command;
-
-class VerifySandboxesCommand extends Command
-{
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
+class VerifySandboxesCommand extends Command {
     protected $signature = 'test:verify-sandboxes';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
     protected $description = 'Verify PayMongo GCash and Lalamove Sandbox connectivity, quotations, bookings, and webhook processing';
-
-    /**
-     * Execute the console command.
-     */
-    public function handle(
-        PayMongoService $payMongoService,
-        LalamoveService $lalamoveService,
-        LalamoveWebhookService $lalamoveWebhookService
-    ): int {
+    public function handle(PayMongoService $payMongoService, LalamoveService $lalamoveService, LalamoveWebhookService $lalamoveWebhookService): int {
         $this->info('======================================================');
         $this->info('  LikhangKamay | PayMongo & Lalamove Sandbox Audit');
         $this->info('======================================================');
-
         $hasError = false;
-
         $this->line("\n[1/2] Testing PayMongo Sandbox GCash and Maya checkout sessions...");
         foreach (['gcash' => 'GCash', 'paymaya' => 'Maya'] as $method => $label) {
             try {
-                if (!str_starts_with((string) config('services.paymongo.secret_key'), 'sk_test_')) {
-                    throw new \RuntimeException('PayMongo sandbox credentials are required for this check.');
-                }
-
+                if (!str_starts_with((string) config('services.paymongo.secret_key'), 'sk_test_')) { throw new \RuntimeException('PayMongo sandbox credentials are required for this check.'); }
                 $session = $payMongoService->createCheckoutSession([
-                    'line_items' => [[
-                        'name' => 'Synthetic Test Bamboo Cup',
-                        'quantity' => 1,
-                        'amount' => 2500,
-                        'currency' => 'PHP',
-                    ]],
+                    'line_items' => [['name' => 'Synthetic Test Bamboo Cup', 'quantity' => 1, 'amount' => 2500, 'currency' => 'PHP']],
                     'payment_method_types' => [$method],
                     'description' => 'Automated E2E Sandbox Verification',
                     'send_email_receipt' => false,
                 ]);
-
                 $sessionId = $session['id'] ?? null;
                 $checkoutUrl = $session['attributes']['checkout_url'] ?? null;
                 $status = $session['attributes']['status'] ?? null;
-
-                if (!$sessionId || !str_starts_with($sessionId, 'cs_') || !$checkoutUrl) {
-                    throw new \RuntimeException('PayMongo omitted a valid checkout session ID or URL.');
-                }
-
+                if (!$sessionId || !str_starts_with($sessionId, 'cs_') || !$checkoutUrl) { throw new \RuntimeException('PayMongo omitted a valid checkout session ID or URL.'); }
                 $retrieved = $payMongoService->retrieveCheckoutSession($sessionId);
                 if (($retrieved['id'] ?? '') !== $sessionId
                     || ($retrieved['attributes']['payment_method_types'] ?? []) !== [$method]) {
                     throw new \RuntimeException('Retrieved session does not match its payment method.');
                 }
-
                 $this->info("  ✓ {$label} checkout session created and retrieved ({$status}).");
             } catch (\Throwable $e) {
                 $this->error("  ✗ {$label} sandbox check failed: " . $e->getMessage());
                 $hasError = true;
             }
         }
-
-        // 2. Lalamove Sandbox Quotation, Booking & Webhook Verification
         $this->line("\n[2/2] Testing Lalamove Sandbox Logistics Lifecycle...");
         try {
             $stops = [
@@ -90,24 +49,12 @@ class VerifySandboxesCommand extends Command
                     'address' => 'Block 4 Lot 12 Buhay na Tubig, Imus, Cavite 4103',
                 ],
             ];
-
-            $quotation = $lalamoveService->createQuotation([
-                'serviceType' => 'MOTORCYCLE',
-                'stops' => $stops,
-                'language' => 'en_PH',
-            ]);
-
+            $quotation = $lalamoveService->createQuotation(['serviceType' => 'MOTORCYCLE', 'stops' => $stops, 'language' => 'en_PH']);
             $quotationId = $quotation['quotationId'] ?? null;
             $price = $quotation['priceBreakdown']['total'] ?? null;
             $currency = $quotation['priceBreakdown']['currency'] ?? 'PHP';
-
-            if (!$quotationId) {
-                throw new \RuntimeException("Failed to obtain Lalamove quotation ID");
-            }
-
+            if (!$quotationId) { throw new \RuntimeException("Failed to obtain Lalamove quotation ID"); }
             $this->info("  ✓ Lalamove Quotation Obtained: ID {$quotationId} (Fee: {$price} {$currency})");
-
-            // Book Order in Lalamove Sandbox
             $orderPayload = [
                 'quotationId' => $quotationId,
                 'sender' => [
@@ -124,51 +71,32 @@ class VerifySandboxesCommand extends Command
                     ],
                 ],
                 'isPODEnabled' => true,
-                'metadata' => [
-                    'platform' => 'LikhangKamay',
-                    'flowType' => 'standard_delivery',
-                ],
+                'metadata' => ['platform' => 'LikhangKamay', 'flowType' => 'standard_delivery'],
             ];
-
             $order = $lalamoveService->createOrder($orderPayload);
             $lalamoveOrderId = $order['orderId'] ?? null;
             $initialStatus = $order['status'] ?? null;
-
-            if (!$lalamoveOrderId) {
-                throw new \RuntimeException("Failed to obtain Lalamove order ID");
-            }
-
+            if (!$lalamoveOrderId) { throw new \RuntimeException("Failed to obtain Lalamove order ID"); }
             $this->info("  ✓ Lalamove Sandbox Order Booked: ID {$lalamoveOrderId}");
             $this->info("  ✓ Initial State: {$initialStatus}");
-
-            // Retrieve Order
             $retrievedOrder = $lalamoveService->retrieveOrder($lalamoveOrderId);
             $this->info("  ✓ Lalamove Order Read-Back Verified (Status: " . ($retrievedOrder['status'] ?? 'unknown') . ")");
-
-            // Inbound Webhook Transition Simulation
             $webhookPayload = [
                 'meta' => ['requestId' => 'e2e-sim-' . uniqid()],
                 'eventType' => 'ORDER_STATUS_CHANGED',
-                'data' => [
-                    'orderId' => $lalamoveOrderId,
-                    'status' => 'COMPLETED',
-                    'driverId' => 'DRV-SANDBOX-TEST',
-                ],
+                'data' => ['orderId' => $lalamoveOrderId, 'status' => 'COMPLETED', 'driverId' => 'DRV-SANDBOX-TEST'],
             ];
-
             $lalamoveWebhookService->handleWebhook($webhookPayload);
             $this->info("  ✓ Lalamove Inbound Webhook Processed (Status transitioned to COMPLETED).");
         } catch (\Throwable $e) {
             $this->error("  ✗ Lalamove Sandbox Failed: " . $e->getMessage());
             $hasError = true;
         }
-
         $this->info("\n======================================================");
         if ($hasError) {
             $this->error("  SANDBOX AUDIT FAILED - Review errors above.");
             return Command::FAILURE;
         }
-
         $this->info("  ALL SANDBOX VERIFICATIONS PASSED (100% OPERATIONAL)");
         $this->info("======================================================\n");
         return Command::SUCCESS;

@@ -1,5 +1,4 @@
 <?php
-
 return [
     'schemas' => [
         'artisan_kyc' => [
@@ -15,7 +14,6 @@ return [
                 ['key' => 'payout_info', 'label' => 'GCash / Maya Payout Account Details', 'group' => 'Payments'],
             ],
         ],
-
         'product' => [
             'title' => 'Product Listing Revision Items',
             'fields' => [
@@ -27,7 +25,6 @@ return [
                 ['key' => 'materials_bom', 'label' => 'Materials Needed / Product Recipe', 'group' => 'Recipe'],
             ],
         ],
-
         'sponsorship' => [
             'title' => 'Sponsorship Request Revision Items',
             'fields' => [
@@ -37,7 +34,6 @@ return [
                 ['key' => 'campaign_schedule', 'label' => 'Campaign Schedule / Featured Slot Policy', 'group' => 'Schedule'],
             ],
         ],
-
         'stock_request' => [
             'title' => 'Supply Restock Request Revision Items',
             'fields' => [
@@ -47,7 +43,6 @@ return [
                 ['key' => 'justification_notes', 'label' => 'Purpose & Requisition Remarks', 'group' => 'Notes'],
             ],
         ],
-
         'payroll' => [
             'title' => 'Payroll Run Revision Items',
             'fields' => [
@@ -57,7 +52,6 @@ return [
                 ['key' => 'pay_period_totals', 'label' => 'Pay Period Dates & Total Disbursement', 'group' => 'Financials'],
             ],
         ],
-
         'owner_approval' => [
             'title' => 'Approval Request Revision Items',
             'fields' => [

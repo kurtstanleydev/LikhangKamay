@@ -1,42 +1,21 @@
 <?php
-
 namespace App\Services\Audit;
-
 use App\Models\Payroll;
 use App\Models\StockRequest;
 use App\Models\SubscriptionTransaction;
 use App\Models\User;
 use App\Models\CapitalAdjustment;
 use Illuminate\Support\Collection;
-
-class FinanceBillingAuditLogger
-{
+class FinanceBillingAuditLogger {
     private const MAX_SOURCE_ENTRIES = 24;
-
-    /**
-     * @return array{label:string,available:bool,count:int,entries:\Illuminate\Support\Collection<int, array<string,mixed>>}
-     */
-    public function payrollPayload(User $seller, ?int $limit = self::MAX_SOURCE_ENTRIES): array
-    {
+    public function payrollPayload(User $seller, ?int $limit = self::MAX_SOURCE_ENTRIES): array {
         $available = AuditLogAggregationService::tableExists('payrolls');
-
-        if (!$available) {
-            return AuditLogAggregationService::emptyPayload('Payroll Reviews');
-        }
-
-        $query = Payroll::query()
-            ->with(['requester:id,name,role,seller_owner_id'])
-            ->where('user_id', $seller->id)
-            ->latest();
-
-        if ($limit) {
-            $query->limit($limit);
-        }
-
+        if (!$available) { return AuditLogAggregationService::emptyPayload('Payroll Reviews'); }
+        $query = Payroll::query()->with(['requester:id,name,role,seller_owner_id'])->where('user_id', $seller->id)->latest();
+        if ($limit) { $query->limit($limit); }
         $entries = $query->get()
             ->map(function (Payroll $payroll) use ($seller): array {
                 $status = strtolower((string) $payroll->status);
-
                 return AuditLogAggregationService::entry(
                     id: "payroll-{$payroll->id}",
                     category: 'finance',
@@ -68,50 +47,23 @@ class FinanceBillingAuditLogger
                         $payroll->rejection_reason ? "Reason: {$payroll->rejection_reason}" : null,
                     ])),
                     before: null,
-                    after: [
-                        'status' => ucfirst($status),
-                    ],
+                    after: ['status' => ucfirst($status)],
                     targetUrl: route('hr.payroll.show', ['payroll' => $payroll->id]),
                     targetLabel: 'Open Payroll Run',
                     actorId: (int) ($payroll->requested_by_user_id ?: $payroll->user_id),
                 );
             });
-
-        return [
-            'label' => 'Payroll Reviews',
-            'available' => true,
-            'count' => Payroll::query()
-                ->where('user_id', $seller->id)
-                ->count(),
-            'entries' => $entries,
-        ];
+        return ['label' => 'Payroll Reviews', 'available' => true, 'count' => Payroll::query() ->where('user_id', $seller->id) ->count(), 'entries' => $entries];
     }
-
-    /**
-     * @return array{label:string,available:bool,count:int,entries:\Illuminate\Support\Collection<int, array<string,mixed>>}
-     */
-    public function procurementPayload(User $seller, ?int $limit = self::MAX_SOURCE_ENTRIES): array
-    {
+    public function procurementPayload(User $seller, ?int $limit = self::MAX_SOURCE_ENTRIES): array {
         $available = AuditLogAggregationService::tableExists('stock_requests');
-
-        if (!$available) {
-            return AuditLogAggregationService::emptyPayload('Procurement Reviews');
-        }
-
-        $query = StockRequest::query()
-            ->with(['supply:id,name', 'requester:id,name,role,seller_owner_id'])
-            ->where('user_id', $seller->id)
-            ->latest();
-
-        if ($limit) {
-            $query->limit($limit);
-        }
-
+        if (!$available) { return AuditLogAggregationService::emptyPayload('Procurement Reviews'); }
+        $query = StockRequest::query()->with(['supply:id,name', 'requester:id,name,role,seller_owner_id'])->where('user_id', $seller->id)->latest();
+        if ($limit) { $query->limit($limit); }
         $entries = $query->get()
             ->map(function (StockRequest $request) use ($seller): array {
                 $status = strtolower((string) $request->status);
                 $supplyName = $request->supply?->name ?? "Supply #{$request->supply_id}";
-
                 return AuditLogAggregationService::entry(
                     id: "procurement-{$request->id}",
                     category: 'finance',
@@ -149,55 +101,27 @@ class FinanceBillingAuditLogger
                         $request->rejection_reason ? "Reason: {$request->rejection_reason}" : null,
                     ])),
                     before: null,
-                    after: [
-                        'status' => str_replace('_', ' ', ucfirst($status)),
-                    ],
+                    after: ['status' => str_replace('_', ' ', ucfirst($status))],
                     targetUrl: route('stock-requests.index', ['highlight_request' => $request->id]),
                     targetLabel: 'Open Restock Requests',
                     actorId: (int) ($request->requested_by_user_id ?: $request->user_id),
                 );
             });
-
-        return [
-            'label' => 'Procurement Reviews',
-            'available' => true,
-            'count' => StockRequest::query()
-                ->where('user_id', $seller->id)
-                ->count(),
-            'entries' => $entries,
-        ];
+        return ['label' => 'Procurement Reviews', 'available' => true, 'count' => StockRequest::query() ->where('user_id', $seller->id) ->count(), 'entries' => $entries];
     }
-
-    /**
-     * @return array{label:string,available:bool,count:int,entries:\Illuminate\Support\Collection<int, array<string,mixed>>}
-     */
-    public function subscriptionPayload(User $seller, ?int $limit = self::MAX_SOURCE_ENTRIES): array
-    {
+    public function subscriptionPayload(User $seller, ?int $limit = self::MAX_SOURCE_ENTRIES): array {
         $available = AuditLogAggregationService::tableExists('subscription_transactions');
-
-        if (!$available) {
-            return AuditLogAggregationService::emptyPayload('Billing Activity');
-        }
-
+        if (!$available) { return AuditLogAggregationService::emptyPayload('Billing Activity'); }
         $query = SubscriptionTransaction::query()
             ->where(function ($query) use ($seller) {
                 $query->where('user_id', $seller->id);
-                
                 $hasArtisanId = \App\Support\SchemaCapabilities::hasColumn('subscription_transactions', 'artisan_id');
-                if ($hasArtisanId) {
-                    $query->orWhere('artisan_id', $seller->id);
-                }
-            })
-            ->latest();
-
-        if ($limit) {
-            $query->limit($limit);
-        }
-
+                if ($hasArtisanId) { $query->orWhere('artisan_id', $seller->id); }
+            })->latest();
+        if ($limit) { $query->limit($limit); }
         $entries = $query->get()
             ->map(function (SubscriptionTransaction $transaction) use ($seller): array {
                 $status = strtolower((string) $transaction->status);
-
                 return AuditLogAggregationService::entry(
                     id: "subscription-{$transaction->id}",
                     category: 'billing',
@@ -229,55 +153,30 @@ class FinanceBillingAuditLogger
                     detailLines: array_values(array_filter([
                         $transaction->currency ? "Currency: {$transaction->currency}" : null,
                     ])),
-                    before: [
-                        'plan' => AuditLogAggregationService::planLabel($transaction->from_plan ?: 'free'),
-                    ],
-                    after: [
-                        'plan' => AuditLogAggregationService::planLabel($transaction->to_plan ?: $transaction->tier_purchased ?: 'free'),
-                    ],
+                    before: ['plan' => AuditLogAggregationService::planLabel($transaction->from_plan ?: 'free')],
+                    after: ['plan' => AuditLogAggregationService::planLabel($transaction->to_plan ?: $transaction->tier_purchased ?: 'free')],
                     targetUrl: route('seller.subscription'),
                     targetLabel: 'Open Subscription',
                     actorId: (int) $transaction->user_id,
                 );
             });
-
         return [
             'label' => 'Billing Activity',
             'available' => true,
             'count' => SubscriptionTransaction::query()
                 ->where(function ($query) use ($seller) {
                     $query->where('user_id', $seller->id);
-                    
                     $hasArtisanId = \App\Support\SchemaCapabilities::hasColumn('subscription_transactions', 'artisan_id');
-                    if ($hasArtisanId) {
-                        $query->orWhere('artisan_id', $seller->id);
-                    }
-                })
-                ->count(),
+                    if ($hasArtisanId) { $query->orWhere('artisan_id', $seller->id); }
+                })->count(),
             'entries' => $entries,
         ];
     }
-
-    /**
-     * @return array{label:string,available:bool,count:int,entries:\Illuminate\Support\Collection<int, array<string,mixed>>}
-     */
-    public function capitalPayload(User $seller, ?int $limit = self::MAX_SOURCE_ENTRIES): array
-    {
+    public function capitalPayload(User $seller, ?int $limit = self::MAX_SOURCE_ENTRIES): array {
         $available = AuditLogAggregationService::tableExists('capital_adjustments');
-
-        if (!$available) {
-            return AuditLogAggregationService::emptyPayload('Capital Adjustments');
-        }
-
-        $query = CapitalAdjustment::query()
-            ->with(['adjustedBy:id,name,role'])
-            ->where('user_id', $seller->id)
-            ->latest();
-
-        if ($limit) {
-            $query->limit($limit);
-        }
-
+        if (!$available) { return AuditLogAggregationService::emptyPayload('Capital Adjustments'); }
+        $query = CapitalAdjustment::query()->with(['adjustedBy:id,name,role'])->where('user_id', $seller->id)->latest();
+        if ($limit) { $query->limit($limit); }
         $entries = $query->get()
             ->map(function (CapitalAdjustment $adjustment): array {
                 return AuditLogAggregationService::entry(
@@ -299,25 +198,13 @@ class FinanceBillingAuditLogger
                         'Previous Starting Balance: ' . AuditLogAggregationService::formatPeso((float) $adjustment->previous_amount),
                         'New Starting Balance: ' . AuditLogAggregationService::formatPeso((float) $adjustment->new_amount),
                     ],
-                    before: [
-                        'base funds' => AuditLogAggregationService::formatPeso((float) $adjustment->previous_amount),
-                    ],
-                    after: [
-                        'base funds' => AuditLogAggregationService::formatPeso((float) $adjustment->new_amount),
-                    ],
+                    before: ['base funds' => AuditLogAggregationService::formatPeso((float) $adjustment->previous_amount)],
+                    after: ['base funds' => AuditLogAggregationService::formatPeso((float) $adjustment->new_amount)],
                     targetUrl: route('accounting.index'),
                     targetLabel: 'Open Finance',
                     actorId: (int) ($adjustment->adjusted_by_user_id ?: $adjustment->user_id),
                 );
             });
-
-        return [
-            'label' => 'Capital Adjustments',
-            'available' => true,
-            'count' => CapitalAdjustment::query()
-                ->where('user_id', $seller->id)
-                ->count(),
-            'entries' => $entries,
-        ];
+        return ['label' => 'Capital Adjustments', 'available' => true, 'count' => CapitalAdjustment::query() ->where('user_id', $seller->id) ->count(), 'entries' => $entries];
     }
 }

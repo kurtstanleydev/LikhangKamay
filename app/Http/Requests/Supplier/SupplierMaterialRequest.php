@@ -1,33 +1,16 @@
 <?php
-
 declare(strict_types=1);
-
 namespace App\Http\Requests\Supplier;
-
 use App\Services\B2BSupplyHubService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
-
-class SupplierMaterialRequest extends FormRequest
-{
-    /**
-     * Determine if the user is authorized to make this request.
-     */
-    public function authorize(): bool
-    {
-        /** @var \App\Models\User|null $user */
+class SupplierMaterialRequest extends FormRequest {
+    public function authorize(): bool {
         $user = Auth::user();
         return $user !== null && $user->isSupplier();
     }
-
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
-    public function rules(): array
-    {
+    public function rules(): array {
         return [
             'name' => ['required', 'string', 'min:3', 'max:100'],
             'category' => ['required', 'string', 'max:100'],
@@ -47,14 +30,7 @@ class SupplierMaterialRequest extends FormRequest
             'cover_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ];
     }
-
-    /**
-     * Custom validation messages.
-     *
-     * @return array<string, string>
-     */
-    public function messages(): array
-    {
+    public function messages(): array {
         return [
             'moq.required' => 'Please specify a Minimum Order Quantity (MOQ).',
             'supply_unit.in' => 'Please select a valid wholesale packaging unit (e.g. kg, sack, drum, crate).',

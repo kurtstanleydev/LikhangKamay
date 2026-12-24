@@ -1,39 +1,18 @@
 <?php
-
 namespace App\Actions\Seller\Chat;
-
 use App\Models\TeamMessage;
 use App\Models\User;
-
-class GetTeamMessageThread
-{
-    /**
-     * Execute the get team message thread action.
-     */
-    public function execute(User $actor, TeamMessage $message): array
-    {
+class GetTeamMessageThread {
+    public function execute(User $actor, TeamMessage $message): array {
         abort_unless($message->seller_owner_id === $actor->getEffectiveSellerId(), 403, 'Unauthorized thread access.');
-
-        // Check authorization to access this parent message
         if ($message->team_channel_id) {
             abort_unless(
-                \App\Models\TeamChannelMember::where('team_channel_id', $message->team_channel_id)
-                    ->where('user_id', $actor->id)
-                    ->exists(),
+                \App\Models\TeamChannelMember::where('team_channel_id', $message->team_channel_id)->where('user_id', $actor->id)->exists(),
                 403,
                 'Unauthorized channel thread access.'
             );
-        } else {
-            abort_unless(
-                $message->sender_id === $actor->id || $message->receiver_id === $actor->id,
-                403,
-                'Unauthorized direct thread access.'
-            );
-        }
-
+        } else { abort_unless($message->sender_id === $actor->id || $message->receiver_id === $actor->id, 403, 'Unauthorized direct thread access.'); }
         $reactionFormatter = new ToggleTeamMessageReaction;
-
-        // Fetch replies with sender details
         $replies = TeamMessage::query()
             ->with(['sender', 'reactions.user'])
             ->where('parent_id', $message->id)
@@ -58,9 +37,7 @@ class GetTeamMessageThread
                     'team_channel_id' => $reply->team_channel_id,
                 ];
             });
-
         $message->load(['reactions.user']);
-
         $parentData = [
             'id' => $message->id,
             'text' => $message->message,
@@ -77,10 +54,6 @@ class GetTeamMessageThread
             'reactions' => $reactionFormatter->formatReactions($message, $actor),
             'team_channel_id' => $message->team_channel_id,
         ];
-
-        return [
-            'parent' => $parentData,
-            'replies' => $replies,
-        ];
+        return ['parent' => $parentData, 'replies' => $replies];
     }
 }

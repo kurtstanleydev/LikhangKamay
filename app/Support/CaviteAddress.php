@@ -1,49 +1,14 @@
 <?php
-
 declare(strict_types=1);
-
 namespace App\Support;
-
 use Illuminate\Support\Str;
-
-class CaviteAddress
-{
+class CaviteAddress {
     public const PROVINCE = 'Cavite';
-
-    /**
-     * Official 23 Cities and Municipalities in Cavite
-     */
     public const CITIES = [
-        'Alfonso',
-        'Amadeo',
-        'Bacoor City',
-        'Carmona',
-        'Cavite City',
-        'Dasmariñas City',
-        'General Emilio Aguinaldo',
-        'General Mariano Alvarez',
-        'General Trias City',
-        'Imus City',
-        'Indang',
-        'Kawit',
-        'Magallanes',
-        'Maragondon',
-        'Mendez',
-        'Naic',
-        'Noveleta',
-        'Rosario',
-        'Silang',
-        'Tagaytay City',
-        'Tanza',
-        'Ternate',
-        'Trece Martires City',
+        'Alfonso', 'Amadeo', 'Bacoor City', 'Carmona', 'Cavite City', 'Dasmariñas City', 'General Emilio Aguinaldo',
+        'General Mariano Alvarez', 'General Trias City', 'Imus City', 'Indang', 'Kawit', 'Magallanes', 'Maragondon', 'Mendez', 'Naic',
+        'Noveleta', 'Rosario', 'Silang', 'Tagaytay City', 'Tanza', 'Ternate', 'Trece Martires City',
     ];
-
-    /**
-     * Official approximate city/municipality centroid coordinates in Cavite
-     *
-     * @var array<string, array{lat: float, lng: float}>
-     */
     public const CITY_COORDINATES = [
         'bacoor' => ['lat' => 14.4624, 'lng' => 120.9645],
         'cavite city' => ['lat' => 14.4831, 'lng' => 120.8986],
@@ -69,69 +34,19 @@ class CaviteAddress
         'tanza' => ['lat' => 14.3942, 'lng' => 120.8542],
         'ternate' => ['lat' => 14.2881, 'lng' => 120.7167],
     ];
-
-    /**
-     * Resolve approximate coordinates for a Cavite city or municipality
-     *
-     * @return array{lat: float, lng: float}|null
-     */
-    public static function getCityCoordinates(?string $city): ?array
-    {
-        if ($city === null || trim($city) === '') {
-            return null;
-        }
-
+    public static function getCityCoordinates(?string $city): ?array {
+        if ($city === null || trim($city) === '') { return null; }
         $normalized = self::normalize($city);
         return self::CITY_COORDINATES[$normalized] ?? null;
     }
-
-    /**
-     * Resolve approximate coordinates for a Cavite city or municipality (alias for getCityCoordinates)
-     *
-     * @return array{lat: float, lng: float}|null
-     */
-    public static function getMunicipalityCentroid(?string $city): ?array
-    {
-        return self::getCityCoordinates($city);
-    }
-
-    /**
-     * Check if a given region string is strictly Cavite
-     */
-    public static function isCaviteRegion(?string $region): bool
-    {
-        if ($region === null) {
-            return false;
-        }
-
+    public static function getMunicipalityCentroid(?string $city): ?array { return self::getCityCoordinates($city); }
+    public static function isCaviteRegion(?string $region): bool {
+        if ($region === null) { return false; }
         $cleaned = self::normalize($region);
-
         return in_array($cleaned, ['cavite', 'province of cavite', 'cavite province'], true);
     }
-
-    /**
-     * Cavite Geographic Bounding Box
-     */
-    public const BOUNDS = [
-        'min_lat' => 14.05,
-        'max_lat' => 14.53,
-        'min_lng' => 120.55,
-        'max_lng' => 121.15,
-    ];
-
-    /**
-     * Philippines Geographic Bounding Box
-     */
-    public const PHILIPPINES_BOUNDS = [
-        'min_lat' => 4.5,
-        'max_lat' => 21.5,
-        'min_lng' => 116.0,
-        'max_lng' => 127.0,
-    ];
-
-    /**
-     * Postal codes for official Cavite cities and municipalities
-     */
+    public const BOUNDS = ['min_lat' => 14.05, 'max_lat' => 14.53, 'min_lng' => 120.55, 'max_lng' => 121.15];
+    public const PHILIPPINES_BOUNDS = ['min_lat' => 4.5, 'max_lat' => 21.5, 'min_lng' => 116.0, 'max_lng' => 127.0];
     public const POSTAL_CODES = [
         'Alfonso' => '4123',
         'Amadeo' => '4119',
@@ -157,12 +72,6 @@ class CaviteAddress
         'Ternate' => '4111',
         'Trece Martires City' => '4109',
     ];
-
-    /**
-     * Official Barangays by City/Municipality
-     *
-     * @var array<string, array<int, string>>
-     */
     public const BARANGAYS = [
         'Bacoor City' => ['Alima', 'Aniban I', 'Aniban II', 'Aniban III', 'Aniban IV', 'Aniban V', 'Banalo', 'Bayanan', 'Camposanto', 'Daang Bukid', 'Digman', 'Dulong Bayan', 'Habay I', 'Habay II', 'Kaingin', 'Ligas I', 'Ligas II', 'Ligas III', 'Mabolo I', 'Mabolo II', 'Mabolo III', 'Maliksi I', 'Maliksi II', 'Maliksi III', 'Mambog I', 'Mambog II', 'Mambog III', 'Mambog IV', 'Mambog V', 'Molino I', 'Molino II', 'Molino III', 'Molino IV', 'Molino V', 'Molino VI', 'Molino VII', 'Niog I', 'Niog II', 'Niog III', 'P.F. Espiritu I', 'P.F. Espiritu II', 'P.F. Espiritu III', 'P.F. Espiritu IV', 'P.F. Espiritu V', 'P.F. Espiritu VI', 'P.F. Espiritu VII', 'P.F. Espiritu VIII', 'Panapaan I', 'Panapaan II', 'Panapaan III', 'Panapaan IV', 'Panapaan V', 'Panapaan VI', 'Panapaan VII', 'Panapaan VIII', 'Queens Row Central', 'Queens Row East', 'Queens Row West', 'Real I', 'Real II', 'Salinas I', 'Salinas II', 'Salinas III', 'Salinas IV', 'San Nicolas I', 'San Nicolas II', 'San Nicolas III', 'Sineguelasan', 'Tabing Dagat', 'Talaba I', 'Talaba II', 'Talaba III', 'Talaba IV', 'Talaba V', 'Talaba VI', 'Talaba VII', 'Zapote I', 'Zapote II', 'Zapote III', 'Zapote IV', 'Zapote V'],
         'Cavite City' => ['Barangay 1', 'Barangay 2', 'Barangay 3', 'Barangay 4', 'Barangay 5', 'Barangay 6', 'Barangay 7', 'Barangay 8', 'Barangay 9', 'Barangay 10', 'Barangay 10-A', 'Barangay 10-B', 'Barangay 11', 'Barangay 12', 'Barangay 13', 'Barangay 14', 'Barangay 15', 'Barangay 16', 'Barangay 17', 'Barangay 18', 'Barangay 19', 'Barangay 20', 'Barangay 21', 'Barangay 22', 'Barangay 22-A', 'Barangay 23', 'Barangay 24', 'Barangay 25', 'Barangay 26', 'Barangay 27', 'Barangay 28', 'Barangay 29', 'Barangay 29-A', 'Barangay 30', 'Barangay 31', 'Barangay 32', 'Barangay 33', 'Barangay 34', 'Barangay 35', 'Barangay 36', 'Barangay 36-A', 'Barangay 37', 'Barangay 38', 'Barangay 38-A', 'Barangay 39', 'Barangay 40', 'Barangay 41', 'Barangay 42', 'Barangay 42-A', 'Barangay 42-B', 'Barangay 42-C', 'Barangay 43', 'Barangay 44', 'Barangay 45', 'Barangay 46', 'Barangay 47', 'Barangay 48', 'Barangay 49', 'Barangay 50', 'Barangay 51', 'Barangay 52', 'Barangay 53', 'Barangay 54', 'Barangay 55', 'Barangay 56', 'Barangay 57', 'Barangay 58', 'Barangay 59', 'Barangay 60', 'Barangay 61', 'Barangay 62'],
@@ -188,139 +97,50 @@ class CaviteAddress
         'Tanza' => ['Amaya I', 'Amaya II', 'Amaya III', 'Amaya IV', 'Amaya V', 'Amaya VI', 'Amaya VII', 'Bagtas', 'Biga', 'Biwas', 'Bucal', 'Bunga', 'Calibuyo', 'Capipisa', 'Daang Amaya I', 'Daang Amaya II', 'Daang Amaya III', 'Halayhay', 'Julugan I', 'Julugan II', 'Julugan III', 'Julugan IV', 'Julugan V', 'Julugan VI', 'Julugan VII', 'Julugan VIII', 'Mulawin', 'Navotas', 'Punta I', 'Punta II', 'Sahud Ulan', 'Sanja Mayor', 'Santol', 'Tanauan', 'Tres Cruses'],
         'Ternate' => ['Bucana', 'De Ocampo', 'Poblacion I', 'Poblacion II', 'Poblacion III', 'San Jose', 'San Juan I', 'San Juan II', 'Sapang I', 'Sapang II'],
     ];
-
-    /**
-     * Check if coordinates lie within Cavite geographic bounding box
-     */
-    public static function isWithinCaviteBounds(float $lat, float $lng): bool
-    {
+    public static function isWithinCaviteBounds(float $lat, float $lng): bool {
         return $lat >= self::BOUNDS['min_lat'] && $lat <= self::BOUNDS['max_lat']
             && $lng >= self::BOUNDS['min_lng'] && $lng <= self::BOUNDS['max_lng'];
     }
-
-    /**
-     * Check if coordinates lie within Philippines geographic bounding box
-     */
-    public static function isWithinPhilippinesBounds(float $lat, float $lng): bool
-    {
+    public static function isWithinPhilippinesBounds(float $lat, float $lng): bool {
         return $lat >= self::PHILIPPINES_BOUNDS['min_lat'] && $lat <= self::PHILIPPINES_BOUNDS['max_lat']
             && $lng >= self::PHILIPPINES_BOUNDS['min_lng'] && $lng <= self::PHILIPPINES_BOUNDS['max_lng'];
     }
-
-    /**
-     * Determine whether a location (coordinates + optional province/city) is strictly in Cavite
-     */
-    public static function isCaviteLocation(float $lat, float $lng, ?string $province = null, ?string $city = null): bool
-    {
-        if (!self::isWithinCaviteBounds($lat, $lng)) {
-            return false;
-        }
-
-        if ($province !== null && trim($province) !== '' && !self::isCaviteRegion($province)) {
-            return false;
-        }
-
-        if ($city !== null && trim($city) !== '' && !self::isValidCity($city)) {
-            return false;
-        }
-
-        if ($city !== null && self::isValidCity($city)) {
-            return true;
-        }
-
-        if ($province !== null && self::isCaviteRegion($province)) {
-            return true;
-        }
-
+    public static function isCaviteLocation(float $lat, float $lng, ?string $province = null, ?string $city = null): bool {
+        if (!self::isWithinCaviteBounds($lat, $lng)) { return false; }
+        if ($province !== null && trim($province) !== '' && !self::isCaviteRegion($province)) { return false; }
+        if ($city !== null && trim($city) !== '' && !self::isValidCity($city)) { return false; }
+        if ($city !== null && self::isValidCity($city)) { return true; }
+        if ($province !== null && self::isCaviteRegion($province)) { return true; }
         return true;
     }
-
-    /**
-     * Get official postal code for a Cavite city or municipality
-     */
-    public static function getPostalCodeForCity(?string $city): ?string
-    {
+    public static function getPostalCodeForCity(?string $city): ?string {
         $canonical = self::resolveCanonicalCity($city);
         return $canonical ? (self::POSTAL_CODES[$canonical] ?? null) : null;
     }
-
-    /**
-     * Get official barangays for a Cavite city or municipality
-     *
-     * @return array<int, string>
-     */
-    public static function getBarangaysForCity(?string $city): array
-    {
+    public static function getBarangaysForCity(?string $city): array {
         $canonical = self::resolveCanonicalCity($city);
         return $canonical ? (self::BARANGAYS[$canonical] ?? []) : [];
     }
-
-    /**
-     * Match and resolve canonical barangay name in a Cavite city
-     */
-    public static function resolveCanonicalBarangay(?string $city, ?string $barangay): ?string
-    {
-        if ($barangay === null || trim($barangay) === '') {
-            return null;
-        }
-
+    public static function resolveCanonicalBarangay(?string $city, ?string $barangay): ?string {
+        if ($barangay === null || trim($barangay) === '') { return null; }
         $barangays = self::getBarangaysForCity($city);
-        if (empty($barangays)) {
-            return trim($barangay);
-        }
-
+        if (empty($barangays)) { return trim($barangay); }
         $normalizedTarget = self::normalizeBarangay($barangay);
-
         foreach ($barangays as $canonical) {
-            if (self::normalizeBarangay($canonical) === $normalizedTarget) {
-                return $canonical;
-            }
+            if (self::normalizeBarangay($canonical) === $normalizedTarget) { return $canonical; }
         }
-
         return trim($barangay);
     }
-
-    /**
-     * Normalize barangay name for resilient matching
-     */
-    public static function normalizeBarangay(?string $value): string
-    {
+    public static function normalizeBarangay(?string $value): string {
         $cleaned = trim((string) $value);
-        if ($cleaned === '') {
-            return '';
-        }
-
-        $result = Str::of($cleaned)
-            ->replace(['ñ', 'Ñ', 'Ã±', 'Ã‘'], 'n')
-            ->ascii()
-            ->lower()
-            ->replaceMatches('/^(?:barangay|brgy\.?|bgy\.?)\s+/i', '')
-            ->replaceMatches('/[^a-z0-9]+/', ' ')
-            ->squish()
-            ->value();
-
-        $romanMap = [
-            '/\bviii\b/i' => '8',
-            '/\bvii\b/i' => '7',
-            '/\bvi\b/i' => '6',
-            '/\biv\b/i' => '4',
-            '/\bv\b/i' => '5',
-            '/\biii\b/i' => '3',
-            '/\bii\b/i' => '2',
-            '/\bi\b/i' => '1',
-        ];
-
+        if ($cleaned === '') { return ''; }
+        $result = Str::of($cleaned)->replace(['ñ', 'Ñ', 'Ã±', 'Ã‘'], 'n')->ascii()->lower()->replaceMatches('/^(?:barangay|brgy\.?|bgy\.?)\s+/i', '')->replaceMatches('/[^a-z0-9]+/', ' ')->squish()->value();
+        $romanMap = ['/\bviii\b/i' => '8', '/\bvii\b/i' => '7', '/\bvi\b/i' => '6', '/\biv\b/i' => '4', '/\bv\b/i' => '5', '/\biii\b/i' => '3', '/\bii\b/i' => '2', '/\bi\b/i' => '1'];
         return preg_replace(array_keys($romanMap), array_values($romanMap), $result) ?? $result;
     }
-
-    /**
-     * Find nearest Cavite city from coordinates using centroid Euclidean distance
-     */
-    public static function getNearestCity(float $lat, float $lng): string
-    {
+    public static function getNearestCity(float $lat, float $lng): string {
         $closestCity = 'Dasmariñas City';
         $minDist = PHP_FLOAT_MAX;
-
         foreach (self::CITY_COORDINATES as $key => $coords) {
             $dLat = $coords['lat'] - $lat;
             $dLng = $coords['lng'] - $lng;
@@ -330,99 +150,41 @@ class CaviteAddress
                 $closestCity = self::resolveCanonicalCity($key) ?? $closestCity;
             }
         }
-
         return $closestCity;
     }
-
-    /**
-     * Normalize text for accent-insensitive and suffix-tolerant comparison
-     */
-    public static function normalize(?string $value): string
-    {
+    public static function normalize(?string $value): string {
         $cleaned = trim((string) $value);
-        if ($cleaned === '') {
-            return '';
-        }
-
+        if ($cleaned === '') { return ''; }
         return Str::of($cleaned)
             ->replace(['ñ', 'Ñ', 'Ã±', 'Ã‘'], 'n')
             ->ascii()
             ->lower()
-            ->replaceMatches('/,\s*cavite\s*$/i', '')
-            ->replaceMatches('/^(?:city|municipality)\s+of\s+/i', '')
-            ->replaceMatches('/\s+(?:city|municipality)$/i', '')
-            ->replaceMatches('/[^a-z0-9]+/', ' ')
-            ->squish()
-            ->value();
+            ->replaceMatches('/,\s*cavite\s*$/i', '')->replaceMatches('/^(?:city|municipality)\s+of\s+/i', '')->replaceMatches('/\s+(?:city|municipality)$/i', '')->replaceMatches('/[^a-z0-9]+/', ' ')->squish()->value();
     }
-
-    /**
-     * Verify if a given city string belongs to Cavite
-     */
-    public static function isValidCity(?string $city): bool
-    {
-        if ($city === null || trim($city) === '') {
-            return false;
-        }
-
+    public static function isValidCity(?string $city): bool {
+        if ($city === null || trim($city) === '') { return false; }
         $normalizedInput = self::normalize($city);
-
-        // Disambiguate 'Cavite' (province) from 'Cavite City' (city)
-        if ($normalizedInput === 'cavite' && !preg_match('/\bcity\b/i', $city)) {
-            return false;
-        }
-
+        if ($normalizedInput === 'cavite' && !preg_match('/\bcity\b/i', $city)) { return false; }
         foreach (self::CITIES as $validCity) {
-            if (self::normalize($validCity) === $normalizedInput) {
-                return true;
-            }
+            if (self::normalize($validCity) === $normalizedInput) { return true; }
         }
-
         return false;
     }
-
-    /**
-     * Resolve the canonical city name if valid
-     */
-    public static function resolveCanonicalCity(?string $city): ?string
-    {
-        if ($city === null || trim($city) === '') {
-            return null;
-        }
-
+    public static function resolveCanonicalCity(?string $city): ?string {
+        if ($city === null || trim($city) === '') { return null; }
         $normalizedInput = self::normalize($city);
-
-        // Disambiguate 'Cavite' (province) from 'Cavite City' (city)
-        if ($normalizedInput === 'cavite' && !preg_match('/\bcity\b/i', $city)) {
-            return null;
-        }
-
+        if ($normalizedInput === 'cavite' && !preg_match('/\bcity\b/i', $city)) { return null; }
         foreach (self::CITIES as $validCity) {
-            if (self::normalize($validCity) === $normalizedInput) {
-                return $validCity;
-            }
+            if (self::normalize($validCity) === $normalizedInput) { return $validCity; }
         }
-
         return $city;
     }
-
-    /**
-     * Find a Cavite city/municipality mention in an address string
-     */
-    public static function findCaviteCityInAddress(?string $address): ?string
-    {
-        if ($address === null || trim($address) === '') {
-            return null;
-        }
-
+    public static function findCaviteCityInAddress(?string $address): ?string {
+        if ($address === null || trim($address) === '') { return null; }
         $normalized = self::normalize($address);
-
         foreach (self::CITY_COORDINATES as $cityKey => $coords) {
-            if (preg_match('/\b' . preg_quote($cityKey, '/') . '\b/i', $normalized)) {
-                return $cityKey;
-            }
+            if (preg_match('/\b' . preg_quote($cityKey, '/') . '\b/i', $normalized)) { return $cityKey; }
         }
-
         return null;
     }
 }
