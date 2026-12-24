@@ -1,7 +1,5 @@
 <?php
-
 namespace Tests\Feature\Payments;
-
 use App\Actions\Consumer\GetBuyerOrders;
 use App\Models\Order;
 use App\Models\Product;
@@ -11,31 +9,15 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Mockery;
 use Tests\TestCase;
-
-class MayaPaymentIntegrationTest extends TestCase
-{
+class MayaPaymentIntegrationTest extends TestCase {
     use RefreshDatabase;
-
     protected User $buyer;
     protected User $artisan;
     protected Product $product;
-
-    protected function setUp(): void
-    {
+    protected function setUp(): void {
         parent::setUp();
-
-        $this->buyer = User::factory()->create([
-            'role' => 'buyer',
-            'name' => 'Maya Buyer',
-            'email' => 'maya.buyer@example.com',
-        ]);
-
-        $this->artisan = User::factory()->artisanApproved()->create([
-            'name' => 'Artisan Studio',
-            'shop_name' => 'Handmade Pottery Studio',
-            'city' => 'Dasmariñas',
-        ]);
-
+        $this->buyer = User::factory()->create(['role' => 'buyer', 'name' => 'Maya Buyer', 'email' => 'maya.buyer@example.com']);
+        $this->artisan = User::factory()->artisanApproved()->create(['name' => 'Artisan Studio', 'shop_name' => 'Handmade Pottery Studio', 'city' => 'Dasmariñas']);
         $this->product = Product::create([
             'user_id' => $this->artisan->id,
             'artisan_id' => $this->artisan->id,
@@ -52,12 +34,7 @@ class MayaPaymentIntegrationTest extends TestCase
             'production_method' => 'ready_stock',
         ]);
     }
-
-    /**
-     * Test 1: Buyer can place delivery order with Maya payment method.
-     */
-    public function test_buyer_can_place_delivery_order_with_maya_payment_method(): void
-    {
+    public function test_buyer_can_place_delivery_order_with_maya_payment_method(): void {
         $response = $this->actingAs($this->buyer)->post(route('checkout.store'), [
             'items' => [
                 ['id' => $this->product->id, 'qty' => 1, 'variant' => 'Standard'],
@@ -75,24 +52,11 @@ class MayaPaymentIntegrationTest extends TestCase
             'shipping_address_type' => 'home',
             'total' => 350.00,
         ]);
-
         $response->assertSessionHasNoErrors();
         $response->assertRedirect(route('my-orders.index'));
-
-        $this->assertDatabaseHas('orders', [
-            'user_id' => $this->buyer->id,
-            'artisan_id' => $this->artisan->id,
-            'payment_method' => 'Maya',
-            'payment_status' => 'pending',
-            'status' => 'Pending',
-        ]);
+        $this->assertDatabaseHas('orders', ['user_id' => $this->buyer->id, 'artisan_id' => $this->artisan->id, 'payment_method' => 'Maya', 'payment_status' => 'pending', 'status' => 'Pending']);
     }
-
-    /**
-     * Test 2: Store pickup supports Maya cashless prepayment.
-     */
-    public function test_store_pickup_order_supports_maya_payment_method(): void
-    {
+    public function test_store_pickup_order_supports_maya_payment_method(): void {
         $response = $this->actingAs($this->buyer)->post(route('checkout.store'), [
             'items' => [
                 ['id' => $this->product->id, 'qty' => 1, 'variant' => 'Standard'],
@@ -101,22 +65,11 @@ class MayaPaymentIntegrationTest extends TestCase
             'payment_method' => 'Maya',
             'total' => 350.00,
         ]);
-
         $response->assertSessionHasNoErrors();
         $response->assertRedirect(route('my-orders.index'));
-
-        $this->assertDatabaseHas('orders', [
-            'user_id' => $this->buyer->id,
-            'shipping_method' => 'Pick Up',
-            'payment_method' => 'Maya',
-        ]);
+        $this->assertDatabaseHas('orders', ['user_id' => $this->buyer->id, 'shipping_method' => 'Pick Up', 'payment_method' => 'Maya']);
     }
-
-    /**
-     * Test 3: Online payment initiation for Maya order targets paymaya in PayMongo session.
-     */
-    public function test_buyer_resumes_active_maya_checkout_and_replaces_an_expired_session(): void
-    {
+    public function test_buyer_resumes_active_maya_checkout_and_replaces_an_expired_session(): void {
         $order = Order::create([
             'order_number' => 'ORD-MAYA-' . strtoupper(fake()->bothify('??###')),
             'user_id' => $this->buyer->id,
@@ -135,24 +88,14 @@ class MayaPaymentIntegrationTest extends TestCase
             'shipping_address_type' => 'home',
             'shipping_method' => 'Delivery',
         ]);
-
-        $order->items()->create([
-            'product_id' => $this->product->id,
-            'product_name' => $this->product->name,
-            'variant' => 'Standard',
-            'price' => 350.00,
-            'quantity' => 1,
-            'product_img' => null,
-        ]);
-
+        $order->items()->create(['product_id' => $this->product->id, 'product_name' => $this->product->name, 'variant' => 'Standard', 'price' => 350.00, 'quantity' => 1, 'product_img' => null]);
         $paymongoMock = Mockery::mock(PayMongoService::class);
         $paymongoMock->shouldReceive('createCheckoutSession')
             ->twice()
             ->with(Mockery::on(function ($data) use ($order) {
                 return $data['reference_number'] === $order->order_number
                     && in_array('paymaya', $data['payment_method_types'], true);
-            }))
-            ->andReturn([
+            }))->andReturn([
                 'id' => 'cs_test_session_maya_789',
                 'attributes' => [
                     'checkout_url' => 'https://checkout.paymongo.com/cs_test_session_maya_789',
@@ -161,10 +104,7 @@ class MayaPaymentIntegrationTest extends TestCase
                 'id' => 'cs_test_session_maya_replacement',
                 'attributes' => ['checkout_url' => 'https://checkout.paymongo.com/cs_test_session_maya_replacement'],
             ]);
-        $paymongoMock->shouldReceive('retrieveCheckoutSession')
-            ->with('cs_test_session_maya_789')
-            ->twice()
-            ->andReturn([
+        $paymongoMock->shouldReceive('retrieveCheckoutSession')->with('cs_test_session_maya_789')->twice()->andReturn([
                 'id' => 'cs_test_session_maya_789',
                 'attributes' => [
                     'status' => 'active',
@@ -174,40 +114,23 @@ class MayaPaymentIntegrationTest extends TestCase
                 'id' => 'cs_test_session_maya_789',
                 'attributes' => ['status' => 'expired'],
             ]);
-
         $this->app->instance(PayMongoService::class, $paymongoMock);
-
-        // 1. Guard check: Buyer cannot pay yet if order is still Pending (awaiting seller acceptance)
         $blockedResponse = $this->actingAs($this->buyer)->post(route('payment.pay', $order->order_number));
-        $blockedResponse->assertRedirect(route('my-orders.index', absolute: false))
-            ->assertSessionHas('error', 'Please wait for the seller to accept your order before making payment.');
-
-        // 2. Seller accepts order
+        $blockedResponse->assertRedirect(route('my-orders.index', absolute: false))->assertSessionHas('error', 'Please wait for the seller to accept your order before making payment.');
         $order->update(['status' => 'Accepted', 'accepted_at' => now()]);
-
-        // 3. Buyer can now initiate online payment
         $response = $this->actingAs($this->buyer)->post(route('payment.pay', $order->order_number));
-
         $response->assertRedirect('https://checkout.paymongo.com/cs_test_session_maya_789');
         $this->assertSame('cs_test_session_maya_789', $order->fresh()->paymongo_session_id);
-
         $this->get(route('payment.pay', $order->order_number))->assertMethodNotAllowed();
         $this->post(route('payment.pay', $order->order_number))
             ->assertRedirect('https://checkout.paymongo.com/cs_test_session_maya_789');
         $this->assertSame('cs_test_session_maya_789', $order->fresh()->paymongo_session_id);
-
         $this->post(route('payment.pay', $order->order_number))
             ->assertRedirect('https://checkout.paymongo.com/cs_test_session_maya_replacement');
         $this->assertSame('cs_test_session_maya_replacement', $order->fresh()->paymongo_session_id);
     }
-
-    /**
-     * Test 4: PayMongo webhook marks Maya order as paid.
-     */
-    public function test_paymongo_webhook_marks_maya_order_as_paid(): void
-    {
+    public function test_paymongo_webhook_marks_maya_order_as_paid(): void {
         Config::set('services.paymongo.webhook_secret', 'whsk_test_maya_secret');
-
         $order = Order::create([
             'order_number' => 'ORD-MAYA-HOOK-1',
             'user_id' => $this->buyer->id,
@@ -222,7 +145,6 @@ class MayaPaymentIntegrationTest extends TestCase
             'shipping_address' => '456 Sampaguita St., Cavite',
             'shipping_method' => 'Delivery',
         ]);
-
         $timestamp = time();
         $payload = [
             'data' => [
@@ -237,9 +159,7 @@ class MayaPaymentIntegrationTest extends TestCase
                                     'id' => 'pay_maya_98765',
                                     'attributes' => [
                                         'status' => 'paid',
-                                        'source' => [
-                                            'type' => 'paymaya',
-                                        ],
+                                        'source' => ['type' => 'paymaya'],
                                     ],
                                 ],
                             ],
@@ -248,10 +168,8 @@ class MayaPaymentIntegrationTest extends TestCase
                 ],
             ],
         ];
-
         $payloadJson = json_encode($payload);
         $signature = hash_hmac('sha256', "{$timestamp}.{$payloadJson}", 'whsk_test_maya_secret');
-
         $response = $this->call(
             'POST',
             route('webhooks.paymongo'),
@@ -264,20 +182,13 @@ class MayaPaymentIntegrationTest extends TestCase
             ],
             $payloadJson
         );
-
         $response->assertStatus(200);
         $this->assertSame('paid', $order->fresh()->payment_status);
         $this->assertSame('Maya', $order->fresh()->payment_method);
         $this->assertSame('pay_maya_98765', $order->fresh()->payment_id);
     }
-
-    /**
-     * Test 5: Telemetry sync updates order method if customer paid with GCash on PayMongo.
-     */
-    public function test_webhook_syncs_order_method_if_customer_paid_with_gcash_instead(): void
-    {
+    public function test_webhook_syncs_order_method_if_customer_paid_with_gcash_instead(): void {
         Config::set('services.paymongo.webhook_secret', 'whsk_test_maya_secret');
-
         $order = Order::create([
             'order_number' => 'ORD-MAYA-HOOK-SWITCH',
             'user_id' => $this->buyer->id,
@@ -292,7 +203,6 @@ class MayaPaymentIntegrationTest extends TestCase
             'shipping_address' => '456 Sampaguita St., Cavite',
             'shipping_method' => 'Delivery',
         ]);
-
         $timestamp = time();
         $payload = [
             'data' => [
@@ -307,9 +217,7 @@ class MayaPaymentIntegrationTest extends TestCase
                                     'id' => 'pay_gcash_switched_123',
                                     'attributes' => [
                                         'status' => 'paid',
-                                        'source' => [
-                                            'type' => 'gcash',
-                                        ],
+                                        'source' => ['type' => 'gcash'],
                                     ],
                                 ],
                             ],
@@ -318,10 +226,8 @@ class MayaPaymentIntegrationTest extends TestCase
                 ],
             ],
         ];
-
         $payloadJson = json_encode($payload);
         $signature = hash_hmac('sha256', "{$timestamp}.{$payloadJson}", 'whsk_test_maya_secret');
-
         $response = $this->call(
             'POST',
             route('webhooks.paymongo'),
@@ -334,18 +240,12 @@ class MayaPaymentIntegrationTest extends TestCase
             ],
             $payloadJson
         );
-
         $response->assertStatus(200);
         $this->assertSame('paid', $order->fresh()->payment_status);
         $this->assertSame('GCash', $order->fresh()->payment_method);
         $this->assertSame('pay_gcash_switched_123', $order->fresh()->payment_id);
     }
-
-    /**
-     * Test 6: GetBuyerOrders reconciles pending Maya order against PayMongo session.
-     */
-    public function test_get_buyer_orders_reconciles_pending_maya_order(): void
-    {
+    public function test_get_buyer_orders_reconciles_pending_maya_order(): void {
         $order = Order::create([
             'order_number' => 'ORD-MAYA-RECON-1',
             'user_id' => $this->buyer->id,
@@ -360,12 +260,8 @@ class MayaPaymentIntegrationTest extends TestCase
             'shipping_address' => '456 Sampaguita St., Cavite',
             'shipping_method' => 'Delivery',
         ]);
-
         $mock = Mockery::mock(PayMongoService::class);
-        $mock->shouldReceive('retrieveCheckoutSession')
-            ->once()
-            ->with('cs_test_maya_recon')
-            ->andReturn([
+        $mock->shouldReceive('retrieveCheckoutSession')->once()->with('cs_test_maya_recon')->andReturn([
                 'id' => 'cs_test_maya_recon',
                 'attributes' => [
                     'reference_number' => $order->order_number,
@@ -375,39 +271,23 @@ class MayaPaymentIntegrationTest extends TestCase
                             'id' => 'pay_maya_recon_88',
                             'attributes' => [
                                 'status' => 'paid',
-                                'source' => [
-                                    'type' => 'paymaya',
-                                ],
+                                'source' => ['type' => 'paymaya'],
                             ],
                         ],
                     ],
                 ],
             ]);
-
         $this->app->instance(PayMongoService::class, $mock);
-
         $action = app(GetBuyerOrders::class);
         $action->execute($this->buyer);
-
         $this->assertSame('paid', $order->fresh()->payment_status);
         $this->assertSame('Maya', $order->fresh()->payment_method);
         $this->assertSame('pay_maya_recon_88', $order->fresh()->payment_id);
     }
-
-    /**
-     * Test 7: Artisan can set Maya disbursement details with unformatted number.
-     */
-    public function test_artisan_can_update_maya_settlement_details_with_unformatted_number(): void
-    {
-        $response = $this->actingAs($this->artisan)->post(route('seller.settings.payout'), [
-            'disbursement_method' => 'maya',
-            'account_name' => 'Maria Santos Artisan',
-            'account_number' => '+63 920-555-9876',
-        ]);
-
+    public function test_artisan_can_update_maya_settlement_details_with_unformatted_number(): void {
+        $response = $this->actingAs($this->artisan)->post(route('seller.settings.payout'), ['disbursement_method' => 'maya', 'account_name' => 'Maria Santos Artisan', 'account_number' => '+63 920-555-9876']);
         $response->assertSessionHasNoErrors();
         $response->assertRedirect();
-
         $this->artisan->refresh();
         $this->assertSame('Maya', $this->artisan->payout_method);
         $this->assertSame('Maria Santos Artisan', $this->artisan->payout_account_name);

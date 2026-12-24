@@ -1,7 +1,5 @@
 <?php
-
 namespace Tests\Feature\Seller;
-
 use App\Actions\Consumer\ReceiveOrder;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -11,20 +9,14 @@ use App\Models\User;
 use App\Services\OrderFinanceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
-
-class B2BSupplyHubTest extends TestCase
-{
+class B2BSupplyHubTest extends TestCase {
     use RefreshDatabase;
-
     private User $supplierArtisan;
     private User $buyerArtisan;
     private User $regularBuyer;
     private Product $b2bClaySack;
-
-    protected function setUp(): void
-    {
+    protected function setUp(): void {
         parent::setUp();
-
         $this->supplierArtisan = User::factory()->create([
             'role' => 'artisan',
             'artisan_status' => 'approved',
@@ -34,7 +26,6 @@ class B2BSupplyHubTest extends TestCase
             'city' => 'Bulacan',
             'premium_tier' => 'super_premium',
         ]);
-
         $this->buyerArtisan = User::factory()->create([
             'role' => 'artisan',
             'artisan_status' => 'approved',
@@ -44,11 +35,7 @@ class B2BSupplyHubTest extends TestCase
             'city' => 'Cavite',
             'premium_tier' => 'super_premium',
         ]);
-
-        $this->regularBuyer = User::factory()->create([
-            'role' => 'buyer',
-        ]);
-
+        $this->regularBuyer = User::factory()->create(['role' => 'buyer']);
         $this->b2bClaySack = Product::factory()->create([
             'user_id' => $this->supplierArtisan->id,
             'sku' => 'B2B-CLAY-001',
@@ -66,33 +53,20 @@ class B2BSupplyHubTest extends TestCase
             'status' => 'Active',
         ]);
     }
-
-    public function test_unauthenticated_or_non_artisan_cannot_access_b2b_supply_hub(): void
-    {
-        // Guest
+    public function test_unauthenticated_or_non_artisan_cannot_access_b2b_supply_hub(): void {
         $response = $this->get(route('seller.supply-hub.index'));
         $response->assertRedirect(route('login'));
-
-        // Regular consumer buyer
         $response = $this->actingAs($this->regularBuyer)->get(route('seller.supply-hub.index'));
         $response->assertStatus(403);
     }
-
-    public function test_verified_artisan_can_browse_b2b_supply_hub(): void
-    {
+    public function test_verified_artisan_can_browse_b2b_supply_hub(): void {
         $response = $this->actingAs($this->buyerArtisan)->get(route('seller.supply-hub.index'));
         $response->assertStatus(200);
         $response->assertInertia(fn ($page) => $page
-            ->component('Seller/SupplyHub/Index')
-            ->has('supplies.data', 1)
-            ->where('supplies.data.0.name', 'Stoneware Moist Clay 25kg Sack')
-            ->where('supplies.data.0.moq', 4)
-            ->where('supplies.data.0.wholesale_price', 295)
+            ->component('Seller/SupplyHub/Index')->has('supplies.data', 1)->where('supplies.data.0.name', 'Stoneware Moist Clay 25kg Sack')->where('supplies.data.0.moq', 4)->where('supplies.data.0.wholesale_price', 295)
         );
     }
-
-    public function test_artisan_can_toggle_product_into_b2b_supply_hub_with_moq_and_wholesale_tiers(): void
-    {
+    public function test_artisan_can_toggle_product_into_b2b_supply_hub_with_moq_and_wholesale_tiers(): void {
         $retailProduct = Product::factory()->create([
             'user_id' => $this->supplierArtisan->id,
             'sku' => 'B2B-GLZ-002',
@@ -103,18 +77,14 @@ class B2BSupplyHubTest extends TestCase
             'is_b2b_supply' => false,
             'moq' => 1,
         ]);
-
-        $response = $this->actingAs($this->supplierArtisan)
-            ->post(route('seller.supply-hub.toggle', $retailProduct->id), [
+        $response = $this->actingAs($this->supplierArtisan)->post(route('seller.supply-hub.toggle', $retailProduct->id), [
                 'is_b2b_supply' => true,
                 'moq' => 2,
                 'wholesale_price' => 980.00,
                 'wholesale_min_qty' => 5,
                 'supply_unit' => 'liters',
             ]);
-
         $response->assertSessionHas('success');
-
         $retailProduct->refresh();
         $this->assertTrue($retailProduct->is_b2b_supply);
         $this->assertEquals(2, $retailProduct->moq);
@@ -122,24 +92,13 @@ class B2BSupplyHubTest extends TestCase
         $this->assertEquals(5, $retailProduct->wholesale_min_qty);
         $this->assertEquals('liters', $retailProduct->supply_unit);
     }
-
-    public function test_effective_b2b_price_respects_wholesale_quantity_threshold(): void
-    {
-        // Order MOQ of 4 (below wholesale min 10) -> standard price 350.00
+    public function test_effective_b2b_price_respects_wholesale_quantity_threshold(): void {
         $this->assertEquals(350.00, $this->b2bClaySack->getEffectiveB2BPrice(4));
-
-        // Order 10 units (meets wholesale min 10) -> wholesale price 295.00
         $this->assertEquals(295.00, $this->b2bClaySack->getEffectiveB2BPrice(10));
-
-        // Order 20 units -> wholesale price 295.00
         $this->assertEquals(295.00, $this->b2bClaySack->getEffectiveB2BPrice(20));
     }
-
-    public function test_receiving_b2b_order_automatically_creates_studio_supply_for_artisan(): void
-    {
-        // Verify buyer starts with 0 supplies
+    public function test_receiving_b2b_order_automatically_creates_studio_supply_for_artisan(): void {
         $this->assertEquals(0, Supply::where('user_id', $this->buyerArtisan->id)->count());
-
         $order = Order::create([
             'order_number' => 'ORD-B2B-1001',
             'user_id' => $this->buyerArtisan->id,
@@ -154,7 +113,6 @@ class B2BSupplyHubTest extends TestCase
             'payment_method' => 'paymongo',
             'shipping_method' => 'Delivery',
         ]);
-
         OrderItem::create([
             'order_id' => $order->id,
             'product_id' => $this->b2bClaySack->id,
@@ -165,16 +123,10 @@ class B2BSupplyHubTest extends TestCase
             'is_b2b_supply' => true,
             'supply_unit' => 'bag',
         ]);
-
-        // Buyer receives order
         $receiveOrderAction = app(ReceiveOrder::class);
         $receiveOrderAction->execute((string) $order->id, $this->buyerArtisan);
-
-        // Order should be marked Completed
         $order->refresh();
         $this->assertEquals('Completed', $order->status);
-
-        // Buyer's studio inventory should now have 1 record with 10 bags of Stoneware Moist Clay
         $supply = Supply::where('user_id', $this->buyerArtisan->id)->first();
         $this->assertNotNull($supply);
         $this->assertEquals('Stoneware Moist Clay 25kg Sack', $supply->name);
@@ -183,10 +135,7 @@ class B2BSupplyHubTest extends TestCase
         $this->assertEquals(295.00, (float) $supply->unit_cost);
         $this->assertEquals('Bulacan Clayworks', $supply->supplier);
     }
-
-    public function test_receiving_subsequent_b2b_order_increments_existing_supply_record(): void
-    {
-        // Pre-existing supply record
+    public function test_receiving_subsequent_b2b_order_increments_existing_supply_record(): void {
         $existingSupply = Supply::create([
             'user_id' => $this->buyerArtisan->id,
             'product_id' => $this->b2bClaySack->id,
@@ -199,7 +148,6 @@ class B2BSupplyHubTest extends TestCase
             'unit_cost' => 350.00,
             'supplier' => 'Bulacan Clayworks',
         ]);
-
         $order = Order::create([
             'order_number' => 'ORD-B2B-1002',
             'user_id' => $this->buyerArtisan->id,
@@ -214,7 +162,6 @@ class B2BSupplyHubTest extends TestCase
             'payment_method' => 'paymongo',
             'shipping_method' => 'Delivery',
         ]);
-
         OrderItem::create([
             'order_id' => $order->id,
             'product_id' => $this->b2bClaySack->id,
@@ -225,44 +172,23 @@ class B2BSupplyHubTest extends TestCase
             'is_b2b_supply' => true,
             'supply_unit' => 'bag',
         ]);
-
-        // Buyer receives order
         $receiveOrderAction = app(ReceiveOrder::class);
         $receiveOrderAction->execute((string) $order->id, $this->buyerArtisan);
-
-        // Verify stock is now 5 + 20 = 25 and weighted average cost is (5*350 + 20*295)/25 = 306.00
         $existingSupply->refresh();
         $this->assertEquals(25, $existingSupply->quantity);
         $this->assertEquals(306.00, (float) $existingSupply->unit_cost);
     }
-
-    public function test_artisan_can_access_workspace_procurement_checkout(): void
-    {
-        $response = $this->actingAs($this->buyerArtisan)
-            ->withSession([
+    public function test_artisan_can_access_workspace_procurement_checkout(): void {
+        $response = $this->actingAs($this->buyerArtisan)->withSession([
                 'cart' => [
-                    $this->b2bClaySack->id => [
-                        'id' => $this->b2bClaySack->id,
-                        'name' => $this->b2bClaySack->name,
-                        'price' => 350.00,
-                        'qty' => 4,
-                        'variant' => 'Standard',
-                        'seller_id' => $this->supplierArtisan->id,
-                        'is_b2b_supply' => true,
-                    ]
+                    $this->b2bClaySack->id => ['id' => $this->b2bClaySack->id, 'name' => $this->b2bClaySack->name, 'price' => 350.00, 'qty' => 4, 'variant' => 'Standard', 'seller_id' => $this->supplierArtisan->id, 'is_b2b_supply' => true]
                 ]
-            ])
-            ->get(route('seller.supply-hub.checkout'));
-
+            ])->get(route('seller.supply-hub.checkout'));
         $response->assertStatus(200);
-        $response->assertInertia(fn ($page) => $page
-            ->component('Seller/SupplyHub/ProcurementCheckout')
-            ->has('items', 1)
+        $response->assertInertia(fn ($page) => $page->component('Seller/SupplyHub/ProcurementCheckout')->has('items', 1)
         );
     }
-
-    public function test_artisan_can_view_inbound_sourcing_orders(): void
-    {
+    public function test_artisan_can_view_inbound_sourcing_orders(): void {
         $order = Order::create([
             'order_number' => 'ORD-B2B-1003',
             'user_id' => $this->buyerArtisan->id,
@@ -277,27 +203,13 @@ class B2BSupplyHubTest extends TestCase
             'payment_method' => 'GCash',
             'shipping_method' => 'Delivery',
         ]);
-
-        OrderItem::create([
-            'order_id' => $order->id,
-            'product_id' => $this->b2bClaySack->id,
-            'product_name' => $this->b2bClaySack->name,
-            'price' => 350.00,
-            'quantity' => 4,
-            'is_b2b_supply' => true,
-        ]);
-
+        OrderItem::create(['order_id' => $order->id, 'product_id' => $this->b2bClaySack->id, 'product_name' => $this->b2bClaySack->name, 'price' => 350.00, 'quantity' => 4, 'is_b2b_supply' => true]);
         $response = $this->actingAs($this->buyerArtisan)->get(route('seller.supply-hub.orders'));
         $response->assertStatus(200);
-        $response->assertInertia(fn ($page) => $page
-            ->component('Seller/SupplyHub/SourcingOrders')
-            ->has('orders.data', 1)
-            ->where('orders.data.0.order_number', 'ORD-B2B-1003')
+        $response->assertInertia(fn ($page) => $page->component('Seller/SupplyHub/SourcingOrders')->has('orders.data', 1)->where('orders.data.0.order_number', 'ORD-B2B-1003')
         );
     }
-
-    public function test_artisan_can_confirm_material_delivery_from_workspace_orders(): void
-    {
+    public function test_artisan_can_confirm_material_delivery_from_workspace_orders(): void {
         $order = Order::create([
             'order_number' => 'ORD-B2B-1004',
             'user_id' => $this->buyerArtisan->id,
@@ -312,35 +224,14 @@ class B2BSupplyHubTest extends TestCase
             'payment_method' => 'GCash',
             'shipping_method' => 'Delivery',
         ]);
-
-        OrderItem::create([
-            'order_id' => $order->id,
-            'product_id' => $this->b2bClaySack->id,
-            'product_name' => $this->b2bClaySack->name,
-            'price' => 350.00,
-            'quantity' => 4,
-            'is_b2b_supply' => true,
-            'supply_unit' => 'bag',
-        ]);
-
-        $response = $this->actingAs($this->buyerArtisan)
-            ->post(route('seller.supply-hub.orders.confirm', $order->id));
-
+        OrderItem::create(['order_id' => $order->id, 'product_id' => $this->b2bClaySack->id, 'product_name' => $this->b2bClaySack->name, 'price' => 350.00, 'quantity' => 4, 'is_b2b_supply' => true, 'supply_unit' => 'bag']);
+        $response = $this->actingAs($this->buyerArtisan)->post(route('seller.supply-hub.orders.confirm', $order->id));
         $response->assertRedirect();
-        
         $order->refresh();
         $this->assertEquals('Completed', $order->status);
-
-        $this->assertDatabaseHas('supplies', [
-            'user_id' => $this->buyerArtisan->id,
-            'product_id' => $this->b2bClaySack->id,
-            'quantity' => 4,
-            'unit_cost' => 350.00,
-        ]);
+        $this->assertDatabaseHas('supplies', ['user_id' => $this->buyerArtisan->id, 'product_id' => $this->b2bClaySack->id, 'quantity' => 4, 'unit_cost' => 350.00]);
     }
-
-    public function test_receiving_b2b_order_auto_completes_open_stock_requests(): void
-    {
+    public function test_receiving_b2b_order_auto_completes_open_stock_requests(): void {
         $existingSupply = Supply::create([
             'user_id' => $this->buyerArtisan->id,
             'product_id' => $this->b2bClaySack->id,
@@ -352,7 +243,6 @@ class B2BSupplyHubTest extends TestCase
             'min_stock' => 5,
             'unit_cost' => 350.00,
         ]);
-
         $stockRequest = \App\Models\StockRequest::create([
             'user_id' => $this->buyerArtisan->id,
             'requested_by_user_id' => $this->buyerArtisan->id,
@@ -361,7 +251,6 @@ class B2BSupplyHubTest extends TestCase
             'total_cost' => 3500.00,
             'status' => \App\Models\StockRequest::STATUS_ACCOUNTING_APPROVED,
         ]);
-
         $order = Order::create([
             'order_number' => 'ORD-B2B-1005',
             'user_id' => $this->buyerArtisan->id,
@@ -376,60 +265,26 @@ class B2BSupplyHubTest extends TestCase
             'payment_method' => 'GCash',
             'shipping_method' => 'Delivery',
         ]);
-
-        OrderItem::create([
-            'order_id' => $order->id,
-            'product_id' => $this->b2bClaySack->id,
-            'product_name' => $this->b2bClaySack->name,
-            'price' => 295.00,
-            'quantity' => 10,
-            'is_b2b_supply' => true,
-            'supply_unit' => 'bag',
-        ]);
-
-        $response = $this->actingAs($this->buyerArtisan)
-            ->post(route('seller.supply-hub.orders.confirm', $order->id));
-
+        OrderItem::create(['order_id' => $order->id, 'product_id' => $this->b2bClaySack->id, 'product_name' => $this->b2bClaySack->name, 'price' => 295.00, 'quantity' => 10, 'is_b2b_supply' => true, 'supply_unit' => 'bag']);
+        $response = $this->actingAs($this->buyerArtisan)->post(route('seller.supply-hub.orders.confirm', $order->id));
         $response->assertRedirect();
-
-        // Verify supply quantity is updated (2 + 10 = 12)
         $existingSupply->refresh();
         $this->assertEquals(12, $existingSupply->quantity);
-
-        // Verify stock request was automatically completed
         $stockRequest->refresh();
         $this->assertEquals(\App\Models\StockRequest::STATUS_COMPLETED, $stockRequest->status);
         $this->assertEquals(10, $stockRequest->received_quantity);
     }
-
-    public function test_artisan_can_access_workspace_sourcing_cart(): void
-    {
-        $response = $this->actingAs($this->buyerArtisan)
-            ->withSession([
+    public function test_artisan_can_access_workspace_sourcing_cart(): void {
+        $response = $this->actingAs($this->buyerArtisan)->withSession([
                 'cart' => [
-                    $this->b2bClaySack->id => [
-                        'id' => $this->b2bClaySack->id,
-                        'name' => $this->b2bClaySack->name,
-                        'price' => 350.00,
-                        'qty' => 4,
-                        'variant' => 'Standard',
-                        'seller_id' => $this->supplierArtisan->id,
-                        'is_b2b_supply' => true,
-                    ]
+                    $this->b2bClaySack->id => ['id' => $this->b2bClaySack->id, 'name' => $this->b2bClaySack->name, 'price' => 350.00, 'qty' => 4, 'variant' => 'Standard', 'seller_id' => $this->supplierArtisan->id, 'is_b2b_supply' => true]
                 ]
-            ])
-            ->get(route('seller.supply-hub.cart'));
-
+            ])->get(route('seller.supply-hub.cart'));
         $response->assertOk();
-        $response->assertInertia(fn ($page) => $page
-            ->component('Seller/SupplyHub/Cart')
-            ->has('cart')
-            ->has('pricing')
+        $response->assertInertia(fn ($page) => $page->component('Seller/SupplyHub/Cart')->has('cart')->has('pricing')
         );
     }
-
-    public function test_artisan_can_view_wholesale_sales_orders(): void
-    {
+    public function test_artisan_can_view_wholesale_sales_orders(): void {
         $order = Order::create([
             'artisan_id' => $this->supplierArtisan->id,
             'user_id' => $this->buyerArtisan->id,
@@ -441,7 +296,6 @@ class B2BSupplyHubTest extends TestCase
             'merchandise_subtotal' => 1400.00,
             'shipping_method' => 'Delivery',
         ]);
-
         OrderItem::create([
             'order_id' => $order->id,
             'product_id' => $this->b2bClaySack->id,
@@ -452,21 +306,12 @@ class B2BSupplyHubTest extends TestCase
             'is_b2b_supply' => true,
             'supply_unit' => 'bag',
         ]);
-
-        $response = $this->actingAs($this->supplierArtisan)
-            ->get(route('seller.supply-hub.sales'));
-
+        $response = $this->actingAs($this->supplierArtisan)->get(route('seller.supply-hub.sales'));
         $response->assertOk();
-        $response->assertInertia(fn ($page) => $page
-            ->component('Seller/SupplyHub/WholesaleSales')
-            ->has('orders.data', 1)
-            ->where('activeSalesCount', 1)
-            ->where('pendingSalesCount', 1)
+        $response->assertInertia(fn ($page) => $page->component('Seller/SupplyHub/WholesaleSales')->has('orders.data', 1)->where('activeSalesCount', 1)->where('pendingSalesCount', 1)
         );
     }
-
-    public function test_artisan_can_update_wholesale_sales_order_status(): void
-    {
+    public function test_artisan_can_update_wholesale_sales_order_status(): void {
         $order = Order::create([
             'artisan_id' => $this->supplierArtisan->id,
             'user_id' => $this->buyerArtisan->id,
@@ -478,7 +323,6 @@ class B2BSupplyHubTest extends TestCase
             'merchandise_subtotal' => 1400.00,
             'shipping_method' => 'Delivery',
         ]);
-
         OrderItem::create([
             'order_id' => $order->id,
             'product_id' => $this->b2bClaySack->id,
@@ -489,28 +333,12 @@ class B2BSupplyHubTest extends TestCase
             'is_b2b_supply' => true,
             'supply_unit' => 'bag',
         ]);
-
-        $response = $this->actingAs($this->supplierArtisan)
-            ->post(route('seller.supply-hub.sales.status', $order->order_number), [
-                'status' => 'Accepted',
-            ]);
-
+        $response = $this->actingAs($this->supplierArtisan)->post(route('seller.supply-hub.sales.status', $order->order_number), ['status' => 'Accepted']);
         $response->assertSessionHasNoErrors();
         $this->assertEquals('Accepted', $order->fresh()->status);
     }
-
-    public function test_retail_orders_index_strictly_excludes_b2b_wholesale_orders(): void
-    {
-        // 1. Retail Order
-        $retailProduct = Product::factory()->create([
-            'user_id' => $this->supplierArtisan->id,
-            'sku' => 'RET-VASE-001',
-            'name' => 'Handmade Ceramic Vase',
-            'category' => 'Pottery',
-            'price' => 1500.00,
-            'is_b2b_supply' => false,
-        ]);
-
+    public function test_retail_orders_index_strictly_excludes_b2b_wholesale_orders(): void {
+        $retailProduct = Product::factory()->create(['user_id' => $this->supplierArtisan->id, 'sku' => 'RET-VASE-001', 'name' => 'Handmade Ceramic Vase', 'category' => 'Pottery', 'price' => 1500.00, 'is_b2b_supply' => false]);
         $retailOrder = Order::create([
             'artisan_id' => $this->supplierArtisan->id,
             'seller_id' => $this->supplierArtisan->id,
@@ -523,18 +351,7 @@ class B2BSupplyHubTest extends TestCase
             'merchandise_subtotal' => 1500.00,
             'shipping_method' => 'Delivery',
         ]);
-
-        OrderItem::create([
-            'order_id' => $retailOrder->id,
-            'product_id' => $retailProduct->id,
-            'product_name' => $retailProduct->name,
-            'price' => 1500.00,
-            'cost' => 500.00,
-            'quantity' => 1,
-            'is_b2b_supply' => false,
-        ]);
-
-        // 2. B2B Wholesale Order
+        OrderItem::create(['order_id' => $retailOrder->id, 'product_id' => $retailProduct->id, 'product_name' => $retailProduct->name, 'price' => 1500.00, 'cost' => 500.00, 'quantity' => 1, 'is_b2b_supply' => false]);
         $b2bOrder = Order::create([
             'artisan_id' => $this->supplierArtisan->id,
             'seller_id' => $this->supplierArtisan->id,
@@ -547,31 +364,13 @@ class B2BSupplyHubTest extends TestCase
             'merchandise_subtotal' => 1400.00,
             'shipping_method' => 'Delivery',
         ]);
-
-        OrderItem::create([
-            'order_id' => $b2bOrder->id,
-            'product_id' => $this->b2bClaySack->id,
-            'product_name' => $this->b2bClaySack->name,
-            'price' => 350.00,
-            'cost' => 180.00,
-            'quantity' => 4,
-            'is_b2b_supply' => true,
-        ]);
-
-        // Access retail orders manager
+        OrderItem::create(['order_id' => $b2bOrder->id, 'product_id' => $this->b2bClaySack->id, 'product_name' => $this->b2bClaySack->name, 'price' => 350.00, 'cost' => 180.00, 'quantity' => 4, 'is_b2b_supply' => true]);
         $response = $this->actingAs($this->supplierArtisan)->get(route('orders.index'));
-
         $response->assertOk();
-        $response->assertInertia(fn ($page) => $page
-            ->component('Seller/Orders/OrderManager')
-            ->has('orders.data', 1)
-            ->where('orders.data.0.id', 'ORD-RET-1001')
+        $response->assertInertia(fn ($page) => $page->component('Seller/Orders/OrderManager')->has('orders.data', 1)->where('orders.data.0.id', 'ORD-RET-1001')
         );
     }
-
-    public function test_sourcing_orders_strictly_includes_b2b_and_excludes_personal_retail_purchases(): void
-    {
-        // 1. Retail purchase made by buyer artisan as a consumer
+    public function test_sourcing_orders_strictly_includes_b2b_and_excludes_personal_retail_purchases(): void {
         $retailOrder = Order::create([
             'artisan_id' => $this->supplierArtisan->id,
             'seller_id' => $this->supplierArtisan->id,
@@ -584,18 +383,7 @@ class B2BSupplyHubTest extends TestCase
             'merchandise_subtotal' => 500.00,
             'shipping_method' => 'Delivery',
         ]);
-
-        OrderItem::create([
-            'order_id' => $retailOrder->id,
-            'product_id' => $this->b2bClaySack->id,
-            'product_name' => 'Retail Gift Mug',
-            'price' => 500.00,
-            'cost' => 200.00,
-            'quantity' => 1,
-            'is_b2b_supply' => false,
-        ]);
-
-        // 2. B2B material purchase
+        OrderItem::create(['order_id' => $retailOrder->id, 'product_id' => $this->b2bClaySack->id, 'product_name' => 'Retail Gift Mug', 'price' => 500.00, 'cost' => 200.00, 'quantity' => 1, 'is_b2b_supply' => false]);
         $b2bOrder = Order::create([
             'artisan_id' => $this->supplierArtisan->id,
             'seller_id' => $this->supplierArtisan->id,
@@ -608,31 +396,13 @@ class B2BSupplyHubTest extends TestCase
             'merchandise_subtotal' => 1400.00,
             'shipping_method' => 'Delivery',
         ]);
-
-        OrderItem::create([
-            'order_id' => $b2bOrder->id,
-            'product_id' => $this->b2bClaySack->id,
-            'product_name' => $this->b2bClaySack->name,
-            'price' => 350.00,
-            'cost' => 180.00,
-            'quantity' => 4,
-            'is_b2b_supply' => true,
-        ]);
-
-        $response = $this->actingAs($this->buyerArtisan)
-            ->get(route('seller.supply-hub.orders'));
-
+        OrderItem::create(['order_id' => $b2bOrder->id, 'product_id' => $this->b2bClaySack->id, 'product_name' => $this->b2bClaySack->name, 'price' => 350.00, 'cost' => 180.00, 'quantity' => 4, 'is_b2b_supply' => true]);
+        $response = $this->actingAs($this->buyerArtisan)->get(route('seller.supply-hub.orders'));
         $response->assertOk();
-        $response->assertInertia(fn ($page) => $page
-            ->component('Seller/SupplyHub/SourcingOrders')
-            ->has('orders.data', 1)
-            ->where('orders.data.0.order_number', 'ORD-B2B-SOURCING-01')
-            ->where('activeOrdersCount', 1)
+        $response->assertInertia(fn ($page) => $page->component('Seller/SupplyHub/SourcingOrders')->has('orders.data', 1)->where('orders.data.0.order_number', 'ORD-B2B-SOURCING-01')->where('activeOrdersCount', 1)
         );
     }
-
-    public function test_artisan_can_confirm_delivery_using_order_number_string(): void
-    {
+    public function test_artisan_can_confirm_delivery_using_order_number_string(): void {
         $order = Order::create([
             'artisan_id' => $this->supplierArtisan->id,
             'seller_id' => $this->supplierArtisan->id,
@@ -647,7 +417,6 @@ class B2BSupplyHubTest extends TestCase
             'merchandise_subtotal' => 1400.00,
             'shipping_method' => 'Delivery',
         ]);
-
         OrderItem::create([
             'order_id' => $order->id,
             'product_id' => $this->b2bClaySack->id,
@@ -658,17 +427,11 @@ class B2BSupplyHubTest extends TestCase
             'is_b2b_supply' => true,
             'supply_unit' => 'bag',
         ]);
-
-        $response = $this->actingAs($this->buyerArtisan)
-            ->post(route('seller.supply-hub.orders.confirm', 'ORD-2026-B2B-STRING-ID'));
-
+        $response = $this->actingAs($this->buyerArtisan)->post(route('seller.supply-hub.orders.confirm', 'ORD-2026-B2B-STRING-ID'));
         $response->assertSessionHas('success');
         $this->assertEquals('Completed', $order->fresh()->status);
     }
-
-    public function test_wholesale_sales_returns_delivered_completed_and_cancelled_counts(): void
-    {
-        // 1. Delivered wholesale order
+    public function test_wholesale_sales_returns_delivered_completed_and_cancelled_counts(): void {
         $deliveredOrder = Order::create([
             'artisan_id' => $this->supplierArtisan->id,
             'seller_id' => $this->supplierArtisan->id,
@@ -681,17 +444,7 @@ class B2BSupplyHubTest extends TestCase
             'merchandise_subtotal' => 700.00,
             'shipping_method' => 'Delivery',
         ]);
-        OrderItem::create([
-            'order_id' => $deliveredOrder->id,
-            'product_id' => $this->b2bClaySack->id,
-            'product_name' => $this->b2bClaySack->name,
-            'price' => 350.00,
-            'cost' => 180.00,
-            'quantity' => 2,
-            'is_b2b_supply' => true,
-        ]);
-
-        // 2. Completed wholesale order
+        OrderItem::create(['order_id' => $deliveredOrder->id, 'product_id' => $this->b2bClaySack->id, 'product_name' => $this->b2bClaySack->name, 'price' => 350.00, 'cost' => 180.00, 'quantity' => 2, 'is_b2b_supply' => true]);
         $completedOrder = Order::create([
             'artisan_id' => $this->supplierArtisan->id,
             'seller_id' => $this->supplierArtisan->id,
@@ -704,17 +457,7 @@ class B2BSupplyHubTest extends TestCase
             'merchandise_subtotal' => 700.00,
             'shipping_method' => 'Delivery',
         ]);
-        OrderItem::create([
-            'order_id' => $completedOrder->id,
-            'product_id' => $this->b2bClaySack->id,
-            'product_name' => $this->b2bClaySack->name,
-            'price' => 350.00,
-            'cost' => 180.00,
-            'quantity' => 2,
-            'is_b2b_supply' => true,
-        ]);
-
-        // 3. Cancelled wholesale order
+        OrderItem::create(['order_id' => $completedOrder->id, 'product_id' => $this->b2bClaySack->id, 'product_name' => $this->b2bClaySack->name, 'price' => 350.00, 'cost' => 180.00, 'quantity' => 2, 'is_b2b_supply' => true]);
         $cancelledOrder = Order::create([
             'artisan_id' => $this->supplierArtisan->id,
             'seller_id' => $this->supplierArtisan->id,
@@ -727,30 +470,13 @@ class B2BSupplyHubTest extends TestCase
             'merchandise_subtotal' => 700.00,
             'shipping_method' => 'Delivery',
         ]);
-        OrderItem::create([
-            'order_id' => $cancelledOrder->id,
-            'product_id' => $this->b2bClaySack->id,
-            'product_name' => $this->b2bClaySack->name,
-            'price' => 350.00,
-            'cost' => 180.00,
-            'quantity' => 2,
-            'is_b2b_supply' => true,
-        ]);
-
-        $response = $this->actingAs($this->supplierArtisan)
-            ->get(route('seller.supply-hub.sales'));
-
+        OrderItem::create(['order_id' => $cancelledOrder->id, 'product_id' => $this->b2bClaySack->id, 'product_name' => $this->b2bClaySack->name, 'price' => 350.00, 'cost' => 180.00, 'quantity' => 2, 'is_b2b_supply' => true]);
+        $response = $this->actingAs($this->supplierArtisan)->get(route('seller.supply-hub.sales'));
         $response->assertOk();
-        $response->assertInertia(fn ($page) => $page
-            ->component('Seller/SupplyHub/WholesaleSales')
-            ->where('deliveredSalesCount', 1)
-            ->where('completedSalesCount', 1)
-            ->where('cancelledSalesCount', 1)
+        $response->assertInertia(fn ($page) => $page->component('Seller/SupplyHub/WholesaleSales')->where('deliveredSalesCount', 1)->where('completedSalesCount', 1)->where('cancelledSalesCount', 1)
         );
     }
-
-    public function test_artisan_can_search_inbound_sourcing_orders_by_product_name_and_order_number(): void
-    {
+    public function test_artisan_can_search_inbound_sourcing_orders_by_product_name_and_order_number(): void {
         $order = Order::create([
             'artisan_id' => $this->supplierArtisan->id,
             'seller_id' => $this->supplierArtisan->id,
@@ -763,50 +489,21 @@ class B2BSupplyHubTest extends TestCase
             'merchandise_subtotal' => 700.00,
             'shipping_method' => 'Delivery',
         ]);
-        OrderItem::create([
-            'order_id' => $order->id,
-            'product_id' => $this->b2bClaySack->id,
-            'product_name' => 'Stoneware Moist Clay 25kg Sack',
-            'price' => 350.00,
-            'cost' => 180.00,
-            'quantity' => 2,
-            'is_b2b_supply' => true,
-        ]);
-
-        // Search by product_name
-        $response1 = $this->actingAs($this->buyerArtisan)
-            ->get(route('seller.supply-hub.orders', ['search' => 'Stoneware']));
-
+        OrderItem::create(['order_id' => $order->id, 'product_id' => $this->b2bClaySack->id, 'product_name' => 'Stoneware Moist Clay 25kg Sack', 'price' => 350.00, 'cost' => 180.00, 'quantity' => 2, 'is_b2b_supply' => true]);
+        $response1 = $this->actingAs($this->buyerArtisan)->get(route('seller.supply-hub.orders', ['search' => 'Stoneware']));
         $response1->assertOk();
-        $response1->assertInertia(fn ($page) => $page
-            ->component('Seller/SupplyHub/SourcingOrders')
-            ->has('orders.data', 1)
-            ->where('orders.data.0.order_number', 'ORD-B2B-SRC-888')
+        $response1->assertInertia(fn ($page) => $page->component('Seller/SupplyHub/SourcingOrders')->has('orders.data', 1)->where('orders.data.0.order_number', 'ORD-B2B-SRC-888')
         );
-
-        // Search by order_number
-        $response2 = $this->actingAs($this->buyerArtisan)
-            ->get(route('seller.supply-hub.orders', ['search' => 'SRC-888']));
-
+        $response2 = $this->actingAs($this->buyerArtisan)->get(route('seller.supply-hub.orders', ['search' => 'SRC-888']));
         $response2->assertOk();
-        $response2->assertInertia(fn ($page) => $page
-            ->component('Seller/SupplyHub/SourcingOrders')
-            ->has('orders.data', 1)
+        $response2->assertInertia(fn ($page) => $page->component('Seller/SupplyHub/SourcingOrders')->has('orders.data', 1)
         );
-
-        // Search for non-existent term
-        $response3 = $this->actingAs($this->buyerArtisan)
-            ->get(route('seller.supply-hub.orders', ['search' => 'NonExistentItem']));
-
+        $response3 = $this->actingAs($this->buyerArtisan)->get(route('seller.supply-hub.orders', ['search' => 'NonExistentItem']));
         $response3->assertOk();
-        $response3->assertInertia(fn ($page) => $page
-            ->component('Seller/SupplyHub/SourcingOrders')
-            ->has('orders.data', 0)
+        $response3->assertInertia(fn ($page) => $page->component('Seller/SupplyHub/SourcingOrders')->has('orders.data', 0)
         );
     }
-
-    public function test_sourcing_orders_accurately_counts_delivered_and_open_orders(): void
-    {
+    public function test_sourcing_orders_accurately_counts_delivered_and_open_orders(): void {
         $deliveredOrder = Order::create([
             'artisan_id' => $this->supplierArtisan->id,
             'seller_id' => $this->supplierArtisan->id,
@@ -819,89 +516,38 @@ class B2BSupplyHubTest extends TestCase
             'merchandise_subtotal' => 1400.00,
             'shipping_method' => 'Delivery',
         ]);
-
-        OrderItem::create([
-            'order_id' => $deliveredOrder->id,
-            'product_id' => $this->b2bClaySack->id,
-            'product_name' => $this->b2bClaySack->name,
-            'price' => 350.00,
-            'cost' => 180.00,
-            'quantity' => 4,
-            'is_b2b_supply' => true,
-        ]);
-
-        $response = $this->actingAs($this->buyerArtisan)
-            ->get(route('seller.supply-hub.orders'));
-
+        OrderItem::create(['order_id' => $deliveredOrder->id, 'product_id' => $this->b2bClaySack->id, 'product_name' => $this->b2bClaySack->name, 'price' => 350.00, 'cost' => 180.00, 'quantity' => 4, 'is_b2b_supply' => true]);
+        $response = $this->actingAs($this->buyerArtisan)->get(route('seller.supply-hub.orders'));
         $response->assertOk();
-        $response->assertInertia(fn ($page) => $page
-            ->component('Seller/SupplyHub/SourcingOrders')
-            ->has('orders.data', 1)
-            ->where('activeOrdersCount', 0)
-            ->where('deliveredOrdersCount', 1)
-            ->where('openOrdersCount', 1)
+        $response->assertInertia(fn ($page) => $page->component('Seller/SupplyHub/SourcingOrders')->has('orders.data', 1)->where('activeOrdersCount', 0)->where('deliveredOrdersCount', 1)->where('openOrdersCount', 1)
         );
-
-        $salesResponse = $this->actingAs($this->buyerArtisan)
-            ->get(route('seller.supply-hub.sales'));
+        $salesResponse = $this->actingAs($this->buyerArtisan)->get(route('seller.supply-hub.sales'));
         $salesResponse->assertOk();
-        $salesResponse->assertInertia(fn ($page) => $page
-            ->component('Seller/SupplyHub/WholesaleSales')
-            ->where('activeOrdersCount', 1)
-            ->where('openOrdersCount', 1)
+        $salesResponse->assertInertia(fn ($page) => $page->component('Seller/SupplyHub/WholesaleSales')->where('activeOrdersCount', 1)->where('openOrdersCount', 1)
         );
-
-        $listingsResponse = $this->actingAs($this->buyerArtisan)
-            ->get(route('seller.supply-hub.my-listings'));
+        $listingsResponse = $this->actingAs($this->buyerArtisan)->get(route('seller.supply-hub.my-listings'));
         $listingsResponse->assertOk();
-        $listingsResponse->assertInertia(fn ($page) => $page
-            ->component('Seller/SupplyHub/MyListings')
-            ->where('activeOrdersCount', 1)
-            ->where('openOrdersCount', 1)
+        $listingsResponse->assertInertia(fn ($page) => $page->component('Seller/SupplyHub/MyListings')->where('activeOrdersCount', 1)->where('openOrdersCount', 1)
         );
-
-        $indexResponse = $this->actingAs($this->buyerArtisan)
-            ->get(route('seller.supply-hub.index'));
+        $indexResponse = $this->actingAs($this->buyerArtisan)->get(route('seller.supply-hub.index'));
         $indexResponse->assertOk();
-        $indexResponse->assertInertia(fn ($page) => $page
-            ->component('Seller/SupplyHub/Index')
-            ->where('activeOrdersCount', 1)
-            ->where('openOrdersCount', 1)
+        $indexResponse->assertInertia(fn ($page) => $page->component('Seller/SupplyHub/Index')->where('activeOrdersCount', 1)->where('openOrdersCount', 1)
         );
     }
-
-    public function test_peer_artisan_with_supply_hub_clearance_can_view_b2b_product_detail_page(): void
-    {
-        $response = $this->actingAs($this->buyerArtisan)
-            ->get(route('product.show', $this->b2bClaySack->id));
-
+    public function test_peer_artisan_with_supply_hub_clearance_can_view_b2b_product_detail_page(): void {
+        $response = $this->actingAs($this->buyerArtisan)->get(route('product.show', $this->b2bClaySack->id));
         $response->assertOk();
     }
-
-    public function test_regular_buyer_cannot_view_b2b_product_detail_page_and_receives_404(): void
-    {
-        $response = $this->actingAs($this->regularBuyer)
-            ->get(route('product.show', $this->b2bClaySack->id));
-
+    public function test_regular_buyer_cannot_view_b2b_product_detail_page_and_receives_404(): void {
+        $response = $this->actingAs($this->regularBuyer)->get(route('product.show', $this->b2bClaySack->id));
         $response->assertNotFound();
     }
-
-    public function test_unauthenticated_guest_cannot_view_b2b_product_detail_page_and_receives_404(): void
-    {
+    public function test_unauthenticated_guest_cannot_view_b2b_product_detail_page_and_receives_404(): void {
         $response = $this->get(route('product.show', $this->b2bClaySack->id));
-
         $response->assertNotFound();
     }
-
-    public function test_artisan_can_filter_b2b_supply_hub_by_seller_type_and_view_tds_specifications(): void
-    {
-        $wholesaleSupplier = User::factory()->create([
-            'role' => 'supplier',
-            'shop_name' => 'Cavite Industrial Clay Depot',
-            'artisan_status' => 'approved',
-            'setup_completed_at' => now(),
-        ]);
-
+    public function test_artisan_can_filter_b2b_supply_hub_by_seller_type_and_view_tds_specifications(): void {
+        $wholesaleSupplier = User::factory()->create(['role' => 'supplier', 'shop_name' => 'Cavite Industrial Clay Depot', 'artisan_status' => 'approved', 'setup_completed_at' => now()]);
         $supplierMaterial = Product::create([
             'user_id' => $wholesaleSupplier->id,
             'sku' => 'B2B-SUP-TEST01',
@@ -922,32 +568,18 @@ class B2BSupplyHubTest extends TestCase
             'lead_time' => 1,
             'status' => 'Active',
         ]);
-
-        // 1. Filter by Factory Direct Suppliers
-        $responseSupplierOnly = $this->actingAs($this->buyerArtisan)
-            ->get(route('seller.supply-hub.index', ['seller_type' => 'supplier']));
-
+        $responseSupplierOnly = $this->actingAs($this->buyerArtisan)->get(route('seller.supply-hub.index', ['seller_type' => 'supplier']));
         $responseSupplierOnly->assertOk();
         $responseSupplierOnly->assertInertia(fn ($page) => $page
             ->component('Seller/SupplyHub/Index')
             ->has('supplies.data', 1)
             ->where('supplies.data.0.name', 'Factory Direct Ball Clay')
             ->where('supplies.data.0.clay_type', 'Ball Clay')
-            ->where('supplies.data.0.firing_method', 'Cone 6 (1220°C)')
-            ->where('supplies.data.0.lead_time', 1)
-            ->where('supplies.data.0.food_safe', true)
-            ->where('supplies.data.0.seller.is_supplier', true)
+            ->where('supplies.data.0.firing_method', 'Cone 6 (1220°C)')->where('supplies.data.0.lead_time', 1)->where('supplies.data.0.food_safe', true)->where('supplies.data.0.seller.is_supplier', true)
         );
-
-        // 2. Filter by Peer Artisan Surplus
-        $responseArtisanOnly = $this->actingAs($this->buyerArtisan)
-            ->get(route('seller.supply-hub.index', ['seller_type' => 'artisan']));
-
+        $responseArtisanOnly = $this->actingAs($this->buyerArtisan)->get(route('seller.supply-hub.index', ['seller_type' => 'artisan']));
         $responseArtisanOnly->assertOk();
-        $responseArtisanOnly->assertInertia(fn ($page) => $page
-            ->component('Seller/SupplyHub/Index')
-            ->where('supplies.data.0.seller.is_supplier', false)
+        $responseArtisanOnly->assertInertia(fn ($page) => $page->component('Seller/SupplyHub/Index')->where('supplies.data.0.seller.is_supplier', false)
         );
     }
 }
-
