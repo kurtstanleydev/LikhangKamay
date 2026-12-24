@@ -18,12 +18,10 @@
         .logo { font-size: 24px; font-weight: 900; color: #844d2d; letter-spacing: -0.02em; }
         .statement-title { font-size: 11px; font-weight: 800; color: #78716c; text-transform: uppercase; letter-spacing: 0.12em; margin-top: 4px; }
         .period-badge { display: inline-block; background: #292524; color: #f5f5f4; font-size: 10px; font-weight: 800; padding: 3px 10px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.08em; margin-top: 6px; }
-        
         .parties-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px; }
         .info-card { padding: 14px; background: #fafaf9; border: 1px solid #e7e5e4; border-radius: 10px; font-size: 12px; }
         .info-card h3 { font-size: 10px; font-weight: 800; color: #78716c; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
         .party-name { font-size: 14px; font-weight: 800; color: #1c1917; margin-bottom: 2px; }
-        
         .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 22px; }
         .summary-box { background: #fafaf9; border: 1px solid #e7e5e4; border-radius: 10px; padding: 12px; }
         .summary-box.highlight { background: #f0fdf4; border-color: #bbf7d0; }
@@ -31,18 +29,14 @@
         .summary-box.highlight h4 { color: #166534; }
         .summary-box .amount { font-size: 15px; font-weight: 900; color: #1c1917; font-family: monospace; }
         .summary-box.highlight .amount { color: #15803d; }
-        
         .section-title { font-size: 11px; font-weight: 800; color: #44403c; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
         .table { width: 100%; border-collapse: collapse; margin-bottom: 22px; font-size: 11px; }
         .table th { background: #fafaf9; padding: 8px 10px; text-align: left; font-size: 9px; font-weight: 800; color: #78716c; text-transform: uppercase; border-bottom: 1px solid #e7e5e4; }
         .table td { padding: 8px 10px; border-bottom: 1px dashed #e7e5e4; color: #292524; font-weight: 500; }
         .table .right { text-align: right; }
         .table .center { text-align: center; }
-        
         .no-data { text-align: center; padding: 16px; color: #a8a29e; font-style: italic; }
-        
         .footer { text-align: center; margin-top: 30px; padding-top: 14px; border-top: 1px solid #e7e5e4; font-size: 10px; color: #a8a29e; font-weight: 500; }
-        
         .print-btn {
             position: absolute;
             right: 0;
@@ -56,7 +50,6 @@
             border-radius: 8px;
             cursor: pointer;
         }
-        
         @media print {
             body { padding: 10px; max-width: 100%; }
             .no-print { display: none !important; }
@@ -70,7 +63,6 @@
         <div class="statement-title">Monthly Artisan Settlement &amp; Payout Statement</div>
         <div class="period-badge">{{ $data['period']['month_name'] }}</div>
     </div>
-
     <div class="parties-grid">
         <div class="info-card">
             <h3>Artisan Workshop</h3>
@@ -87,7 +79,6 @@
             <p><strong>Status:</strong> Verified Reconciliation</p>
         </div>
     </div>
-
     <div class="summary-grid">
         <div class="summary-box">
             <h4>Gross Sales (GMV)</h4>
@@ -111,7 +102,6 @@
             <div class="amount">₱{{ number_format($data['summary']['period_net_balance'], 2) }}</div>
         </div>
     </div>
-
     <div class="section-title">Completed Orders ({{ count($data['orders']) }})</div>
     <table class="table">
         <thead>
@@ -147,7 +137,6 @@
             @endforelse
         </tbody>
     </table>
-
     <div class="section-title">Disbursed Payouts ({{ count($data['payouts']) }})</div>
     <table class="table">
         <thead>
@@ -175,7 +164,6 @@
             @endforelse
         </tbody>
     </table>
-
     <div class="footer">
         LikhangKamay Artisan Marketplace • Official Financial Statement • Automated Escrow &amp; Settlement System
     </div>

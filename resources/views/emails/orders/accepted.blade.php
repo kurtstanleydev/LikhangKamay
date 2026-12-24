@@ -26,13 +26,10 @@
             <div style="text-align: center;">
                 <span style="display: inline-block; background-color: #F7F4F0; border: 1px solid #E7E1D8; color: #A2582F; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; margin: 12px 0 24px;">Processing Order</span>
             </div>
-
             <p style="margin-top: 0; margin-bottom: 16px; font-size: 15px; color: #5C524A; line-height: 1.6;">Hello {{ $order->customer_name }},</p>
             <p style="margin-top: 0; margin-bottom: 16px; font-size: 15px; color: #5C524A; line-height: 1.6;">Great news! The seller has <strong>accepted your order</strong>. They are now preparing your handcrafted items for shipping.</p>
-
             <div style="background-color: #FFFDFB; border: 1px solid #E7E1D8; border-radius: 8px; padding: 24px; margin: 24px 0;">
                 <div style="font-family: Georgia, Times, serif; font-size: 18px; font-weight: bold; color: #2E2520; border-bottom: 1px solid #E7E1D8; padding-bottom: 12px; margin-bottom: 16px;">Order #{{ $order->order_number }}</div>
-                
                 <table style="width: 100%; border-collapse: collapse; border-spacing: 0;">
                     @foreach($order->items as $item)
                     <tr>
@@ -46,7 +43,6 @@
                     </tr>
                 </table>
             </div>
-
             <div style="margin-top: 28px; border-top: 1px solid #E7E1D8; padding-top: 24px;">
                 <div style="font-family: Georgia, Times, serif; font-size: 16px; font-weight: bold; color: #2E2520; margin-bottom: 16px;">Order Status</div>
                 <div style="margin-bottom: 12px; font-size: 14px; color: #5C524A; line-height: 1.5;">
@@ -59,9 +55,7 @@
                     <span style="display: inline-block; width: 18px; height: 18px; line-height: 18px; text-align: center; border-radius: 50%; font-size: 11px; margin-right: 8px; font-weight: bold; background-color: #C2783F; color: #ffffff;">●</span> Preparing & Shipping
                 </div>
             </div>
-
             <p style="margin-top: 24px; margin-bottom: 16px; font-size: 15px; color: #5C524A; line-height: 1.6;">You can chat directly with the seller to coordinate delivery details or track your shipment status.</p>
-
             <div style="text-align: center; margin-top: 24px;">
                 <a href="{{ url('/my-orders') }}" style="display: inline-block; background-color: #C2783F; color: #ffffff !important; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 28px; border-radius: 8px; text-align: center;">Track My Order</a>
             </div>

@@ -26,10 +26,8 @@
             <div style="text-align: center;">
                 <span style="display: inline-block; background-color: #FEF3C7; border: 1px solid #FDE68A; color: #92400E; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; margin: 12px 0 24px;">Verification in Progress</span>
             </div>
-
             <p style="margin-top: 0; margin-bottom: 16px; font-size: 15px; color: #5C524A; line-height: 1.6;">Hello <strong>{{ $user->name ?: ($userName ?? 'Artisan Partner') }}</strong>,</p>
             <p style="margin-top: 0; margin-bottom: 16px; font-size: 15px; color: #5C524A; line-height: 1.6;">Thank you for applying to open <strong>{{ $user->shop_name ?: ($shopName ?? 'your artisan studio') }}</strong> on LikhangKamay. We're excited about the prospect of showcasing your handcrafted creations to conscious buyers across Cavite.</p>
-
             <div style="background-color: #FFFDFB; border: 1px solid #E7E1D8; border-radius: 8px; padding: 24px; margin: 24px 0;">
                 <div style="font-family: Georgia, Times, serif; font-size: 16px; font-weight: bold; color: #A2582F; margin-bottom: 12px;">What Happens Next?</div>
                 <ol style="margin: 0; padding-left: 20px; color: #5C524A; font-size: 14px; line-height: 1.6;">
@@ -39,11 +37,9 @@
                     <li><strong>Prepare Your Inventory:</strong> While you wait, prepare your product photos, descriptions, and batch inventory.</li>
                 </ol>
             </div>
-
             <div style="text-align: center; margin: 32px 0 16px;">
                 <a href="{{ route('artisan.pending') }}" style="display: inline-block; background-color: #C2783F; color: #ffffff !important; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 28px; border-radius: 8px; text-align: center;">Track Application Status</a>
             </div>
-
             <p style="font-size: 13px; color: #8C827A; text-align: center; margin-top: 16px;">
                 Need to update your submitted documents? You can modify your information anytime by logging into your account.
             </p>

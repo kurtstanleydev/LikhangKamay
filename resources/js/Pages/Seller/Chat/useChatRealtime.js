@@ -1,53 +1,20 @@
 import { useEffect, useRef } from 'react';
 import { router } from '@inertiajs/react';
 import useChatPolling from '@/hooks/useChatPolling';
-
-export default function useChatRealtime({
-    auth,
-    selectedUser,
-    isEchoConnected,
-    markAsRead,
-    setMessages,
-    setActiveContactList,
-    setTypingUserId,
-    typingTimeoutRef,
-    threadCache,
-    hasMoreMessages,
-    activeOrderCtx,
-    activeUserOrdersList,
-}) {
+export default function useChatRealtime({ auth, selectedUser, isEchoConnected, markAsRead, setMessages, setActiveContactList, setTypingUserId, typingTimeoutRef, threadCache, hasMoreMessages, activeOrderCtx, activeUserOrdersList }) {
     const latestMetaRef = useRef({ hasMoreMessages, activeOrderCtx, activeUserOrdersList, selectedUser });
     useEffect(() => {
         latestMetaRef.current = { hasMoreMessages, activeOrderCtx, activeUserOrdersList, selectedUser };
     }, [hasMoreMessages, activeOrderCtx, activeUserOrdersList, selectedUser]);
-
-    // Fallback polling when Echo is disconnected or offline
-    useChatPolling({
-        enabled: !isEchoConnected,
-        intervalMs: selectedUser ? 5000 : 12000,
-        deps: [selectedUser?.id],
-        getReloadKeys: (tick) => {
-            if (selectedUser) {
-                return (tick % 3 === 0)
-                    ? ['activeMessages', 'conversations', 'currentOrderContext']
-                    : ['activeMessages'];
-            }
-            return ['conversations'];
-        },
-    });
-
-    // Real-time WebSockets via Echo
+    useChatPolling({ enabled: !isEchoConnected, intervalMs: selectedUser ? 5000 : 12000, deps: [selectedUser?.id], getReloadKeys: (tick) => { if (selectedUser) { return (tick % 3 === 0) ? ['activeMessages', 'conversations', 'currentOrderContext'] : ['activeMessages']; } return ['conversations']; } });
     useEffect(() => {
         if (!auth?.user?.id || !window.Echo) return undefined;
-
         const activeChannelId = auth?.effectiveSellerId || auth?.user?.id;
         const channel = window.Echo.private(`chat.${activeChannelId}`);
-
         channel.listen('.message.sent', (e) => {
             const senderId = Number(e.message.sender_id);
             const myId = Number(auth?.effectiveSellerId || auth?.user?.id);
             if (senderId === myId) return;
-
             const current = latestMetaRef.current;
             if (current.selectedUser && senderId === Number(current.selectedUser.id)) {
                 const newMsg = {
@@ -84,16 +51,10 @@ export default function useChatRealtime({
                 }));
                 if (threadCache.current.has(senderId)) {
                     const cached = threadCache.current.get(senderId);
-                    cached.messages.push({
-                        id: e.message.id,
-                        text: e.message.message,
-                        sender: 'other',
-                        created_at: e.message.created_at,
-                    });
+                    cached.messages.push({ id: e.message.id, text: e.message.message, sender: 'other', created_at: e.message.created_at });
                 }
             }
         });
-
         channel.listen('.message.seen', (e) => {
             const sender = e.senderId ?? e.sender_id;
             const current = latestMetaRef.current;
@@ -101,7 +62,6 @@ export default function useChatRealtime({
                 router.reload({ only: ['activeMessages'] });
             }
         });
-
         channel.listen('.user.typing', (e) => {
             const sender = Number(e.senderId ?? e.sender_id);
             const current = latestMetaRef.current;
@@ -113,7 +73,6 @@ export default function useChatRealtime({
                 }, 4000);
             }
         });
-
         return () => {
             channel.stopListening('.message.sent');
             channel.stopListening('.message.seen');

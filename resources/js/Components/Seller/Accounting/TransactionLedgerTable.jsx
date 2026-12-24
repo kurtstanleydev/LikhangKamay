@@ -4,7 +4,6 @@ import SortableHeader from '@/Components/SortableHeader';
 import WorkspaceEmptyState from '@/Components/WorkspaceEmptyState';
 import CompactPagination from '@/Components/CompactPagination';
 import { formatDate, formatShortMoney, statusTone, typeTone } from '@/utils/accountingFormatters';
-
 function TableSkeleton() {
     return (
         <tbody className="divide-y divide-gray-100 animate-pulse">
@@ -22,28 +21,10 @@ function TableSkeleton() {
         </tbody>
     );
 }
-
-export default function TransactionLedgerTable({
-    paginatedHistory = [],
-    totalHistoryPages = 1,
-    currentPage = 1,
-    onPageChange,
-    onView,
-    filteredCount = 0,
-    searchTerm = '',
-    entryTypeFilter = 'all',
-    selectedId = null,
-    selectedType = null,
-    isLoading = false,
-    isSearching = false,
-    sortConfig = { key: 'date', direction: 'desc' },
-    onSort = () => {}
-}) {
-    // Client-side sort on current paginated collection for instant feedback
+export default function TransactionLedgerTable({ paginatedHistory = [], totalHistoryPages = 1, currentPage = 1, onPageChange, onView, filteredCount = 0, searchTerm = '', entryTypeFilter = 'all', selectedId = null, selectedType = null, isLoading = false, isSearching = false, sortConfig = { key: 'date', direction: 'desc' }, onSort = () => {} }) {
     const sortedData = useMemo(() => {
         if (!paginatedHistory || paginatedHistory.length === 0) return [];
         if (!sortConfig.key) return paginatedHistory;
-
         return [...paginatedHistory].sort((a, b) => {
             let valA, valB;
             if (sortConfig.key === 'ref') {
@@ -64,11 +45,7 @@ export default function TransactionLedgerTable({
             } else if (sortConfig.key === 'status') {
                 valA = a.status || '';
                 valB = b.status || '';
-            } else {
-                valA = a[sortConfig.key] || '';
-                valB = b[sortConfig.key] || '';
-            }
-
+            } else { valA = a[sortConfig.key] || ''; valB = b[sortConfig.key] || ''; }
             if (typeof valA === 'string') {
                 const cmp = valA.localeCompare(valB);
                 return sortConfig.direction === 'asc' ? cmp : -cmp;
@@ -76,58 +53,21 @@ export default function TransactionLedgerTable({
             return sortConfig.direction === 'asc' ? (valA > valB ? 1 : -1) : (valA < valB ? 1 : -1);
         });
     }, [paginatedHistory, sortConfig]);
-
     return (
         <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs">
-            {/* Table Container */}
             <div className={`overflow-x-auto transition-opacity duration-200 ${isSearching ? 'opacity-50 pointer-events-none' : ''}`}>
                 <table className="w-full min-w-[850px] text-left">
                     <thead className="bg-gray-50 text-xs font-bold text-gray-500 uppercase tracking-wider select-none border-b border-gray-200">
                         <tr>
-                            <SortableHeader
-                                label="Ref / Order #"
-                                sortKey="ref"
-                                currentSort={sortConfig}
-                                onSort={onSort}
-                                align="left"
-                            />
-                            <SortableHeader
-                                label="Category"
-                                sortKey="category"
-                                currentSort={sortConfig}
-                                onSort={onSort}
-                                align="center"
-                            />
-                            <SortableHeader
-                                label="Description"
-                                sortKey="desc"
-                                currentSort={sortConfig}
-                                onSort={onSort}
-                                align="left"
-                            />
-                            <SortableHeader
-                                label="Date"
-                                sortKey="date"
-                                currentSort={sortConfig}
-                                onSort={onSort}
-                                align="center"
-                            />
-                            <SortableHeader
-                                label="Amount"
-                                sortKey="amount"
-                                currentSort={sortConfig}
-                                onSort={onSort}
-                                align="right"
-                            />
-                            <th className="px-5 py-4 text-center align-middle whitespace-nowrap text-xs font-bold text-gray-500 uppercase tracking-wider">
-                                Status
-                            </th>
-                            <th className="px-5 py-4 text-center align-middle whitespace-nowrap text-xs font-bold text-gray-500 uppercase tracking-wider">
-                                Actions
-                            </th>
+                            <SortableHeader label="Ref / Order #" sortKey="ref" currentSort={sortConfig} onSort={onSort} align="left" />
+                            <SortableHeader label="Category" sortKey="category" currentSort={sortConfig} onSort={onSort} align="center" />
+                            <SortableHeader label="Description" sortKey="desc" currentSort={sortConfig} onSort={onSort} align="left" />
+                            <SortableHeader label="Date" sortKey="date" currentSort={sortConfig} onSort={onSort} align="center" />
+                            <SortableHeader label="Amount" sortKey="amount" currentSort={sortConfig} onSort={onSort} align="right" />
+                            <th className="px-5 py-4 text-center align-middle whitespace-nowrap text-xs font-bold text-gray-500 uppercase tracking-wider">Status</th>
+                            <th className="px-5 py-4 text-center align-middle whitespace-nowrap text-xs font-bold text-gray-500 uppercase tracking-wider">Actions</th>
                         </tr>
                     </thead>
-
                     {isLoading ? (
                         <TableSkeleton />
                     ) : sortedData.length > 0 ? (
@@ -138,22 +78,9 @@ export default function TransactionLedgerTable({
                                 const isSale = item.type === 'sale';
                                 const isPayout = item.type === 'payout';
                                 const isPayroll = item.type === 'payroll';
-
                                 return (
-                                    <tr
-                                        key={`${item.type}-${item.id}`}
-                                        className={`transition-colors ${
-                                            isSelected
-                                                ? 'bg-clay-50/40 border-l-4 border-l-clay-700'
-                                                : 'hover:bg-gray-50/70 border-l-4 border-l-transparent'
-                                        }`}
-                                    >
-                                        {/* Ref / Order # */}
-                                        <td className="px-5 py-3.5 align-middle text-left whitespace-nowrap font-bold text-stone-900">
-                                            {item.order_number ? `#${item.order_number}` : `#${item.id}`}
-                                        </td>
-
-                                        {/* Category Column (Centered) */}
+                                    <tr key={`${item.type}-${item.id}`} className={`transition-colors ${ isSelected ? 'bg-clay-50/40 border-l-4 border-l-clay-700' : 'hover:bg-gray-50/70 border-l-4 border-l-transparent' }`}>
+                                        <td className="px-5 py-3.5 align-middle text-left whitespace-nowrap font-bold text-stone-900">{item.order_number ? `#${item.order_number}` : `#${item.id}`}</td>
                                         <td className="px-5 py-3.5 align-middle text-center whitespace-nowrap">
                                             <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider whitespace-nowrap shrink-0 ${typeTone(item.type)}`}>
                                                 {isPayroll ? (
@@ -163,49 +90,15 @@ export default function TransactionLedgerTable({
                                                 ) : (
                                                     <FileText size={12} strokeWidth={2.5} className="text-clay-700 shrink-0" />
                                                 )}
-                                                <span>
-                                                    {isPayroll
-                                                        ? 'Payroll'
-                                                        : isSale
-                                                        ? 'Sale'
-                                                        : isPayout
-                                                        ? 'Payout'
-                                                        : 'Supply'}
-                                                </span>
+                                                <span>{isPayroll ? 'Payroll' : isSale ? 'Sale' : isPayout ? 'Payout' : 'Supply'}</span>
                                             </span>
                                         </td>
-
-                                        {/* Description Column (Left-aligned) */}
                                         <td className="px-5 py-3.5 align-middle text-left">
-                                            <p className="font-bold text-stone-900 leading-snug">
-                                                {isPayroll
-                                                    ? `Payroll for ${item.month}`
-                                                    : isSale
-                                                    ? `Customer Order #${item.order_number || item.id}`
-                                                    : isPayout
-                                                    ? `Earnings Transfer (${item.detail_name || 'GCash'})`
-                                                    : item.supply?.name}
-                                            </p>
-                                            <p className="text-[11px] text-stone-500 mt-0.5 font-medium">
-                                                {isSale
-                                                    ? `Customer: ${item.requester?.name || 'Guest'}${item.payment_method ? ` • ${item.payment_method}` : ''}`
-                                                    : isPayout
-                                                    ? `Ref: ${item.detail_category || 'Direct Transfer'}`
-                                                    : `Requested by ${item.requester?.name || 'Unknown'}`}
-                                            </p>
-                                            {item.rejection_reason && (
-                                                <p className="text-[11px] font-medium text-rose-700 mt-0.5">
-                                                    Note: {item.rejection_reason}
-                                                </p>
-                                            )}
+                                            <p className="font-bold text-stone-900 leading-snug">{isPayroll ? `Payroll for ${item.month}` : isSale ? `Customer Order #${item.order_number || item.id}` : isPayout ? `Earnings Transfer (${item.detail_name || 'GCash'})` : item.supply?.name}</p>
+                                            <p className="text-[11px] text-stone-500 mt-0.5 font-medium">{isSale ? `Customer: ${item.requester?.name || 'Guest'}${item.payment_method ? ` • ${item.payment_method}` : ''}` : isPayout ? `Ref: ${item.detail_category || 'Direct Transfer'}` : `Requested by ${item.requester?.name || 'Unknown'}`}</p>
+                                            {item.rejection_reason && (<p className="text-[11px] font-medium text-rose-700 mt-0.5">Note: {item.rejection_reason}</p>)}
                                         </td>
-
-                                        {/* Date Column (Centered) */}
-                                        <td className="px-5 py-3.5 align-middle text-center whitespace-nowrap text-stone-600 font-medium">
-                                            {formatDate(item.activity?.last_reviewed_at || item.activity?.requested_at || item.created_at)}
-                                        </td>
-
-                                        {/* Amount Column (Right-aligned) */}
+                                        <td className="px-5 py-3.5 align-middle text-center whitespace-nowrap text-stone-600 font-medium">{formatDate(item.activity?.last_reviewed_at || item.activity?.requested_at || item.created_at)}</td>
                                         <td className="px-5 py-3.5 align-middle text-right whitespace-nowrap">
                                             <span className={`font-black text-sm ${
                                                 isSale
@@ -216,28 +109,12 @@ export default function TransactionLedgerTable({
                                                     ? 'text-stone-700'
                                                     : 'text-stone-900'
                                             }`}>
-                                                {isSale
-                                                    ? `+ ${formatShortMoney(item.amount)}`
-                                                    : isApproved && !isPayout
-                                                    ? `- ${formatShortMoney(item.amount)}`
-                                                    : formatShortMoney(item.amount)}
+                                                {isSale ? `+ ${formatShortMoney(item.amount)}` : isApproved && !isPayout ? `- ${formatShortMoney(item.amount)}` : formatShortMoney(item.amount)}
                                             </span>
                                         </td>
-
-                                        {/* Status Column (Centered) */}
+                                        <td className="px-5 py-3.5 align-middle text-center whitespace-nowrap"><span className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider whitespace-nowrap shrink-0 ${statusTone(item.status)}`}>{isPayout ? 'Transferred' : String(item.status).replace(/_/g, ' ')}</span></td>
                                         <td className="px-5 py-3.5 align-middle text-center whitespace-nowrap">
-                                            <span className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider whitespace-nowrap shrink-0 ${statusTone(item.status)}`}>
-                                                {isPayout ? 'Transferred' : String(item.status).replace(/_/g, ' ')}
-                                            </span>
-                                        </td>
-
-                                        {/* Actions Column (Centered) */}
-                                        <td className="px-5 py-3.5 align-middle text-center whitespace-nowrap">
-                                            <button
-                                                type="button"
-                                                onClick={() => onView(item, 'history')}
-                                                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 px-3.5 py-1.5 text-xs font-bold transition shadow-2xs active:scale-95 min-h-[36px]"
-                                            >
+                                            <button type="button" onClick={() => onView(item, 'history')} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 px-3.5 py-1.5 text-xs font-bold transition shadow-2xs active:scale-95 min-h-[36px]">
                                                 <Eye size={13} strokeWidth={2.5} />
                                                 <span>Audit</span>
                                             </button>
@@ -247,39 +124,11 @@ export default function TransactionLedgerTable({
                             })}
                         </tbody>
                     ) : (
-                        <tbody>
-                            <tr>
-                                <td colSpan={7} className="p-0">
-                                    <WorkspaceEmptyState
-                                        compact
-                                        icon={History}
-                                        title="No transaction history yet"
-                                        description={
-                                            searchTerm || entryTypeFilter !== 'all'
-                                                ? 'Try another search or clear the active filter to review more ledger history.'
-                                                : undefined
-                                        }
-                                    />
-                                </td>
-                            </tr>
-                        </tbody>
+                        <tbody><tr><td colSpan={7} className="p-0"><WorkspaceEmptyState compact icon={History} title="No transaction history yet" description={ searchTerm || entryTypeFilter !== 'all' ? 'Try another search or clear the active filter to review more ledger history.' : undefined } /></td></tr></tbody>
                     )}
                 </table>
             </div>
-
-            {/* Pagination */}
-            {totalHistoryPages > 1 && (
-                <div className="border-t border-stone-200 bg-[#FAF9F6] px-4 py-2">
-                    <CompactPagination
-                        currentPage={currentPage}
-                        totalPages={totalHistoryPages}
-                        totalItems={filteredCount}
-                        itemsPerPage={10}
-                        itemLabel="entries"
-                        onPageChange={onPageChange}
-                    />
-                </div>
-            )}
+            {totalHistoryPages > 1 && (<div className="border-t border-stone-200 bg-[#FAF9F6] px-4 py-2"><CompactPagination currentPage={currentPage} totalPages={totalHistoryPages} totalItems={filteredCount} itemsPerPage={10} itemLabel="entries" onPageChange={onPageChange} /></div>)}
         </div>
     );
 }

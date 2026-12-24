@@ -1,6 +1,5 @@
 import React from 'react';
 import { Check } from 'lucide-react';
-
 export default function Stepper({ activeStep, steps }) {
     return (
         <div className="flex items-center justify-between w-full max-w-md mx-auto py-2">

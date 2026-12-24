@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from '@/lib/motion';
 import { Link, Head, usePage } from '@inertiajs/react';
 import Dropdown from '@/Components/Dropdown';
 import UserAvatar from '@/Components/UserAvatar';
@@ -42,71 +42,42 @@ import {
     Trash2,
     FileText
 } from 'lucide-react';
-
 const MotionLink = motion(Link);
-
 const GROUPS_STORAGE_KEY = 'admin_sidebar_expanded_groups_v1';
-
 const isTabActive = (routeName, tabName = null, currentUrl = '') => {
-    if (typeof window === 'undefined') {
-        return route().current(routeName);
-    }
+    if (typeof window === 'undefined') { return route().current(routeName); }
     const isCurrentRoute = route().current(routeName);
     if (!isCurrentRoute) return false;
     if (!tabName) return true;
-
     let currentTab = null;
     if (currentUrl) {
         try {
             const parsed = new URL(currentUrl, window.location.origin);
             currentTab = parsed.searchParams.get('tab');
-        } catch {
-            currentTab = null;
-        }
+        } catch { currentTab = null; }
     }
-    if (!currentTab) {
-        currentTab = new URLSearchParams(window.location.search).get('tab');
-    }
-
-    const defaultTabMap = {
-        'admin.users.manager': 'directory',
-        'admin.compliance': 'flags',
-        'admin.catalog.index': 'moderation'
-    };
+    if (!currentTab) { currentTab = new URLSearchParams(window.location.search).get('tab'); }
+    const defaultTabMap = { 'admin.users.manager': 'directory', 'admin.compliance': 'flags', 'admin.catalog.index': 'moderation' };
     const activeTab = currentTab || defaultTabMap[routeName] || '';
     return activeTab === tabName;
 };
-
 const resolveActiveGroup = (path, search = '') => {
     const params = new URLSearchParams(search);
     const tab = params.get('tab') || '';
     if (tab === 'monetization') return 'Operations Hub';
-
     if (path.includes('dashboard') || path.includes('insights') || path.includes('operations') || path.includes('monetization') || path.includes('subscriptions')) return 'Operations Hub';
     if (path.includes('users') || path.includes('pending') || path.includes('catalog')) return 'Marketplace';
     if (path.includes('moderation') || path.includes('compliance') || path.includes('disputes')) return 'Compliance';
     if (path.includes('settings')) return 'System Settings';
     return null;
 };
-
 const getInitialExpandedGroups = () => {
-    const defaultGroups = {
-        'Operations Hub': true,
-        'Marketplace': true,
-        'Compliance': true,
-        'Safety & Compliance': true,
-        'System Settings': true,
-    };
-
+    const defaultGroups = { 'Operations Hub': true, 'Marketplace': true, 'Compliance': true, 'Safety & Compliance': true, 'System Settings': true };
     if (typeof window === 'undefined') return defaultGroups;
-
     try {
         const raw = window.localStorage.getItem(GROUPS_STORAGE_KEY);
         const parsed = raw ? JSON.parse(raw) : null;
-        
-        // Auto-expand group based on current URL
         const activeGroup = resolveActiveGroup(window.location.pathname, window.location.search);
-
         if (parsed && typeof parsed === 'object') {
             return {
                 ...defaultGroups,
@@ -114,48 +85,26 @@ const getInitialExpandedGroups = () => {
                 ...(activeGroup ? { [activeGroup]: true } : {}),
             };
         }
-    } catch {
-        // Ignore invalid localStorage data
-    }
-
+    } catch { /* noop */ }
     return defaultGroups;
 };
-
 export default function AdminLayout({ title, children }) {
-    // Enable Real-time synchronization
     useRealtime();
-
-    const { 
-        pendingArtisanCount, 
-        pendingComplianceCount, 
-        activeDisputesCount, 
-        auth 
-    } = usePage().props;
+    const { pendingArtisanCount, pendingComplianceCount, activeDisputesCount, auth } = usePage().props;
     const { url } = usePage();
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [isHistoryOpen, setIsHistoryOpen] = useState(false);
     const [expandedGroups, setExpandedGroups] = useState(() => getInitialExpandedGroups());
     const [activeTooltip, setActiveTooltip] = useState(null);
-
     const [isCollapsed, setIsCollapsed] = useState(() => {
         if (typeof window === 'undefined') return false;
         return window.localStorage.getItem('admin_sidebar_collapsed_v1') === 'true';
     });
-
     const handleToggleCollapse = (value) => {
         setIsCollapsed(value);
-        if (typeof window !== 'undefined') {
-            window.localStorage.setItem('admin_sidebar_collapsed_v1', value ? 'true' : 'false');
-        }
+        if (typeof window !== 'undefined') { window.localStorage.setItem('admin_sidebar_collapsed_v1', value ? 'true' : 'false'); }
     };
-
-    const {
-        width: sidebarWidth,
-        isDragging: isSidebarDragging,
-        isDesktop,
-        startResizing: handleStartSidebarResize,
-        resetWidth: handleResetSidebarWidth,
-    } = useResizableSidebar({
+    const { width: sidebarWidth, isDragging: isSidebarDragging, isDesktop, startResizing: handleStartSidebarResize, resetWidth: handleResetSidebarWidth } = useResizableSidebar({
         storageKey: 'admin_sidebar_width_v1',
         collapseStorageKey: 'admin_sidebar_collapsed_v1',
         defaultWidth: 220,
@@ -166,44 +115,25 @@ export default function AdminLayout({ title, children }) {
         isCollapsed,
         onToggleCollapse: handleToggleCollapse,
     });
-
     const handleTooltipShow = (e, text, subtext = null) => {
         if (!isCollapsed) return;
         const rect = e.currentTarget.getBoundingClientRect();
-        setActiveTooltip({
-            text,
-            subtext,
-            y: rect.top + rect.height / 2,
-            x: rect.right + 12
-        });
+        setActiveTooltip({ text, subtext, y: rect.top + rect.height / 2, x: rect.right + 12 });
     };
-
-    const handleTooltipLeave = () => {
-        setActiveTooltip(null);
-    };
-
+    const handleTooltipLeave = () => { setActiveTooltip(null); };
     const handleNavScroll = () => {
-        if (activeTooltip) {
-            setActiveTooltip(null);
-        }
+        if (activeTooltip) { setActiveTooltip(null); }
     };
-
     useEffect(() => {
         setActiveTooltip(null);
     }, [isCollapsed]);
-
     useEffect(() => {
         if (typeof window === 'undefined') return;
         window.localStorage.setItem(GROUPS_STORAGE_KEY, JSON.stringify(expandedGroups));
     }, [expandedGroups]);
-
     const toggleGroup = (title) => {
-        setExpandedGroups(prev => ({
-            ...prev,
-            [title]: !prev[title]
-        }));
+        setExpandedGroups(prev => ({ ...prev, [title]: !prev[title] }));
     };
-
     const navigationGroups = useMemo(() => [
         {
             title: 'Operations Hub',
@@ -233,20 +163,8 @@ export default function AdminLayout({ title, children }) {
         {
             title: 'Compliance',
             items: [
-                { 
-                    name: 'Content Safety', 
-                    href: route('admin.compliance'), 
-                    icon: ShieldAlert, 
-                    current: route().current('admin.compliance*'),
-                    badge: pendingComplianceCount > 0 ? pendingComplianceCount : null
-                },
-                { 
-                    name: 'Order Disputes', 
-                    href: route('admin.disputes.index'), 
-                    icon: RotateCcw, 
-                    current: route().current('admin.disputes.*'),
-                    badge: activeDisputesCount > 0 ? activeDisputesCount : null
-                },
+                { name: 'Content Safety', href: route('admin.compliance'), icon: ShieldAlert, current: route().current('admin.compliance*'), badge: pendingComplianceCount > 0 ? pendingComplianceCount : null },
+                { name: 'Order Disputes', href: route('admin.disputes.index'), icon: RotateCcw, current: route().current('admin.disputes.*'), badge: activeDisputesCount > 0 ? activeDisputesCount : null },
             ]
         },
         {
@@ -257,35 +175,18 @@ export default function AdminLayout({ title, children }) {
             ]
         }
     ], [url, pendingArtisanCount, pendingComplianceCount, activeDisputesCount]);
-
     const activeItem = useMemo(() => {
         return navigationGroups
             .flatMap(g => g.items)
             .find(item => item.current);
     }, [navigationGroups]);
-
     const resolvedTitle = activeItem ? activeItem.name : title;
-
     return (
         <div className="min-h-screen bg-[#FDFBF9] font-sans flex flex-col text-stone-800">
-            <a
-                href="#admin-main-content"
-                className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 z-[110] px-4 py-2 bg-clay-700 text-white text-xs font-semibold rounded-lg shadow-lg ring-2 ring-clay-500 focus:outline-none transition-transform"
-            >
-                Skip to main content
-            </a>
+            <a href="#admin-main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 z-[110] px-4 py-2 bg-clay-700 text-white text-xs font-semibold rounded-lg shadow-lg ring-2 ring-clay-500 focus:outline-none transition-transform">Skip to main content</a>
             <div className="flex-1 flex" style={{ '--sidebar-width': `${sidebarWidth}px` }}>
                 <Head title={resolvedTitle ? `${resolvedTitle} - Admin` : 'Admin Panel'} />
-
-                {/* Mobile Sidebar Overlay */}
-                {isMobileMenuOpen && (
-                <div
-                    className="fixed inset-0 bg-stone-900/40 backdrop-blur-sm z-40 lg:hidden transition-opacity"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                />
-            )}
-
-            {/* Sidebar Navigation */}
+                {isMobileMenuOpen && (<div className="fixed inset-0 bg-stone-900/40 backdrop-blur-sm z-40 lg:hidden transition-opacity" onClick={() => setIsMobileMenuOpen(false)} />)}
             <aside 
                 style={isDesktop ? { width: `${sidebarWidth}px` } : undefined}
                 className={`
@@ -295,15 +196,7 @@ export default function AdminLayout({ title, children }) {
                     ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}
                 `}
             >
-                {/* Desktop Drag Resize Handle */}
-                <SidebarResizeHandle
-                    onMouseDown={handleStartSidebarResize}
-                    onDoubleClick={handleResetSidebarWidth}
-                    isDragging={isSidebarDragging}
-                    isCollapsed={isCollapsed}
-                />
-
-                {/* Desktop Collapse Toggle Button */}
+                <SidebarResizeHandle onMouseDown={handleStartSidebarResize} onDoubleClick={handleResetSidebarWidth} isDragging={isSidebarDragging} isCollapsed={isCollapsed} />
                 <button
                     onClick={() => handleToggleCollapse(!isCollapsed)}
                     className="hidden lg:flex absolute -right-3 top-6 z-[110] w-6 h-6 bg-white border border-clay-100/80 rounded-full items-center justify-center text-stone-400 hover:text-clay-600 shadow-sm hover:shadow-md transition-[color,box-shadow,transform] duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500/30"
@@ -311,64 +204,24 @@ export default function AdminLayout({ title, children }) {
                 >
                     <ChevronLeft size={12} className={`transition-transform duration-300 ${isCollapsed ? 'rotate-180' : ''}`} />
                 </button>
-
-                {/* Brand Header */}
                 <div className={`py-4 border-b border-stone-50 shrink-0 bg-white/50 backdrop-blur-sm relative flex items-center min-w-0 overflow-hidden transition-[padding] duration-300 ${
                     isCollapsed ? 'px-2 justify-center' : 'px-5 pr-7 justify-between'
                 }`}>
                     <Link href={route('admin.dashboard')} className="flex items-center group min-w-0 overflow-hidden">
-                        <img
-                            src={usePage().props.platform?.logo || '/images/default-logo.png'}
-                            alt={usePage().props.platform?.name || 'LikhangKamay'}
-                            className="w-7 h-7 object-contain transition-transform duration-500 group-hover:rotate-12 group-hover:scale-110 shrink-0"
-                            onError={(e) => {
-                                e.currentTarget.onerror = null;
-                                e.currentTarget.src = '/images/default-logo.png';
-                            }}
-                        />
+                        <img src={usePage().props.platform?.logo || '/images/default-logo.png'} alt={usePage().props.platform?.name || 'LikhangKamay'} className="w-7 h-7 object-contain transition-transform duration-500 group-hover:rotate-12 group-hover:scale-110 shrink-0" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/images/default-logo.png'; }} />
                         <span className={`font-serif text-lg font-bold text-stone-900 tracking-tight truncate overflow-hidden min-w-0 transition-[max-width,opacity,margin-left] duration-300 ${
                             isCollapsed ? 'max-w-0 opacity-0 ml-0 pointer-events-none hidden' : 'max-w-full opacity-100 ml-2.5'
                         }`}>{usePage().props.platform?.name || 'LikhangKamay'}</span>
                     </Link>
-
-                    {/* Mobile Close Button */}
-                    <button
-                        onClick={() => setIsMobileMenuOpen(false)}
-                        className="lg:hidden text-stone-400 hover:text-stone-600 transition-all active:scale-95"
-                    >
+                    <button onClick={() => setIsMobileMenuOpen(false)} className="lg:hidden text-stone-400 hover:text-stone-600 transition-all active:scale-95">
                         <X size={20} />
                     </button>
                 </div>
-
-                {/* Navigation Links */}
-                <nav 
-                    scroll-region="true"
-                    onScroll={handleNavScroll}
-                    className={`flex-1 overflow-y-auto no-scrollbar py-4 transition-[padding] duration-300 ${
-                        isCollapsed ? 'px-1.5' : 'px-3'
-                    }`}
-                >
+                <nav scroll-region="true" onScroll={handleNavScroll} className={`flex-1 overflow-y-auto no-scrollbar py-4 transition-[padding] duration-300 ${ isCollapsed ? 'px-1.5' : 'px-3' }`}>
                     {navigationGroups.map((group, index) => (
-                        <CategoryGroup
-                            key={group.title}
-                            title={group.title}
-                            open={!!expandedGroups[group.title]}
-                            onToggle={() => toggleGroup(group.title)}
-                            isFirst={index === 0}
-                            isCollapsed={isCollapsed}
-                        >
+                        <CategoryGroup key={group.title} title={group.title} open={!!expandedGroups[group.title]} onToggle={() => toggleGroup(group.title)} isFirst={index === 0} isCollapsed={isCollapsed}>
                             {group.items.map((item) => (
-                                <NavItem
-                                    key={item.name}
-                                    href={item.href}
-                                    icon={item.icon}
-                                    active={item.current}
-                                    badge={item.badge}
-                                    isCollapsed={isCollapsed}
-                                    onMouseEnter={(e) => handleTooltipShow(e, item.name)}
-                                    onMouseLeave={handleTooltipLeave}
-                                    onClick={() => setIsMobileMenuOpen(false)}
-                                >
+                                <NavItem key={item.name} href={item.href} icon={item.icon} active={item.current} badge={item.badge} isCollapsed={isCollapsed} onMouseEnter={(e) => handleTooltipShow(e, item.name)} onMouseLeave={handleTooltipLeave} onClick={() => setIsMobileMenuOpen(false)}>
                                     {item.name}
                                 </NavItem>
                             ))}
@@ -376,28 +229,14 @@ export default function AdminLayout({ title, children }) {
                     ))}
                 </nav>
             </aside>
-
-            {/* Main Content Area */}
-            <div 
-                style={isDesktop ? { marginLeft: `${sidebarWidth}px` } : undefined}
-                className={`flex-1 flex flex-col min-w-0 will-change-[margin-left] ${
-                    isSidebarDragging ? 'transition-none' : 'transition-[margin-left] duration-300 cubic-bezier(0.4, 0, 0.2, 1)'
-                }`}
-            >
-                {/* Header (Desktop & Mobile) */}
+            <div style={isDesktop ? { marginLeft: `${sidebarWidth}px` } : undefined} className={`flex-1 flex flex-col min-w-0 will-change-[margin-left] ${ isSidebarDragging ? 'transition-none' : 'transition-[margin-left] duration-300 cubic-bezier(0.4, 0, 0.2, 1)' }`}>
                 <header className="bg-white/80 backdrop-blur-xl border-b border-stone-100 flex items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8 sticky top-0 z-40 transition-all duration-300">
                     <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-                        <button
-                            onClick={() => setIsMobileMenuOpen(true)}
-                            className="p-2 -ml-2 text-stone-500 hover:bg-stone-100 rounded-lg transition-all active:scale-95 lg:hidden"
-                        >
+                        <button onClick={() => setIsMobileMenuOpen(true)} className="p-2 -ml-2 text-stone-500 hover:bg-stone-100 rounded-lg transition-all active:scale-95 lg:hidden">
                             <Menu size={24} />
                         </button>
                         <div className="min-w-0">
-                            <h1 className="truncate text-xl font-bold text-stone-900 tracking-tight">
-                                {resolvedTitle}
-                            </h1>
-                            
+                            <h1 className="truncate text-xl font-bold text-stone-900 tracking-tight">{resolvedTitle}</h1>
                             <p className="text-[11px] text-stone-500 font-medium mt-0.5 hidden sm:block">
                                 {{
                                     'Overview': "Monitor platform metrics and performance.",
@@ -420,19 +259,10 @@ export default function AdminLayout({ title, children }) {
                             </p>
                         </div>
                     </div>
-
                     <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-6">
                         <GlobalSearch scope="admin" />
-                        
-                        {/* Notifications */}
-                        <div className="flex items-center gap-2">
-                            <NotificationDropdown />
-                        </div>
-
-                        {/* Divider */}
+                        <div className="flex items-center gap-2"><NotificationDropdown /></div>
                         <div className="h-8 w-px bg-stone-200 hidden sm:block"></div>
-
-                        {/* User Profile Dropdown */}
                         <div className="relative">
                             <Dropdown>
                                 <Dropdown.Trigger>
@@ -445,37 +275,18 @@ export default function AdminLayout({ title, children }) {
                                     </span>
                                 </Dropdown.Trigger>
                                 <Dropdown.Content>
-                                    <Dropdown.Link href={route('profile.edit')} className="flex items-center gap-2">
-                                        <User size={16} /> Profile
-                                    </Dropdown.Link>
-                                    <Dropdown.Link href={route('admin.operations')} className="flex items-center gap-2">
-                                        <Clock size={16} /> Activity History
-                                    </Dropdown.Link>
-                                    <Dropdown.Link href={route('logout')} method="post" as="button" className="flex items-center gap-2 text-red-600 hover:text-red-700 hover:bg-red-50">
-                                        <LogOut size={16} /> Log Out
-                                    </Dropdown.Link>
+                                    <Dropdown.Link href={route('profile.edit')} className="flex items-center gap-2"><User size={16} /> Profile</Dropdown.Link>
+                                    <Dropdown.Link href={route('admin.operations')} className="flex items-center gap-2"><Clock size={16} /> Activity History</Dropdown.Link>
+                                    <Dropdown.Link href={route('logout')} method="post" as="button" className="flex items-center gap-2 text-red-600 hover:text-red-700 hover:bg-red-50"><LogOut size={16} /> Log Out</Dropdown.Link>
                                 </Dropdown.Content>
                             </Dropdown>
                         </div>
                     </div>
                 </header>
-
-                {/* Scrollable Content */}
-                <main 
-                    id="admin-main-content"
-                    tabIndex={-1}
-                    className="flex-1 w-full px-4 pt-4 pb-8 sm:px-6 lg:px-8 animate-page-enter focus:outline-none"
-                >
-                    <div className="max-w-[90rem] mx-auto w-full">
-                        {children}
-                    </div>
-                </main>
+                <main id="admin-main-content" tabIndex={-1} className="flex-1 w-full px-4 pt-4 pb-8 sm:px-6 lg:px-8 animate-page-enter focus:outline-none"><div className="max-w-[90rem] mx-auto w-full">{children}</div></main>
             </div>
             </div>
-
             <ScrollToTop />
-
-            {/* Self-contained CSS Keyframes for smooth tooltip fade-in/slide-in */}
             <style>{`
                 @keyframes tooltipFadeIn {
                     from {
@@ -488,29 +299,15 @@ export default function AdminLayout({ title, children }) {
                     }
                 }
             `}</style>
-
             {isCollapsed && activeTooltip && (
-                <div
-                    style={{
-                        position: 'fixed',
-                        top: `${activeTooltip.y}px`,
-                        left: `${activeTooltip.x}px`,
-                        animation: 'tooltipFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards',
-                    }}
-                    className="pointer-events-none z-[9999] bg-[#1c1917] text-white text-xs rounded-xl px-3.5 py-2.5 shadow-xl border border-stone-800/80 whitespace-nowrap text-center animate-in"
-                >
+                <div style={{ position: 'fixed', top: `${activeTooltip.y}px`, left: `${activeTooltip.x}px`, animation: 'tooltipFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards', }} className="pointer-events-none z-[9999] bg-[#1c1917] text-white text-xs rounded-xl px-3.5 py-2.5 shadow-xl border border-stone-800/80 whitespace-nowrap text-center animate-in">
                     <p className="font-bold text-white text-xs leading-none">{activeTooltip.text}</p>
-                    {activeTooltip.subtext && (
-                        <p className="text-[10px] text-stone-400 font-medium mt-1.5 leading-none">
-                            {activeTooltip.subtext}
-                        </p>
-                    )}
+                    {activeTooltip.subtext && (<p className="text-[10px] text-stone-400 font-medium mt-1.5 leading-none">{activeTooltip.subtext}</p>)}
                 </div>
             )}
         </div>
     );
 }
-
 const CategoryGroup = ({ title, open, onToggle, isFirst, children, isCollapsed }) => (
     <div className={`transition-[margin,padding] duration-300 ${
         isCollapsed 
@@ -520,47 +317,23 @@ const CategoryGroup = ({ title, open, onToggle, isFirst, children, isCollapsed }
         <div className={`overflow-hidden transition-[max-height,opacity] duration-300 ${
             isCollapsed ? 'max-h-0 opacity-0 pointer-events-none hidden' : 'max-h-10 opacity-100'
         }`}>
-            <motion.button
-                type="button"
-                onClick={onToggle}
-                whileTap={{ scale: 0.98 }}
-                className="flex w-full items-center justify-between px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-stone-400 transition-all hover:text-stone-600 focus:outline-none"
-            >
+            <motion.button type="button" onClick={onToggle} className="flex w-full items-center justify-between px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-stone-400 transition-all hover:text-stone-600 focus:outline-none">
                 <span className="truncate pr-1">{title}</span>
-                <ChevronDown
-                    size={12}
-                    className={`transition-transform duration-500 cubic-bezier(0.4, 0, 0.2, 1) ${open ? '' : '-rotate-90'}`}
-                />
+                <ChevronDown size={12} className={`transition-transform duration-500 cubic-bezier(0.4, 0, 0.2, 1) ${open ? '' : '-rotate-90'}`} />
             </motion.button>
         </div>
-        <motion.div
-            initial={false}
-            animate={{ 
-                height: (isCollapsed || open) ? 'auto' : 0, 
-                opacity: (isCollapsed || open) ? 1 : 0 
-            }}
-            transition={{ duration: 0.2, ease: "easeInOut" }}
-            className="overflow-hidden space-y-1 pt-1.5 pb-2"
-        >
-            {children}
-        </motion.div>
+        <motion.div initial={false} className="overflow-hidden space-y-1 pt-1.5 pb-2">{children}</motion.div>
     </div>
 );
-
 const NavItem = ({ href, icon: Icon, active, badge, onClick, children, isCollapsed, onMouseEnter, onMouseLeave, prefetch }) => {
     const { canPrefetch } = useNetworkStatus();
     return (
-        <div 
-            onMouseEnter={onMouseEnter}
-            onMouseLeave={onMouseLeave}
-            className="w-full flex justify-center"
-        >
+        <div onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} className="w-full flex justify-center">
             <MotionLink
                 href={href}
                 prefetch={prefetch !== undefined ? prefetch : (canPrefetch ? 'hover' : false)}
                 preserveScroll
                 onClick={onClick}
-                whileTap={{ scale: 0.98 }}
                 className={`
                     flex items-center rounded-xl text-xs font-bold transition-[background-color,color,box-shadow,padding,width] duration-200
                     ${isCollapsed ? 'w-10 h-10 justify-center p-0' : 'w-full px-3.5 py-2.5 justify-start'}
@@ -569,13 +342,7 @@ const NavItem = ({ href, icon: Icon, active, badge, onClick, children, isCollaps
                         : 'text-stone-500 hover:bg-clay-50 hover:text-clay-700 group'}
                 `}
             >
-                <div className="flex items-center justify-center shrink-0 w-5 h-5">
-                    <Icon
-                        size={18}
-                        strokeWidth={2.5}
-                        className={`transition-colors duration-200 ${active ? 'text-white' : 'text-stone-400 group-hover:text-clay-600'}`}
-                    />
-                </div>
+                <div className="flex items-center justify-center shrink-0 w-5 h-5"><Icon size={18} strokeWidth={2.5} className={`transition-colors duration-200 ${active ? 'text-white' : 'text-stone-400 group-hover:text-clay-600'}`} /></div>
                 <span className={`overflow-hidden transition-[max-width,opacity,margin-left] duration-200 flex items-center whitespace-nowrap min-w-0 ${
                     isCollapsed ? 'max-w-0 opacity-0 ml-0 hidden' : 'max-w-xs opacity-100 ml-3 flex-1 justify-between'
                 }`}>

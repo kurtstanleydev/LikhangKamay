@@ -2,44 +2,23 @@
 import React, { useState } from 'react';
 import FaceCaptureModal from '@/Components/Common/FaceCaptureModal';
 import { router } from '@inertiajs/react';
-
-export default function CheckoutFaceCheckModal({
-    show,
-    onClose,
-    onCompleted,
-}) {
+export default function CheckoutFaceCheckModal({ show, onClose, onCompleted }) {
     const [submitting, setSubmitting] = useState(false);
     const [errorMsg, setErrorMsg] = useState('');
-
     const handleVerified = ({ photoData, descriptor }) => {
         setErrorMsg('');
         setSubmitting(true);
-
         router.post(
             route('profile.verify-face'),
-            {
-                selfie_data_url: photoData,
-                face_descriptor: descriptor,
-            },
+            { selfie_data_url: photoData, face_descriptor: descriptor },
             {
                 preserveScroll: true,
-                onSuccess: () => {
-                    onCompleted?.();
-                },
-                onError: (errors) => {
-                    setErrorMsg(
-                        errors?.face_verification ||
-                            errors?.selfie_data_url ||
-                            'We could not complete your face check. Please try again.'
-                    );
-                },
-                onFinish: () => {
-                    setSubmitting(false);
-                },
+                onSuccess: () => { onCompleted?.(); },
+                onError: (errors) => { setErrorMsg(errors?.face_verification || errors?.selfie_data_url || 'We could not complete your face check. Please try again.'); },
+                onFinish: () => { setSubmitting(false); },
             }
         );
     };
-
     return (
         <FaceCaptureModal
             show={show}

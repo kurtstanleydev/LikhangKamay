@@ -26,16 +26,13 @@
             <div style="text-align: center;">
                 <span style="display: inline-block; background-color: #F7F4F0; border: 1px solid #E7E1D8; color: #A2582F; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; margin: 12px 0 24px;">Completed</span>
             </div>
-
             <p style="margin-top: 0; margin-bottom: 16px; font-size: 15px; color: #5C524A; line-height: 1.6;">Hello {{ $order->customer_name }},</p>
             <p style="margin-top: 0; margin-bottom: 16px; font-size: 15px; color: #5C524A; line-height: 1.6;">Great news! You have marked your order as <strong>received</strong>. We hope you love your handcrafted items!</p>
-
             <div style="background-color: #FFFDFB; border: 1px solid #E7E1D8; border-radius: 8px; padding: 24px; margin: 24px 0;">
                 <div style="font-family: Georgia, Times, serif; font-size: 18px; font-weight: bold; color: #2E2520; border-bottom: 1px solid #E7E1D8; padding-bottom: 12px; margin-bottom: 16px;">Order #{{ $order->order_number }}</div>
                 <p style="color: #8C827A; font-size: 13px; margin-top: -8px; margin-bottom: 16px;">
                     Received: {{ $order->received_at ? $order->received_at->format('F d, Y • h:i A') : now()->format('F d, Y • h:i A') }}
                 </p>
-                
                 <table style="width: 100%; border-collapse: collapse; border-spacing: 0;">
                     @foreach($order->items as $item)
                     <tr>
@@ -49,13 +46,10 @@
                     </tr>
                 </table>
             </div>
-
             <div style="background-color: #F7F4F0; border-left: 3px solid #C2783F; padding: 16px; margin: 24px 0; border-radius: 0 8px 8px 0; font-size: 13px; color: #7C6D62; line-height: 1.5;">
                 <strong>Return Window:</strong> You have until {{ $order->warranty_expires_at ? $order->warranty_expires_at->format('F d, Y h:i A') : app(\App\Services\PolicyService::class)->getWarrantyExpirationTimestamp()->format('F d, Y h:i A') }} to request a return if there are any issues with your order.
             </div>
-
             <p style="margin-top: 24px; text-align: center; font-size: 15px; color: #5C524A;">We'd love to hear your feedback! Consider leaving a review for the products you purchased.</p>
-
             <div style="text-align: center; margin-top: 24px;">
                 <a href="{{ url('/my-orders') }}" style="display: inline-block; background-color: #C2783F; color: #ffffff !important; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 28px; border-radius: 8px; text-align: center;">View My Orders</a>
             </div>

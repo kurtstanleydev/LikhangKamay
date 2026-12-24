@@ -42,14 +42,12 @@
             </a>
         </nav>
     </header>
-
     <!-- Main Content Container -->
     <main class="flex-1 flex items-center justify-center py-8">
         <div class="max-w-lg w-full bg-white rounded-3xl border border-stone-200/80 p-6 sm:p-10 shadow-xs text-center relative overflow-hidden">
             <!-- Background Watermark Glow -->
             <div class="absolute -top-16 -right-16 w-36 h-36 bg-clay-50 rounded-full blur-2xl pointer-events-none"></div>
             <div class="absolute -bottom-16 -left-16 w-36 h-36 bg-amber-50 rounded-full blur-2xl pointer-events-none"></div>
-
             <div class="relative z-10 space-y-6">
                 <!-- Icon & Code Badge -->
                 <div class="flex flex-col items-center gap-3">
@@ -60,7 +58,6 @@
                         @yield('code', 'Error')
                     </span>
                 </div>
-
                 <!-- Text Headings -->
                 <div class="space-y-2">
                     <h1 class="font-serif-brand text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
@@ -70,10 +67,8 @@
                         @yield('message', 'An unexpected error occurred while processing your request.')
                     </p>
                 </div>
-
                 <!-- Search or Custom Insertion -->
                 @yield('extra')
-
                 <!-- Actions -->
                 <div class="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
                     @yield('actions')
@@ -81,7 +76,6 @@
             </div>
         </div>
     </main>
-
     <!-- Footer -->
     <footer class="w-full max-w-5xl mx-auto py-4 text-center border-t border-stone-200/60 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-stone-500">
         <p>© {{ date('Y') }} {{ $platformName }}. Handcrafted with pride in the Philippines.</p>

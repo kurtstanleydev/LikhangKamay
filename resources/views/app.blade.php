@@ -4,8 +4,6 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
-
-        {{-- SEO Metadata --}}
         @php
             try {
                 $seo = \App\Facades\Settings::get('seo_metadata', []);
@@ -25,14 +23,10 @@
                 $favicon = '/favicon.ico';
             }
         @endphp
-        
         <meta name="description" content="{{ is_array($seo) ? ($seo['description'] ?? 'LikhangKamay | Artisan Marketplace') : 'LikhangKamay | Artisan Marketplace' }}">
         <meta name="keywords" content="{{ is_array($seo) ? ($seo['keywords'] ?? 'artisan, philippines, crafts') : 'artisan, philippines, crafts' }}">
-
         <title inertia>{{ $platformName }}</title>
-
         <link rel="icon" href="{{ $favicon }}">
-
         <!-- Dynamic Primary Color -->
         @php
             $cleanHex = str_replace('#', '', $primaryColor ?? '8B4513');
@@ -55,14 +49,12 @@
                 --primary-brand-rgb: {{ $rgb }};
             }
         </style>
-
-        <!-- Fonts Preconnect & Stylesheet -->
+        <!-- Fonts Preconnect & Non-Blocking Stylesheet -->
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link rel="dns-prefetch" href="https://fonts.googleapis.com">
-        <link rel="dns-prefetch" href="https://fonts.gstatic.com">
-        <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Figtree:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-
+        <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Figtree:wght@400;500;600;700&display=swap">
+        <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+        <noscript><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
         <!-- Scripts -->
         @routes
         @viteReactRefresh
@@ -73,4 +65,3 @@
         @inertia
     </body>
 </html>
-

@@ -1,8 +1,5 @@
-// Fast client-side selfie downscaler to ensure lightweight base64 payload (<80KB)
 export const compressSelfieDataUrl = (dataUrl, maxDim = 640, quality = 0.82) => {
-    if (!dataUrl || typeof window === 'undefined' || typeof document === 'undefined') {
-        return Promise.resolve(dataUrl);
-    }
+    if (!dataUrl || typeof window === 'undefined' || typeof document === 'undefined') { return Promise.resolve(dataUrl); }
     return new Promise((resolve) => {
         const img = new Image();
         img.onload = () => {
@@ -12,10 +9,7 @@ export const compressSelfieDataUrl = (dataUrl, maxDim = 640, quality = 0.82) => 
                 if (width > height) {
                     height = Math.round((height * maxDim) / width);
                     width = maxDim;
-                } else {
-                    width = Math.round((width * maxDim) / height);
-                    height = maxDim;
-                }
+                } else { width = Math.round((width * maxDim) / height); height = maxDim; }
             }
             const canvas = document.createElement('canvas');
             canvas.width = Math.max(1, width);
@@ -32,7 +26,6 @@ export const compressSelfieDataUrl = (dataUrl, maxDim = 640, quality = 0.82) => 
         img.src = dataUrl;
     });
 };
-
 export const formatFileSize = (bytes) => {
     if (!bytes) return '';
     if (bytes < 1024 * 1024) {
@@ -40,15 +33,11 @@ export const formatFileSize = (bytes) => {
     }
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
-
-// Bounding box for Cavite and Greater Manila Area (NCR, Laguna, Rizal, Bulacan, Batangas)
 export const REGIONAL_SUPPLIER_BOUNDS = [
     [13.50, 120.45], // South-West (Batangas / Coast)
     [15.30, 121.65], // North-East (Bulacan / Rizal border)
 ];
-
 export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // 4MB Client-side Vercel serverless limit guard
-
 export const DOCUMENT_DEFINITIONS = [
     {
         id: 'business_permit',

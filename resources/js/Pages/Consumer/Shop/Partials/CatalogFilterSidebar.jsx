@@ -1,7 +1,6 @@
 import React from 'react';
 import SlideOverDrawer from '@/Components/SlideOverDrawer';
 import FilterSidebar from './FilterSidebar';
-
 export default function CatalogFilterSidebar({
     isFilterOpen = false,
     setIsFilterOpen,
@@ -29,7 +28,6 @@ export default function CatalogFilterSidebar({
 }) {
     return (
         <>
-            {/* --- LEFT SIDEBAR (Desktop) --- */}
             <FilterSidebar 
                 className="hidden lg:block w-64 min-w-[16rem] flex-shrink-0 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto overscroll-contain pr-1.5 pb-6"
                 categories={categories}
@@ -54,23 +52,7 @@ export default function CatalogFilterSidebar({
                 onLocationChange={onLocationChange}
                 onClearAll={onClearAll}
             />
-
-            {/* --- MOBILE FILTER SIDE PANEL --- */}
-            <SlideOverDrawer 
-                show={isFilterOpen} 
-                onClose={() => setIsFilterOpen(false)}
-                title="Filters"
-                widthClass="max-w-[280px]"
-                position="right"
-                footer={
-                    <button 
-                        onClick={() => setIsFilterOpen(false)}
-                        className="w-full py-2.5 bg-stone-900 hover:bg-stone-850 text-white rounded-xl font-black text-xs uppercase tracking-wider transition active:scale-95 shadow-md border border-stone-900"
-                    >
-                        Show Results
-                    </button>
-                }
-            >
+            <SlideOverDrawer show={isFilterOpen} onClose={() => setIsFilterOpen(false)} title="Filters" widthClass="max-w-[280px]" position="right" footer={ <button onClick={() => setIsFilterOpen(false)} className="w-full py-2.5 bg-stone-900 hover:bg-stone-850 text-white rounded-xl font-black text-xs uppercase tracking-wider transition active:scale-95 shadow-md border border-stone-900"> Show Results </button> }>
                 <div className="custom-sidebar-wrap pb-8">
                     <FilterSidebar 
                         className="block w-full"

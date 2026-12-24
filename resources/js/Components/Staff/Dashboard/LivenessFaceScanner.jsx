@@ -4,16 +4,7 @@ import { RefreshCw, AlertCircle, Check, Mail } from 'lucide-react';
 import { generateChallengeSequence } from './livenessChallengeConfig';
 import LivenessChallengePrompt from './LivenessChallengePrompt';
 import { loadCachedFaceModels } from '@/lib/faceModelCache';
-
-export default function LivenessFaceScanner({
-    onVerified,
-    onError,
-    onRequestOtpFallback,
-    computeDescriptor = false,
-    fallbackLabel = null,
-    onFallbackAction = null,
-    completedSubtitle = 'Live selfie recorded & verified',
-}) {
+export default function LivenessFaceScanner({ onVerified, onError, onRequestOtpFallback, computeDescriptor = false, fallbackLabel = null, onFallbackAction = null, completedSubtitle = 'Live selfie recorded & verified' }) {
     const videoRef = useRef(null);
     const streamRef = useRef(null);
     const isCompletedRef = useRef(false);
@@ -21,8 +12,6 @@ export default function LivenessFaceScanner({
     const isProcessingRef = useRef(false);
     const animFrameRef = useRef(null);
     const transitionTimerRef = useRef(null);
-
-    // Challenge & Calibration State (Refs for stable animation loop)
     const challengesRef = useRef(generateChallengeSequence());
     const currentStepIndexRef = useRef(0);
     const isCalibratingStepRef = useRef(false);
@@ -30,19 +19,14 @@ export default function LivenessFaceScanner({
     const baselinePitchRef = useRef(null);
     const baselineMARRef = useRef(null);
     const consecutivePassFramesRef = useRef(0);
-
-    // Callbacks
     const onVerifiedRef = useRef(onVerified);
     onVerifiedRef.current = onVerified;
     const onErrorRef = useRef(onError);
     onErrorRef.current = onError;
-
     const [cameraReady, setCameraReady] = useState(false);
     const [modelLoading, setModelLoading] = useState(true);
     const [cameraError, setCameraError] = useState(null);
     const [showSlowNotice, setShowSlowNotice] = useState(false);
-    
-    // UI state
     const [faceDetected, setFaceDetected] = useState(false);
     const [isInsideOval, setIsInsideOval] = useState(false);
     const [currentStep, setCurrentStep] = useState(0); // 0 = Step 1, 1 = Step 2, 2 = Completed
@@ -50,13 +34,8 @@ export default function LivenessFaceScanner({
     const [scanPhase, setScanPhase] = useState('align'); // 'align' | 'calibrating' | 'challenge' | 'completed'
     const [capturedPhoto, setCapturedPhoto] = useState(null);
     const [step1Passed, setStep1Passed] = useState(false);
-    const [radarTelemetry, setRadarTelemetry] = useState({
-        status: 'searching',
-        label: 'Position face in circle'
-    });
+    const [radarTelemetry, setRadarTelemetry] = useState({ status: 'searching', label: 'Position face in circle' });
     const lastRadarStatusRef = useRef('searching');
-
-    // Stop camera stream & timers
     const stopCamera = useCallback(() => {
         if (animFrameRef.current) {
             cancelAnimationFrame(animFrameRef.current);
@@ -71,51 +50,38 @@ export default function LivenessFaceScanner({
             streamRef.current = null;
         }
     }, []);
-
-    // Take High-Resolution Snapshot with Visual Timestamp Watermark
     const executeCapture = useCallback(async () => {
         if (isCompletedRef.current) return;
         isCompletedRef.current = true;
-
         const video = videoRef.current;
         if (!video || video.readyState < 2) return;
-
         try {
             const width = video.videoWidth || 640;
             const height = video.videoHeight || 480;
-
             const cleanCanvas = document.createElement('canvas');
             cleanCanvas.width = width;
             cleanCanvas.height = height;
             const cleanCtx = cleanCanvas.getContext('2d');
-
-            // Draw mirrored camera frame onto unwatermarked canvas for clean analysis
             cleanCtx.translate(width, 0);
             cleanCtx.scale(-1, 1);
             cleanCtx.drawImage(video, 0, 0, width, height);
             cleanCtx.setTransform(1, 0, 0, 1, 0, 0);
-
-            // Copy frame and stamp official verification watermark
             const captureCanvas = document.createElement('canvas');
             captureCanvas.width = width;
             captureCanvas.height = height;
             const ctx = captureCanvas.getContext('2d');
             ctx.drawImage(cleanCanvas, 0, 0);
-
             ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
             ctx.fillRect(10, height - 35, 260, 25);
             ctx.font = '12px sans-serif';
             ctx.fillStyle = '#FFFFFF';
             const now = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
             ctx.fillText(`LikhangKamay • Face Check Verified • ${now}`, 20, height - 18);
-
             const photoData = captureCanvas.toDataURL('image/jpeg', 0.88);
-
             setCapturedPhoto(photoData);
             setCurrentStep(2);
             setScanPhase('completed');
             stopCamera();
-
             let descriptor = null;
             if (computeDescriptor) {
                 try {
@@ -123,71 +89,42 @@ export default function LivenessFaceScanner({
                         .detectSingleFace(cleanCanvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.4 }))
                         .withFaceLandmarks(true)
                         .withFaceDescriptor();
-                    if (detection?.descriptor) {
-                        descriptor = Array.from(detection.descriptor);
-                    }
-                } catch (descErr) {
-                    console.warn('Face descriptor extraction skipped:', descErr);
-                }
+                    if (detection?.descriptor) { descriptor = Array.from(detection.descriptor); }
+                } catch (descErr) { console.warn('Face descriptor extraction skipped:', descErr); }
             }
-
             if (onVerifiedRef.current) {
-                onVerifiedRef.current({
-                    photoData,
-                    livenessVerified: true,
-                    descriptor,
-                });
+                onVerifiedRef.current({ photoData, livenessVerified: true, descriptor });
             }
-        } catch (err) {
-            console.error('Snapshot capture error:', err);
-        }
+        } catch (err) { console.error('Snapshot capture error:', err); }
     }, [stopCamera, computeDescriptor]);
-
-    // 5-second timer to offer fallback if models or camera take longer than normal
     useEffect(() => {
         if (cameraReady && !modelLoading) {
             setShowSlowNotice(false);
             return;
         }
-
         const timer = setTimeout(() => {
-            if (modelLoading || !cameraReady) {
-                setShowSlowNotice(true);
-            }
+            if (modelLoading || !cameraReady) { setShowSlowNotice(true); }
         }, 5000);
-
         return () => clearTimeout(timer);
     }, [cameraReady, modelLoading]);
-
-    // Load lightweight face-api models with CacheStorage caching
     useEffect(() => {
         let isMounted = true;
-
         const loadModels = async () => {
             try {
                 setModelLoading(true);
                 await loadCachedFaceModels('/models/face', { loadRecognitionNet: computeDescriptor });
-
                 if (isMounted) {
                     isModelLoadedRef.current = true;
                     setModelLoading(false);
                 }
             } catch (err) {
                 console.error('Face detector model loading error:', err);
-                if (isMounted) {
-                    setModelLoading(false);
-                }
+                if (isMounted) { setModelLoading(false); }
             }
         };
-
         loadModels();
-
-        return () => {
-            isMounted = false;
-        };
+        return () => { isMounted = false; };
     }, [computeDescriptor]);
-
-    // Start user camera stream
     const startCamera = useCallback(async () => {
         stopCamera();
         isCompletedRef.current = false;
@@ -202,27 +139,14 @@ export default function LivenessFaceScanner({
         baselinePitchRef.current = null;
         baselineMARRef.current = null;
         consecutivePassFramesRef.current = 0;
-
         setCameraError(null);
         setCameraReady(false);
         setCapturedPhoto(null);
         setFaceDetected(false);
         setIsInsideOval(false);
-
         try {
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                throw new Error('Camera access is not supported by your current browser.');
-            }
-
-            const stream = await navigator.mediaDevices.getUserMedia({
-                video: {
-                    width: { ideal: 640 },
-                    height: { ideal: 480 },
-                    facingMode: 'user',
-                },
-                audio: false,
-            });
-
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { throw new Error('Camera access is not supported by your current browser.'); }
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user', }, audio: false });
             streamRef.current = stream;
             if (videoRef.current) {
                 videoRef.current.srcObject = stream;
@@ -232,79 +156,52 @@ export default function LivenessFaceScanner({
                 };
             }
         } catch (err) {
-            const msg = err.name === 'NotAllowedError'
-                ? 'Camera access is blocked. Please click the lock icon in your browser address bar to allow camera access.'
-                : (err.message || 'Unable to access camera. Please check your camera connection.');
+            const msg = err.name === 'NotAllowedError' ? 'Camera access is blocked. Please click the lock icon in your browser address bar to allow camera access.' : (err.message || 'Unable to access camera. Please check your camera connection.');
             setCameraError(msg);
             if (onErrorRef.current) onErrorRef.current(msg);
         }
     }, [stopCamera]);
-
-    // Mount camera strictly once on component mount
     useEffect(() => {
         startCamera();
-        return () => {
-            stopCamera();
-        };
+        return () => { stopCamera(); };
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-    // Continuous Real Face Detection & Interactive 3D Liveness Tracking
     useEffect(() => {
         if (!cameraReady || isCompletedRef.current) return;
-
         let lastDetectTime = 0;
-
         const processDetection = async (timestamp) => {
             if (isCompletedRef.current) return;
-
             const video = videoRef.current;
             if (!video || video.readyState !== 4 || isProcessingRef.current) {
                 animFrameRef.current = requestAnimationFrame(processDetection);
                 return;
             }
-
-            // Process detection at ~10 FPS (every 100ms)
             if (timestamp - lastDetectTime >= 100) {
                 lastDetectTime = timestamp;
                 isProcessingRef.current = true;
-
                 try {
                     if (isModelLoadedRef.current) {
-                        const detectorOptions = new faceapi.TinyFaceDetectorOptions({
-                            inputSize: 160,
-                            scoreThreshold: 0.45,
-                        });
-
+                        const detectorOptions = new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.45 });
                         const detection = await faceapi
                             .detectSingleFace(video, detectorOptions)
                             .withFaceLandmarks(true);
-
                         if (detection) {
                             setFaceDetected(true);
-
                             const { box } = detection.detection;
                             const videoW = video.videoWidth || 640;
                             const videoH = video.videoHeight || 480;
-
-                            // Central oval boundary validation
                             const faceCenterX = box.x + box.width / 2;
                             const faceCenterY = box.y + box.height / 2;
-
                             const ovalCenterX = videoW / 2;
                             const ovalCenterY = videoH / 2;
                             const ovalRadiusX = videoW * 0.32;
                             const ovalRadiusY = videoH * 0.42;
-
                             const normalizedX = (faceCenterX - ovalCenterX) / ovalRadiusX;
                             const normalizedY = (faceCenterY - ovalCenterY) / ovalRadiusY;
                             const insideOval = (normalizedX * normalizedX + normalizedY * normalizedY) <= 1.35 && (box.width / videoW >= 0.20);
-
                             setIsInsideOval(insideOval);
-
                             const faceRatio = box.width / videoW;
                             let newStatus = 'aligned';
                             let newLabel = 'Face aligned • Hold still';
-
                             if (!insideOval) {
                                 if (faceRatio < 0.20) {
                                     newStatus = 'too_far';
@@ -312,17 +209,12 @@ export default function LivenessFaceScanner({
                                 } else if (faceRatio > 0.58) {
                                     newStatus = 'too_close';
                                     newLabel = 'Step back slightly';
-                                } else {
-                                    newStatus = 'off_center';
-                                    newLabel = 'Center face in the circle';
-                                }
+                                } else { newStatus = 'off_center'; newLabel = 'Center face in the circle'; }
                             }
-
                             if (lastRadarStatusRef.current !== newStatus) {
                                 lastRadarStatusRef.current = newStatus;
                                 setRadarTelemetry({ status: newStatus, label: newLabel });
                             }
-
                             if (insideOval) {
                                 const landmarks = detection.landmarks;
                                 const leftEye = landmarks.getLeftEye();
@@ -330,35 +222,24 @@ export default function LivenessFaceScanner({
                                 const nose = landmarks.getNose();
                                 const mouth = landmarks.getMouth();
                                 const jaw = landmarks.getJawOutline();
-
-                                // 1. 3D Head Yaw Asymmetry (Nose to Left Eye vs Nose to Right Eye)
                                 const noseTip = nose[3] || nose[0];
                                 const distLeft = Math.abs(noseTip.x - leftEye[0].x);
                                 const distRight = Math.abs(rightEye[3].x - noseTip.x);
                                 const currentYaw = distLeft / (distRight || 1);
-
-                                // 2. Mouth Opening Ratio (MAR) for smile / open mouth
                                 const mouthHeight = Math.hypot(mouth[18].x - mouth[14].x, mouth[18].y - mouth[14].y);
                                 const mouthWidth = Math.hypot(mouth[6].x - mouth[0].x, mouth[6].y - mouth[0].y);
                                 const currentMAR = mouthHeight / (mouthWidth || 1);
-
-                                // 3. 3D Head Pitch Ratio (Nose to Chin vs Nose to Eyes)
                                 const eyeCenterY = (leftEye[0].y + rightEye[3].y) / 2;
                                 const chinY = jaw[8]?.y || (box.y + box.height);
                                 const distNoseToChin = Math.abs(chinY - noseTip.y);
                                 const distNoseToEyes = Math.abs(noseTip.y - eyeCenterY);
                                 const currentPitch = distNoseToChin / (distNoseToEyes || 1);
-
-                                // PHASE 1: Initial Face Alignment inside oval
                                 if (scanPhase === 'align') {
                                     consecutivePassFramesRef.current++;
-
                                     if (consecutivePassFramesRef.current >= 4) {
                                         consecutivePassFramesRef.current = 0;
                                         setScanPhase('calibrating');
                                         isCalibratingStepRef.current = true;
-
-                                        // 1.0s Pause to allow user to read Step 1 instruction & calibrate neutral pose
                                         transitionTimerRef.current = setTimeout(() => {
                                             baselineYawRef.current = currentYaw;
                                             baselinePitchRef.current = currentPitch;
@@ -368,52 +249,32 @@ export default function LivenessFaceScanner({
                                         }, 1000);
                                     }
                                 } 
-                                // PHASE 2: Interactive Challenge Validation (Only runs after 1s calibration finishes)
                                 else if (scanPhase === 'challenge' && !isCalibratingStepRef.current) {
                                     const currentChallenge = challengesRef.current[currentStepIndexRef.current];
                                     let passedCurrent = false;
-
                                     if (currentChallenge.id === 'turn_left') {
-                                        // User turning left moves nose right in mirrored frame
                                         const baseline = baselineYawRef.current || 1.0;
-                                        if (currentYaw >= baseline * 1.38 || currentYaw > 1.60) {
-                                            passedCurrent = true;
-                                        }
+                                        if (currentYaw >= baseline * 1.38 || currentYaw > 1.60) { passedCurrent = true; }
                                     } else if (currentChallenge.id === 'turn_right') {
-                                        // User turning right moves nose left in mirrored frame
                                         const baseline = baselineYawRef.current || 1.0;
-                                        if (currentYaw <= baseline * 0.68 || currentYaw < 0.65) {
-                                            passedCurrent = true;
-                                        }
+                                        if (currentYaw <= baseline * 0.68 || currentYaw < 0.65) { passedCurrent = true; }
                                     } else if (currentChallenge.id === 'smile') {
-                                        // Smile / Open Mouth
                                         const baseline = baselineMARRef.current || 0.15;
-                                        if (currentMAR >= baseline * 1.40 && currentMAR > 0.24) {
-                                            passedCurrent = true;
-                                        }
+                                        if (currentMAR >= baseline * 1.40 && currentMAR > 0.24) { passedCurrent = true; }
                                     } else if (currentChallenge.id === 'nod') {
-                                        // 3D Head Tilt / Nod UP: requires genuine upward chin movement relative to neutral baseline
                                         const baseline = baselinePitchRef.current || 1.4;
-                                        if (currentPitch >= baseline * 1.30 && currentPitch > 1.70) {
-                                            passedCurrent = true;
-                                        }
+                                        if (currentPitch >= baseline * 1.30 && currentPitch > 1.70) { passedCurrent = true; }
                                     }
-
                                     if (passedCurrent) {
                                         consecutivePassFramesRef.current++;
-
                                         if (consecutivePassFramesRef.current >= 2) {
                                             consecutivePassFramesRef.current = 0;
-
                                             if (currentStepIndexRef.current === 0) {
-                                                // Step 1 passed! Set green check and start 1-second transition to Step 2
                                                 setStep1Passed(true);
                                                 setCurrentStep(1);
                                                 currentStepIndexRef.current = 1;
                                                 setScanPhase('calibrating');
                                                 isCalibratingStepRef.current = true;
-
-                                                // 1-second pause to let user read Step 2 challenge and calibrate pose
                                                 transitionTimerRef.current = setTimeout(() => {
                                                     baselineYawRef.current = currentYaw;
                                                     baselinePitchRef.current = currentPitch;
@@ -421,11 +282,7 @@ export default function LivenessFaceScanner({
                                                     isCalibratingStepRef.current = false;
                                                     setScanPhase('challenge');
                                                 }, 1000);
-                                            } else {
-                                                // Step 2 passed! Execute verified capture
-                                                executeCapture();
-                                                return;
-                                            }
+                                            } else { executeCapture(); return; }
                                         }
                                     }
                                 }
@@ -441,18 +298,11 @@ export default function LivenessFaceScanner({
                     }
                 } catch (detectErr) {
                     console.warn('Face detection pass error:', detectErr);
-                } finally {
-                    isProcessingRef.current = false;
-                }
+                } finally { isProcessingRef.current = false; }
             }
-
-            if (!isCompletedRef.current) {
-                animFrameRef.current = requestAnimationFrame(processDetection);
-            }
+            if (!isCompletedRef.current) { animFrameRef.current = requestAnimationFrame(processDetection); }
         };
-
         animFrameRef.current = requestAnimationFrame(processDetection);
-
         return () => {
             if (animFrameRef.current) {
                 cancelAnimationFrame(animFrameRef.current);
@@ -460,42 +310,13 @@ export default function LivenessFaceScanner({
             }
         };
     }, [cameraReady, scanPhase, executeCapture]);
-
-    const handleRestart = () => {
-        startCamera();
-    };
-
+    const handleRestart = () => { startCamera(); };
     const currentChallenge = activeChallenges[currentStep] || activeChallenges[0];
-
     return (
         <div className="flex flex-col items-center w-full">
-            {/* Viewfinder Container */}
             <div className="relative w-full max-w-[310px] aspect-[4/3] rounded-2xl overflow-hidden bg-stone-950 border border-stone-200 shadow-sm flex items-center justify-center">
-                {/* Live Camera Stream */}
-                <video
-                    ref={videoRef}
-                    playsInline
-                    muted
-                    autoPlay
-                    className={`w-full h-full object-cover scale-x-[-1] ${
-                        scanPhase === 'completed' ? 'hidden' : 'block'
-                    }`}
-                />
-
-                {/* Captured Photo (Preview) */}
-                {scanPhase === 'completed' && capturedPhoto && (
-                    <img
-                        src={capturedPhoto}
-                        alt="Captured Attendance Selfie"
-                        className="w-full h-full object-cover"
-                        onError={(e) => {
-                            e.currentTarget.onerror = null;
-                            e.currentTarget.src = '/images/placeholder.svg';
-                        }}
-                    />
-                )}
-
-                {/* Circular Face Framing Radar Reticle */}
+                <video ref={videoRef} playsInline muted autoPlay className={`w-full h-full object-cover scale-x-[-1] ${ scanPhase === 'completed' ? 'hidden' : 'block' }`} />
+                {scanPhase === 'completed' && capturedPhoto && (<img src={capturedPhoto} alt="Captured Attendance Selfie" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/images/placeholder.svg'; }} />)}
                 <div className="absolute inset-0 pointer-events-none flex items-center justify-center p-3">
                     <div
                         className={`w-40 h-52 rounded-[50%] border-2 transition-all duration-300 flex items-center justify-center relative ${
@@ -508,35 +329,14 @@ export default function LivenessFaceScanner({
                                 : 'border-white/50'
                         }`}
                     >
-                        {/* Outer Radar Sweep Orbit */}
-                        {scanPhase !== 'completed' && (
-                            <div
-                                className={`absolute -inset-3.5 rounded-[50%] border border-dashed transition-colors duration-300 pointer-events-none animate-[spin_12s_linear_infinite] ${
-                                    isInsideOval
-                                        ? 'border-emerald-400/60'
-                                        : faceDetected
-                                        ? 'border-amber-400/50'
-                                        : 'border-white/25'
-                                }`}
-                            />
-                        )}
-
-                        {/* Radar Crosshair Notches */}
+                        {scanPhase !== 'completed' && (<div className={`absolute -inset-3.5 rounded-[50%] border border-dashed transition-colors duration-300 pointer-events-none animate-[spin_12s_linear_infinite] ${ isInsideOval ? 'border-emerald-400/60' : faceDetected ? 'border-amber-400/50' : 'border-white/25' }`} />)}
                         <div className={`absolute -top-1 w-4 h-0.5 rounded-full transition-colors ${isInsideOval ? 'bg-emerald-400' : 'bg-white/70'}`} />
                         <div className={`absolute -bottom-1 w-4 h-0.5 rounded-full transition-colors ${isInsideOval ? 'bg-emerald-400' : 'bg-white/70'}`} />
                         <div className={`absolute -left-1 h-4 w-0.5 rounded-full transition-colors ${isInsideOval ? 'bg-emerald-400' : 'bg-white/70'}`} />
                         <div className={`absolute -right-1 h-4 w-0.5 rounded-full transition-colors ${isInsideOval ? 'bg-emerald-400' : 'bg-white/70'}`} />
-
-                        {/* Verified Success Badge */}
-                        {scanPhase === 'completed' && (
-                            <div className="w-12 h-12 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg animate-scale-in">
-                                <Check size={28} strokeWidth={3} />
-                            </div>
-                        )}
+                        {scanPhase === 'completed' && (<div className="w-12 h-12 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg animate-scale-in"><Check size={28} strokeWidth={3} /></div>)}
                     </div>
                 </div>
-
-                {/* Live Radar Alignment Telemetry Pill */}
                 {scanPhase !== 'completed' && (
                     <div className="absolute bottom-2 inset-x-2 flex justify-center pointer-events-none z-10">
                         <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold backdrop-blur-md shadow-xs border transition-all ${
@@ -557,86 +357,26 @@ export default function LivenessFaceScanner({
                         </span>
                     </div>
                 )}
-
-                {/* Challenge Progress Bar */}
-                <div className="absolute top-0 inset-x-0 h-1.5 bg-black/40 flex">
-                    <div
-                        className={`h-full transition-all duration-300 ${
-                            step1Passed ? 'bg-emerald-500 w-1/2' : isInsideOval ? 'bg-amber-400 w-1/4' : 'bg-transparent w-0'
-                        }`}
-                    />
-                    <div
-                        className={`h-full transition-all duration-300 ${
-                            currentStep >= 2 ? 'bg-emerald-500 w-1/2' : 'bg-transparent w-0'
-                        }`}
-                    />
-                </div>
-
-                {/* Error Banner */}
+                <div className="absolute top-0 inset-x-0 h-1.5 bg-black/40 flex"><div className={`h-full transition-all duration-300 ${ step1Passed ? 'bg-emerald-500 w-1/2' : isInsideOval ? 'bg-amber-400 w-1/4' : 'bg-transparent w-0' }`} /> <div className={`h-full transition-all duration-300 ${ currentStep >= 2 ? 'bg-emerald-500 w-1/2' : 'bg-transparent w-0' }`} /></div>
                 {cameraError && (
-                    <div className="absolute inset-0 bg-stone-950/95 backdrop-blur-xs flex flex-col items-center justify-center p-4 text-center">
+                    <div className="absolute inset-0 bg-stone-950/95 flex flex-col items-center justify-center p-4 text-center">
                         <AlertCircle size={26} className="text-rose-400 mb-2" />
                         <p className="text-xs text-white leading-relaxed font-medium">{cameraError}</p>
                         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                            <button
-                                type="button"
-                                onClick={handleRestart}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-xl bg-white text-stone-900 text-xs font-bold shadow-xs hover:bg-stone-100 cursor-pointer"
-                            >
-                                <RefreshCw size={13} />
-                                Try Again
-                            </button>
-                            {fallbackLabel && onFallbackAction && (
-                                <button
-                                    type="button"
-                                    onClick={onFallbackAction}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-xl bg-amber-600 text-white text-xs font-bold shadow-xs hover:bg-amber-700 cursor-pointer"
-                                >
-                                    {fallbackLabel}
-                                </button>
-                            )}
+                            <button type="button" onClick={handleRestart} className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-xl bg-white text-stone-900 text-xs font-bold shadow-xs hover:bg-stone-100 cursor-pointer"><RefreshCw size={13} /> Try Again</button>
+                            {fallbackLabel && onFallbackAction && (<button type="button" onClick={onFallbackAction} className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-xl bg-amber-600 text-white text-xs font-bold shadow-xs hover:bg-amber-700 cursor-pointer">{fallbackLabel}</button>)}
                         </div>
                     </div>
                 )}
             </div>
-
-            {/* Interactive Challenge Prompter */}
-            <LivenessChallengePrompt
-                scanPhase={scanPhase}
-                isInsideOval={isInsideOval}
-                faceDetected={faceDetected}
-                currentStep={currentStep}
-                step1Passed={step1Passed}
-                currentChallenge={currentChallenge}
-                onRestart={handleRestart}
-                completedSubtitle={completedSubtitle}
-            />
-
-            {/* 5-Second Slow-Connection Fallback Prompt */}
+            <LivenessChallengePrompt scanPhase={scanPhase} isInsideOval={isInsideOval} faceDetected={faceDetected} currentStep={currentStep} step1Passed={step1Passed} currentChallenge={currentChallenge} onRestart={handleRestart} completedSubtitle={completedSubtitle} />
             {showSlowNotice && (onRequestOtpFallback || (fallbackLabel && onFallbackAction)) && scanPhase !== 'completed' && (
                 <div className="w-full max-w-[310px] mt-2.5 p-2.5 rounded-xl bg-amber-50/95 border border-amber-200/90 shadow-2xs flex items-center justify-between gap-2 text-left">
-                    <div className="flex items-center gap-2 min-w-0">
-                        <Mail size={15} className="text-amber-600 shrink-0" />
-                        <p className="text-[11px] text-stone-700 leading-tight">
-                            Camera taking longer than usual?
-                        </p>
-                    </div>
+                    <div className="flex items-center gap-2 min-w-0"><Mail size={15} className="text-amber-600 shrink-0" /> <p className="text-[11px] text-stone-700 leading-tight">Camera taking longer than usual?</p></div>
                     {onRequestOtpFallback ? (
-                        <button
-                            type="button"
-                            onClick={onRequestOtpFallback}
-                            className="px-2.5 py-1.5 text-[10px] font-bold text-white bg-amber-600 hover:bg-amber-700 active:scale-95 rounded-lg shrink-0 transition shadow-2xs cursor-pointer"
-                        >
-                            Use Email Code
-                        </button>
+                        <button type="button" onClick={onRequestOtpFallback} className="px-2.5 py-1.5 text-[10px] font-bold text-white bg-amber-600 hover:bg-amber-700 active:scale-95 rounded-lg shrink-0 transition shadow-2xs cursor-pointer">Use Email Code</button>
                     ) : (
-                        <button
-                            type="button"
-                            onClick={onFallbackAction}
-                            className="px-2.5 py-1.5 text-[10px] font-bold text-white bg-amber-600 hover:bg-amber-700 active:scale-95 rounded-lg shrink-0 transition shadow-2xs cursor-pointer"
-                        >
-                            {fallbackLabel}
-                        </button>
+                        <button type="button" onClick={onFallbackAction} className="px-2.5 py-1.5 text-[10px] font-bold text-white bg-amber-600 hover:bg-amber-700 active:scale-95 rounded-lg shrink-0 transition shadow-2xs cursor-pointer">{fallbackLabel}</button>
                     )}
                 </div>
             )}

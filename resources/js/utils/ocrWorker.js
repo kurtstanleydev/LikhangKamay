@@ -1,40 +1,29 @@
 /* global Image */
 import { analyzeDocumentText } from '@/lib/documentOcrParser';
-
 let workerPromise = null;
-
 /**
  * Rescale image using offscreen canvas to optimize Tesseract inference speed
  * and avoid tab freezes on massive 12-16MP camera snapshots.
  */
 export async function prepareImageForOcr(file, maxDimension = 1400) {
-    if (!file || !(file instanceof Blob) || !file.type.startsWith('image/')) {
-        return file;
-    }
-
-    if (typeof window === 'undefined' || typeof document === 'undefined') {
-        return file;
-    }
-
+    if (!file || !(file instanceof Blob) || !file.type.startsWith('image/')) { return file; }
+    if (typeof window === 'undefined' || typeof document === 'undefined') { return file; }
     return new Promise((resolve) => {
         let objectUrl = null;
         let settled = false;
         const img = new Image();
-
         const cleanup = () => {
             if (objectUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
                 URL.revokeObjectURL(objectUrl);
                 objectUrl = null;
             }
         };
-
         const safetyTimer = setTimeout(() => {
             if (settled) return;
             settled = true;
             cleanup();
             resolve(file);
         }, 3500);
-
         const finish = (result) => {
             if (settled) return;
             settled = true;
@@ -42,16 +31,13 @@ export async function prepareImageForOcr(file, maxDimension = 1400) {
             cleanup();
             resolve(result);
         };
-
         img.onload = () => {
             let width = img.width;
             let height = img.height;
-
             if (width <= maxDimension && height <= maxDimension) {
                 finish(file);
                 return;
             }
-
             if (width > height) {
                 if (width > maxDimension) {
                     height = Math.round((height * maxDimension) / width);
@@ -63,7 +49,6 @@ export async function prepareImageForOcr(file, maxDimension = 1400) {
                     height = maxDimension;
                 }
             }
-
             const canvas = document.createElement('canvas');
             canvas.width = width;
             canvas.height = height;
@@ -72,8 +57,6 @@ export async function prepareImageForOcr(file, maxDimension = 1400) {
                 finish(file);
                 return;
             }
-
-            // Draw with slight contrast preservation
             ctx.drawImage(img, 0, 0, width, height);
             canvas.toBlob(
                 (blob) => {
@@ -81,32 +64,21 @@ export async function prepareImageForOcr(file, maxDimension = 1400) {
                         finish(file);
                         return;
                     }
-                    const prepared = new File([blob], file.name || 'document_ocr.jpg', {
-                        type: 'image/jpeg',
-                        lastModified: Date.now(),
-                    });
+                    const prepared = new File([blob], file.name || 'document_ocr.jpg', { type: 'image/jpeg', lastModified: Date.now() });
                     finish(prepared);
                 },
                 'image/jpeg',
                 0.90
             );
         };
-
-        img.onerror = () => {
-            finish(file);
-        };
-
+        img.onerror = () => { finish(file); };
         if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
             objectUrl = URL.createObjectURL(file);
             img.src = objectUrl;
-        } else {
-            finish(file);
-        }
+        } else { finish(file); }
     });
 }
-
 let activeProgressHandler = null;
-
 /**
  * Get or initialize lazy Tesseract.js Web Worker.
  * Using dynamic import ensures tesseract is only loaded on the artisan onboarding route.
@@ -126,15 +98,11 @@ export async function getTesseractWorker(onProgress = null) {
                     },
                 });
                 return worker;
-            } catch (err) {
-                workerPromise = null;
-                throw err;
-            }
+            } catch (err) { workerPromise = null; throw err; }
         })();
     }
     return workerPromise;
 }
-
 /**
  * Terminate cached Tesseract worker if memory needs to be freed.
  */
@@ -145,74 +113,47 @@ export async function terminateTesseractWorker() {
             await worker.terminate();
         } catch (e) {
             console.warn('Tesseract worker termination notice:', e);
-        } finally {
-            workerPromise = null;
-        }
+        } finally { workerPromise = null; }
     }
 }
-
 /**
  * Recognize text from an image file with strict timeout guard.
  */
 export async function recognizeDocumentText(file, onProgress = null, timeoutMs = 9000) {
     if (!file) return { text: '', confidence: 0, error: 'No file provided' };
-
     const isPdf = file?.type === 'application/pdf' || String(file?.name || '').toLowerCase().endsWith('.pdf');
     if (isPdf) {
         return { text: '', confidence: 0, isPdf: true };
     }
-
     const preparedFile = await prepareImageForOcr(file, 1400);
-
     let progressFn = onProgress;
-    if (typeof progressFn === 'function') {
-        progressFn('Initializing document OCR...');
-    }
-
+    if (typeof progressFn === 'function') { progressFn('Initializing document OCR...'); }
     const ocrPromise = (async () => {
         const worker = await getTesseractWorker(progressFn);
-        if (typeof progressFn === 'function') {
-            progressFn('Scanning document text...');
-        }
+        if (typeof progressFn === 'function') { progressFn('Scanning document text...'); }
         const { data } = await worker.recognize(preparedFile);
-        return {
-            text: data?.text || '',
-            confidence: Math.round(data?.confidence || 0),
-        };
+        return { text: data?.text || '', confidence: Math.round(data?.confidence || 0) };
     })().catch((err) => {
         console.warn('Background OCR task caught:', err);
         return { text: '', confidence: 0, error: err?.message || 'OCR failed' };
     });
-
     const timeoutPromise = new Promise((resolve) => {
         setTimeout(() => {
-            resolve({
-                text: '',
-                confidence: 0,
-                timedOut: true,
-                error: 'OCR recognition timed out (manual audit fallback)',
-            });
+            resolve({ text: '', confidence: 0, timedOut: true, error: 'OCR recognition timed out (manual audit fallback)' });
         }, timeoutMs);
     });
-
     try {
         return await Promise.race([ocrPromise, timeoutPromise]);
     } catch (err) {
         console.warn('Document OCR scan fallback:', err);
-        return {
-            text: '',
-            confidence: 0,
-            error: err?.message || 'OCR processing skipped',
-        };
+        return { text: '', confidence: 0, error: err?.message || 'OCR processing skipped' };
     }
 }
-
 /**
  * Universal runner: performs OCR recognition and structured document parsing.
  */
 export async function runDocumentOcr(file, documentType, context = {}, onProgress = null) {
     if (!file) return null;
-
     const isPdf = file?.type === 'application/pdf' || String(file?.name || '').toLowerCase().endsWith('.pdf');
     if (isPdf) {
         return {
@@ -227,7 +168,6 @@ export async function runDocumentOcr(file, documentType, context = {}, onProgres
             summaryText: 'Uploaded as PDF scan. Full content will be verified by admin.',
         };
     }
-
     try {
         const recognition = await recognizeDocumentText(file, onProgress);
         if (recognition.timedOut || recognition.error) {
@@ -243,13 +183,8 @@ export async function runDocumentOcr(file, documentType, context = {}, onProgres
                 summaryText: 'Automatic text extraction deferred. Admin will verify manually.',
             };
         }
-
         const analysis = analyzeDocumentText(recognition.text, documentType, context);
-        return {
-            ...analysis,
-            confidence: recognition.confidence,
-            recognizedTextSnippet: (recognition.text || '').slice(0, 300),
-        };
+        return { ...analysis, confidence: recognition.confidence, recognizedTextSnippet: (recognition.text || '').slice(0, 300) };
     } catch (err) {
         console.warn('runDocumentOcr error:', err);
         return {

@@ -26,13 +26,10 @@
             <p style="margin-top: 0; margin-bottom: 16px; font-size: 15px; color: #5C524A; line-height: 1.6;">
                 Welcome to LikhangKamay. Please enter the verification code below in the application to verify your email address and activate your account.
             </p>
-
             <div style="display: inline-block; background-color: #F7F4F0; color: #2E2520; padding: 16px 28px; border-radius: 10px; letter-spacing: 0.35em; font-size: 28px; font-weight: 700; margin: 24px 0; border: 1px solid #E7E1D8; font-family: Courier, monospace;">{{ $code }}</div>
-
             <div style="background-color: #F7F4F0; border-left: 3px solid #C2783F; padding: 16px; margin: 24px 0; border-radius: 0 8px 8px 0; font-size: 13px; color: #7C6D62; text-align: left; line-height: 1.5;">
                 This verification code will expire in <strong>{{ number_format((float) max(1, $expiresInMinutes), 2) }} minutes</strong>. If you did not create an account with LikhangKamay, you can safely ignore this email.
             </div>
-
             <p style="font-size: 12px; color: #8C827A; margin-top: 24px; line-height: 1.4;">
                 For security, enter the code directly on the LikhangKamay verification page while signed in to your account.
             </p>

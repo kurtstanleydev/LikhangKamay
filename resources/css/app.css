@@ -47,15 +47,15 @@
     background: rgba(0, 0, 0, 0.25) !important;
 }
 
-/* For Firefox - using a similar approach */
-* {
+/* Scoped lightweight scrollbar styling (never use universal * transitions) */
+html, body, .overflow-y-auto, .overflow-x-auto, .overflow-auto {
     scrollbar-width: thin;
-    scrollbar-color: transparent transparent;
-    transition: scrollbar-color 0.3s;
+    scrollbar-color: rgba(0, 0, 0, 0.14) transparent;
 }
 
-*:hover {
-    scrollbar-color: rgba(0, 0, 0, 0.12) transparent;
+.cv-auto {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 280px;
 }
 
 :root {

@@ -5,25 +5,13 @@ import { MapPin, AlertTriangle } from 'lucide-react';
 import ConfirmationModal from '@/Components/ConfirmationModal';
 import WorkspaceEmptyState from '@/Components/WorkspaceEmptyState';
 import { typeLabel, resolveAddressDisplay } from '@/utils/addressHelpers';
-
-// Extracted Subcomponents
 import AddressCard from './AddressCard';
 import AddressFormDrawer from './AddressFormDrawer';
 import AddressIncompleteWarning from './AddressIncompleteWarning';
-
-export default function ShippingAddressSelector({
-    auth,
-    data,
-    setData,
-    errors,
-    setError,
-    clearErrors,
-    needsDeliveryContactDetails,
-}) {
+export default function ShippingAddressSelector({ auth, data, setData, errors, setError, clearErrors, needsDeliveryContactDetails }) {
     const [editingAddressId, setEditingAddressId] = useState(null);
     const [deleteAddressTarget, setDeleteAddressTarget] = useState(null);
     const [isAddingNew, setIsAddingNew] = useState(false);
-
     const recipientNameRef = useRef(null);
     const phoneNumberRef = useRef(null);
     const streetRef = useRef(null);
@@ -31,10 +19,8 @@ export default function ShippingAddressSelector({
     const barangayRef = useRef(null);
     const postalCodeRef = useRef(null);
     const regionRef = useRef(null);
-
     const isNewAddress = data.selected_address_id === 'new' || !auth?.user?.addresses?.length;
     const showAddressForm = isAddingNew || editingAddressId !== null;
-
     const chooseSavedAddress = (address) => {
         setEditingAddressId(null);
         setData((current) => ({
@@ -57,26 +43,18 @@ export default function ShippingAddressSelector({
             save_address: false,
         }));
     };
-
     useEffect(() => {
         if (!auth?.user?.addresses?.length) {
-            if (data.selected_address_id !== 'new') {
-                setData('selected_address_id', 'new');
-            }
+            if (data.selected_address_id !== 'new') { setData('selected_address_id', 'new'); }
             return;
         }
-
         if (data.selected_address_id === 'new') return;
-
         const stillExists = auth?.user?.addresses?.some((address) => String(address.id) === String(data.selected_address_id));
         if (!stillExists) {
             const fallback = auth?.user?.addresses?.find((address) => address.is_default) || auth?.user?.addresses?.[0];
-            if (fallback) {
-                chooseSavedAddress(fallback);
-            }
+            if (fallback) { chooseSavedAddress(fallback); }
         }
     }, [auth?.user?.addresses, data.selected_address_id]);
-
     const chooseNewAddress = () => {
         setEditingAddressId(null);
         setData((current) => ({
@@ -99,7 +77,6 @@ export default function ShippingAddressSelector({
             save_address: false,
         }));
     };
-
     const startEditingAddress = (address) => {
         setEditingAddressId(address.id);
         setData((current) => ({
@@ -122,7 +99,6 @@ export default function ShippingAddressSelector({
             save_address: false,
         }));
     };
-
     const cancelAddressForm = () => {
         setEditingAddressId(null);
         setIsAddingNew(false);
@@ -135,50 +111,38 @@ export default function ShippingAddressSelector({
         }
         chooseNewAddress();
     };
-
     const saveAddress = () => {
         const localErrors = {};
         let firstInvalidRef = null;
-
         if (!data.recipient_name || data.recipient_name.trim() === '') {
             localErrors.recipient_name = 'Recipient name is required';
             if (!firstInvalidRef) firstInvalidRef = recipientNameRef;
         }
-
         if (!data.phone_number || data.phone_number.trim() === '') {
             localErrors.phone_number = 'Phone number is required';
             if (!firstInvalidRef) firstInvalidRef = phoneNumberRef;
-        } else if (!/^(09|\+639)\d{9}$/.test(data.phone_number.replace(/\s+/g, ''))) {
-            localErrors.phone_number = 'Please enter a valid Philippine mobile number (e.g. 09171234567)';
-            if (!firstInvalidRef) firstInvalidRef = phoneNumberRef;
-        }
-
+        } else if (!/^(09|\+639)\d{9}$/.test(data.phone_number.replace(/\s+/g, ''))) { localErrors.phone_number = 'Please enter a valid Philippine mobile number (e.g. 09171234567)'; if (!firstInvalidRef) firstInvalidRef = phoneNumberRef; }
         if (!data.shipping_street_address || data.shipping_street_address.trim() === '') {
             localErrors.shipping_street_address = 'Street address is required';
             if (!firstInvalidRef) firstInvalidRef = streetRef;
         }
-
         if (!data.shipping_city || data.shipping_city.trim() === '') {
             localErrors.shipping_city = 'City/Municipality is required';
             if (!firstInvalidRef) firstInvalidRef = cityRef;
         }
-
         if (!data.shipping_barangay || data.shipping_barangay.trim() === '') {
             localErrors.shipping_barangay = 'Barangay is required';
             if (!firstInvalidRef) firstInvalidRef = barangayRef;
         }
-
         if (!data.shipping_region || data.shipping_region.trim() === '') {
             localErrors.shipping_region = 'Province/Region is required';
             if (!firstInvalidRef) firstInvalidRef = regionRef;
         }
-
         if (Object.keys(localErrors).length > 0) {
             setError(localErrors);
             firstInvalidRef?.current?.focus();
             return;
         }
-
         clearErrors();
         const payload = {
             label: data.address_label || typeLabel(data.shipping_address_type || 'home'),
@@ -193,35 +157,21 @@ export default function ShippingAddressSelector({
             latitude: data.shipping_latitude ?? data.latitude ?? null,
             longitude: data.shipping_longitude ?? data.longitude ?? null,
         };
-
         const onSuccess = () => {
             setEditingAddressId(null);
             setIsAddingNew(false);
         };
-
         if (editingAddressId) {
-            router.patch(route('user-addresses.update', editingAddressId), payload, {
-                preserveScroll: true,
-                onSuccess,
-            });
+            router.patch(route('user-addresses.update', editingAddressId), payload, { preserveScroll: true, onSuccess });
             return;
         }
-
-        router.post(route('user-addresses.store'), payload, {
-            preserveScroll: true,
-            onSuccess,
-        });
+        router.post(route('user-addresses.store'), payload, { preserveScroll: true, onSuccess });
     };
-
     const setDefaultAddress = (addressId) => {
-        router.patch(route('user-addresses.set-default', addressId), {}, {
-            preserveScroll: true,
-        });
+        router.patch(route('user-addresses.set-default', addressId), {}, { preserveScroll: true });
     };
-
     const deleteAddress = () => {
         if (!deleteAddressTarget) return;
-
         router.delete(route('user-addresses.destroy', deleteAddressTarget.id), {
             preserveScroll: true,
             onFinish: () => {
@@ -234,32 +184,14 @@ export default function ShippingAddressSelector({
             },
         });
     };
-
     const drawerTitle = editingAddressId ? 'Edit Shipping Address' : 'Add New Address';
-
     return (
         <div className="rounded-2xl border border-stone-200 bg-white p-3.5 sm:p-4 shadow-sm space-y-2.5">
-            <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-clay-700">
-                    <MapPin size={15} />
-                    <h2 className="text-sm font-bold text-stone-900">Shipping Address</h2>
-                </div>
-            </div>
-
-            {/* Saved Addresses (Mobile: Grid-to-scroll, Tablet/Desktop: 2-column Grid) */}
+            <div className="flex items-center justify-between"><div className="flex items-center gap-2 text-clay-700"><MapPin size={15} /> <h2 className="text-sm font-bold text-stone-900">Shipping Address</h2></div></div>
             {auth?.user?.addresses?.length > 0 ? (
                 <div className="flex md:grid overflow-x-auto md:overflow-visible flex-nowrap md:grid-cols-2 gap-2.5 pb-1 md:pb-0 snap-x scrollbar-hide">
                     {auth?.user?.addresses?.map((address) => (
-                        <div key={address.id} className="w-[250px] sm:w-[265px] md:w-auto shrink-0 md:shrink snap-start h-full">
-                            <AddressCard
-                                address={address}
-                                selectedAddressId={data.selected_address_id}
-                                onSelect={chooseSavedAddress}
-                                onSetDefault={setDefaultAddress}
-                                onEdit={startEditingAddress}
-                                onDelete={setDeleteAddressTarget}
-                            />
-                        </div>
+                        <div key={address.id} className="w-[250px] sm:w-[265px] md:w-auto shrink-0 md:shrink snap-start h-full"><AddressCard address={address} selectedAddressId={data.selected_address_id} onSelect={chooseSavedAddress} onSetDefault={setDefaultAddress} onEdit={startEditingAddress} onDelete={setDeleteAddressTarget} /></div>
                     ))}
                     <div className="w-[250px] sm:w-[265px] md:w-auto shrink-0 md:shrink snap-start h-full">
                         <div 
@@ -276,62 +208,13 @@ export default function ShippingAddressSelector({
                     </div>
                 </div>
             ) : (
-                <WorkspaceEmptyState
-                    icon={MapPin}
-                    title="No Saved Addresses"
-                    description="Estimate shipping options and place orders by adding a delivery address."
-                    actionLabel="Add Shipping Address"
-                    onAction={() => {
-                        setIsAddingNew(true);
-                        chooseNewAddress();
-                    }}
-                    compact={true}
-                />
+                <WorkspaceEmptyState icon={MapPin} title="No Saved Addresses" description="Estimate shipping options and place orders by adding a delivery address." actionLabel="Add Shipping Address" onAction={() => { setIsAddingNew(true); chooseNewAddress(); }} compact={true} />
             )}
-
-            {/* Address Form Drawer (SlideOverDrawer) */}
-            <AddressFormDrawer
-                isOpen={showAddressForm}
-                onClose={cancelAddressForm}
-                title={drawerTitle}
-                data={data}
-                setData={setData}
-                errors={errors}
-                onSave={saveAddress}
-                recipientNameRef={recipientNameRef}
-                phoneNumberRef={phoneNumberRef}
-                streetRef={streetRef}
-                cityRef={cityRef}
-                barangayRef={barangayRef}
-                postalCodeRef={postalCodeRef}
-                regionRef={regionRef}
-            />
-
-            {/* Incomplete Details Warning */}
-            {!isNewAddress && needsDeliveryContactDetails && (
-                <AddressIncompleteWarning
-                    data={data}
-                    setData={setData}
-                    errors={errors}
-                />
-            )}
-
+            <AddressFormDrawer isOpen={showAddressForm} onClose={cancelAddressForm} title={drawerTitle} data={data} setData={setData} errors={errors} onSave={saveAddress} recipientNameRef={recipientNameRef} phoneNumberRef={phoneNumberRef} streetRef={streetRef} cityRef={cityRef} barangayRef={barangayRef} postalCodeRef={postalCodeRef} regionRef={regionRef} />
+            {!isNewAddress && needsDeliveryContactDetails && (<AddressIncompleteWarning data={data} setData={setData} errors={errors} />)}
             {errors.shipping_address && <p className="mt-1 text-sm text-red-500">{errors.shipping_address}</p>}
             {errors.selected_address_id && <p className="mt-1 text-sm text-red-500">{errors.selected_address_id}</p>}
-
-            {/* Confirmation modal for delete address */}
-            <ConfirmationModal
-                isOpen={!!deleteAddressTarget}
-                onClose={() => setDeleteAddressTarget(null)}
-                onConfirm={deleteAddress}
-                title="Delete address?"
-                message={deleteAddressTarget ? `Remove ${deleteAddressTarget.label} from your address book?` : 'Delete this address?'}
-                icon={AlertTriangle}
-                iconBg="bg-red-50 text-red-600"
-                confirmText="Delete"
-                confirmColor="bg-red-600 hover:bg-red-700"
-                isHighRisk={true}
-            />
+            <ConfirmationModal isOpen={!!deleteAddressTarget} onClose={() => setDeleteAddressTarget(null)} onConfirm={deleteAddress} title="Delete address?" message={deleteAddressTarget ? `Remove ${deleteAddressTarget.label} from your address book?` : 'Delete this address?'} icon={AlertTriangle} iconBg="bg-red-50 text-red-600" confirmText="Delete" confirmColor="bg-red-600 hover:bg-red-700" isHighRisk={true} />
         </div>
     );
 }

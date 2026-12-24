@@ -21,16 +21,13 @@
                 </table>
             </a>
         </div>
-
         <div style="padding: 40px 32px; text-align: center;">
             <div style="display: inline-block; background-color: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 50%; width: 56px; height: 56px; line-height: 56px; text-align: center; margin-bottom: 20px;">
                 <span style="font-size: 24px; color: #059669;">✓</span>
             </div>
-
             <h1 style="font-family: Georgia, Times, serif; font-size: 24px; font-weight: normal; color: #A2582F; margin-top: 0; margin-bottom: 12px;">Your Payout Has Been Sent!</h1>
             <p style="margin-top: 0; margin-bottom: 24px; font-size: 15px; color: #5C524A; text-align: left;">Hi <strong>{{ $artisan->name }}</strong>,</p>
             <p style="margin-top: 0; margin-bottom: 24px; font-size: 15px; color: #5C524A; text-align: left;">We're happy to let you know that your shop earnings for <strong>{{ $artisan->shop_name }}</strong> have been transferred to your payout account.</p>
-
             <!-- Payout Summary Card -->
             <div style="background-color: #F7F4F0; border: 1px solid #E7E1D8; border-radius: 12px; padding: 24px; margin: 24px 0; text-align: left;">
                 <table border="0" cellpadding="0" cellspacing="0" style="width: 100%; border-collapse: collapse;">
@@ -62,14 +59,11 @@
                     </tr>
                 </table>
             </div>
-
             <a href="{{ url('/seller/accounting?tab=history') }}" style="display: inline-block; background-color: #C2783F; color: #ffffff !important; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 28px; border-radius: 8px; margin: 16px 0; text-align: center;">View Shop Earnings &amp; Ledger</a>
-
             <p style="font-size: 13px; color: #8C827A; margin-top: 24px; line-height: 1.5;">
                 If you have questions about this transfer or notice an issue with your account, please contact LikhangKamay support through your seller portal.
             </p>
         </div>
-
         <div style="background-color: #F7F4F0; border-top: 1px solid #E7E1D8; padding: 28px; text-align: center; font-size: 12px; color: #8C827A; line-height: 1.5;">
             <p style="margin: 0 0 8px; font-size: 12px; color: #8C827A;">Thank you for crafting with LikhangKamay!</p>
             <p style="margin: 0 0 8px; font-size: 12px; color: #8C827A;">Supporting Filipino artisans and local craftsmanship.</p>

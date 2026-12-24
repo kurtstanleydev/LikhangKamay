@@ -1,16 +1,6 @@
 import { useState } from "react";
 import { router } from "@inertiajs/react";
-
-export default function useProductModalsState({
-    canEditProducts,
-    subscription,
-    addToast,
-    resetForm,
-    clearFormErrors,
-    resetDeductForm,
-    resetResubmitForm,
-    clearResubmitFormErrors,
-}) {
+export default function useProductModalsState({ canEditProducts, subscription, addToast, resetForm, clearFormErrors, resetDeductForm, resetResubmitForm, clearResubmitFormErrors }) {
     const [productModalOpen, setProductModalOpen] = useState(false);
     const [activeFormTab, setActiveFormTab] = useState("Essentials");
     const [restockModalOpen, setRestockModalOpen] = useState(false);
@@ -23,33 +13,28 @@ export default function useProductModalsState({
     const [selectedProduct, setSelectedProduct] = useState(null);
     const [selectedResubmitProduct, setSelectedResubmitProduct] = useState(null);
     const [restockAmount, setRestockAmount] = useState("");
-
     const openDiscountModal = (productsToDiscount = []) => {
         if (!canEditProducts) return;
         setDiscountTargetProducts(Array.isArray(productsToDiscount) ? productsToDiscount : [productsToDiscount]);
         setDiscountModalOpen(true);
     };
-
     const openRestockModal = (p) => {
         if (!canEditProducts) return;
         setSelectedProduct(p);
         setRestockAmount("");
         setRestockModalOpen(true);
     };
-
     const openArchiveModal = (p) => {
         if (!canEditProducts) return;
         setSelectedProduct(p);
         setArchiveModalOpen(true);
     };
-
     const openDeductModal = (p) => {
         if (!canEditProducts) return;
         setSelectedProduct(p);
         if (resetDeductForm) resetDeductForm();
         setDeductModalOpen(true);
     };
-
     const openResubmitModal = (p) => {
         if (!canEditProducts) return;
         setSelectedResubmitProduct(p);
@@ -57,12 +42,10 @@ export default function useProductModalsState({
         if (clearResubmitFormErrors) clearResubmitFormErrors();
         setResubmitModalOpen(true);
     };
-
     const closeResubmitModal = () => {
         setResubmitModalOpen(false);
         if (resetResubmitForm) resetResubmitForm();
     };
-
     const confirmRestock = () => {
         if (!canEditProducts) return;
         if (restockAmount > 0) {
@@ -70,14 +53,11 @@ export default function useProductModalsState({
                 route("products.restock", selectedProduct.id),
                 { amount: restockAmount },
                 {
-                    onSuccess: () => {
-                        setRestockModalOpen(false);
-                    },
+                    onSuccess: () => { setRestockModalOpen(false); },
                 },
             );
         }
     };
-
     const confirmArchive = () => {
         if (!canEditProducts) return;
         if (selectedProduct.status === "Archived") {
@@ -89,21 +69,16 @@ export default function useProductModalsState({
             router.post(
                 route("products.activate", selectedProduct.id),
                 {},
-                {
-                    onSuccess: () => setArchiveModalOpen(false),
-                },
+                { onSuccess: () => setArchiveModalOpen(false) },
             );
         } else {
             router.post(
                 route("products.archive", selectedProduct.id),
                 {},
-                {
-                    onSuccess: () => setArchiveModalOpen(false),
-                },
+                { onSuccess: () => setArchiveModalOpen(false) },
             );
         }
     };
-
     return {
         productModalOpen,
         setProductModalOpen,

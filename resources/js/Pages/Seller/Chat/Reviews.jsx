@@ -7,18 +7,14 @@ import useFlashToast from '@/hooks/useFlashToast';
 import useSellerModuleAccess from '@/hooks/useSellerModuleAccess';
 import SellerHeader from '@/Layouts/SellerHeader';
 import SellerWorkspaceLayout, { useSellerWorkspaceShell } from '@/Layouts/SellerWorkspaceLayout';
-
-// Subcomponents & Helpers
 import ReviewDisputeModal from '@/Components/Seller/Chat/ReviewDisputeModal';
 import ConfirmationModal from '@/Components/ConfirmationModal';
 import ProductDirectorySidebar from '@/Components/Seller/Chat/ProductDirectorySidebar';
 import ProductReviewFeedPane from '@/Components/Seller/Chat/ProductReviewFeedPane';
-
 export default function Reviews({ auth, reviews = [], products = [], stats = {}, flash }) {
     const { addToast } = useToast();
     const { canEdit: canEditReviews, isReadOnly: isReviewsReadOnly } = useSellerModuleAccess('reviews');
     const { openSidebar } = useSellerWorkspaceShell();
-
     const currentUrl = usePage().url;
     const initialProduct = useMemo(() => {
         const params = new URLSearchParams(currentUrl.includes('?') ? currentUrl.substring(currentUrl.indexOf('?')) : '');
@@ -26,10 +22,8 @@ export default function Reviews({ auth, reviews = [], products = [], stats = {},
         if (!p || p === 'all') return 'all';
         return parseInt(p, 10);
     }, [currentUrl]);
-
     const [selectedProductId, setSelectedProductId] = useState(initialProduct);
     const [mobilePane, setMobilePane] = useState(() => (initialProduct !== 'all' ? 'feed' : 'directory'));
-
     const [replyingTo, setReplyingTo] = useState(null);
     const [replyText, setReplyText] = useState('');
     const [confirmingDelete, setConfirmingDelete] = useState(null);
@@ -40,50 +34,33 @@ export default function Reviews({ auth, reviews = [], products = [], stats = {},
     const [disputeFeedback, setDisputeFeedback] = useState('');
     const [submittingDispute, setSubmittingDispute] = useState(false);
     const [confirmingDisputeRemoval, setConfirmingDisputeRemoval] = useState(null);
-
-    // Sync state on browser back/forward
     useEffect(() => {
         const params = new URLSearchParams(currentUrl.includes('?') ? currentUrl.substring(currentUrl.indexOf('?')) : '');
         const p = params.get('product');
         const parsed = !p || p === 'all' ? 'all' : parseInt(p, 10);
         setSelectedProductId(parsed);
-        if (parsed !== 'all') {
-            setMobilePane('feed');
-        }
+        if (parsed !== 'all') { setMobilePane('feed'); }
     }, [currentUrl]);
-
     useFlashToast(flash, addToast);
-
     const QUICK_REPLIES = [
         "Thank you for your purchase and your kind words! We truly appreciate your support and hope to serve you again.",
         "We are thrilled to hear that you are satisfied with your order! Please don't hesitate to reach out if you need anything else.",
         "Thank you for sharing your feedback. We are always striving to improve and your input is incredibly valuable to us."
     ];
-
     const handleSelectProduct = (productId) => {
         setSelectedProductId(productId);
         setMobilePane('feed');
-        router.get(route('reviews.index'), { product: productId }, {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-        });
+        router.get(route('reviews.index'), { product: productId }, { preserveState: true, preserveScroll: true, replace: true });
     };
-
-    const handleBackToDirectory = () => {
-        setMobilePane('directory');
-    };
-
+    const handleBackToDirectory = () => { setMobilePane('directory'); };
     const selectedProduct = useMemo(() => {
         if (!selectedProductId || selectedProductId === 'all') return null;
         return products.find(p => String(p.id) === String(selectedProductId)) || null;
     }, [products, selectedProductId]);
-
     const scopedReviews = useMemo(() => {
         if (!selectedProduct) return reviews;
         return reviews.filter(r => String(r.product_id) === String(selectedProduct.id));
     }, [reviews, selectedProduct]);
-
     const openReply = (reviewId) => {
         setReplyingTo(reviewId);
         setReplyText('');
@@ -94,7 +71,6 @@ export default function Reviews({ auth, reviews = [], products = [], stats = {},
             }
         }, 50);
     };
-
     const openEditReply = (reviewId, text) => {
         setReplyingTo(reviewId);
         setReplyText(text);
@@ -105,7 +81,6 @@ export default function Reviews({ auth, reviews = [], products = [], stats = {},
             }
         }, 50);
     };
-
     const submitReply = (reviewId) => {
         if (!canEditReviews) return;
         if (!replyText.trim()) return;
@@ -117,29 +92,20 @@ export default function Reviews({ auth, reviews = [], products = [], stats = {},
             }
         });
     };
-
     const togglePin = (reviewId) => {
         if (!canEditReviews) return;
         router.post(route('reviews.toggle-pin', reviewId), {}, { preserveScroll: true });
     };
-
     const handleQuickReply = (reviewId, text) => {
         if (!canEditReviews) return;
-        router.post(route('reviews.reply', reviewId), { seller_reply: text }, {
-            preserveScroll: true,
-        });
+        router.post(route('reviews.reply', reviewId), { seller_reply: text }, { preserveScroll: true });
     };
-
     const deleteReply = () => {
         if (!canEditReviews) return;
         if (confirmingDelete) {
-            router.delete(route('reviews.destroy-reply', confirmingDelete), {
-                preserveScroll: true,
-                onSuccess: () => setConfirmingDelete(null),
-            });
+            router.delete(route('reviews.destroy-reply', confirmingDelete), { preserveScroll: true, onSuccess: () => setConfirmingDelete(null) });
         }
     };
-
     const openDisputeModal = (review, mode = 'create') => {
         setDisputeModal({ open: true, review, mode });
         setDisputeReason(mode === 'edit' ? (review.dispute?.reason || 'Misleading review') : 'Misleading review');
@@ -147,19 +113,13 @@ export default function Reviews({ auth, reviews = [], products = [], stats = {},
         setDisputeErrors({});
         setDisputeFeedback('');
     };
-
     const submitDispute = () => {
         if (!canEditReviews || !disputeModal.review || submittingDispute) return;
-
         setSubmittingDispute(true);
         setDisputeErrors({});
         setDisputeFeedback('');
-
-        const endpoint = disputeModal.mode === 'edit'
-            ? route('review-disputes.update', disputeModal.review.dispute.id)
-            : route('reviews.dispute', disputeModal.review.id);
+        const endpoint = disputeModal.mode === 'edit' ? route('review-disputes.update', disputeModal.review.dispute.id) : route('reviews.dispute', disputeModal.review.id);
         const method = disputeModal.mode === 'edit' ? 'patch' : 'post';
-
         router[method](endpoint, {
             reason: disputeReason,
             details: disputeDetails,
@@ -171,7 +131,6 @@ export default function Reviews({ auth, reviews = [], products = [], stats = {},
             },
             onSuccess: (page) => {
                 const flashData = page?.props?.flash ?? {};
-
                 if (flashData?.success) {
                     setDisputeModal({ open: false, review: null, mode: 'create' });
                     setDisputeReason('Misleading review');
@@ -180,53 +139,23 @@ export default function Reviews({ auth, reviews = [], products = [], stats = {},
                     setDisputeFeedback('');
                     return;
                 }
-
-                if (flashData?.error) {
-                    setDisputeFeedback(flashData.error);
-                }
+                if (flashData?.error) { setDisputeFeedback(flashData.error); }
             },
             onFinish: () => setSubmittingDispute(false),
         });
     };
-
     const removeDispute = () => {
         if (!canEditReviews || !confirmingDisputeRemoval) return;
-
-        router.delete(route('review-disputes.destroy', confirmingDisputeRemoval.id), {
-            preserveScroll: true,
-            onSuccess: () => setConfirmingDisputeRemoval(null),
-        });
+        router.delete(route('review-disputes.destroy', confirmingDisputeRemoval.id), { preserveScroll: true, onSuccess: () => setConfirmingDisputeRemoval(null) });
     };
-
     return (
         <>
             <Head title={selectedProduct ? `Reviews: ${selectedProduct.name}` : "Customer Ratings & Reviews"} />
-
-            <SellerHeader 
-                title="Customer Ratings"
-                subtitle="Review store and item feedback, reply to buyers, and curate reviews."
-                auth={auth}
-                onMenuClick={openSidebar}
-            />
-
+            <SellerHeader title="Customer Ratings" subtitle="Review store and item feedback, reply to buyers, and curate reviews." auth={auth} onMenuClick={openSidebar} />
             <main className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
-                {isReviewsReadOnly && (
-                    <ReadOnlyCapabilityNotice label="Reviews are read only for your account. Reply, pin, and moderation actions are disabled." />
-                )}
-
-                {/* Master-Detail Split View Grid */}
+                {isReviewsReadOnly && (<ReadOnlyCapabilityNotice label="Reviews are read only for your account. Reply, pin, and moderation actions are disabled." />)}
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
-                    {/* Left Pane: Product Directory (hidden on mobile when viewing review feed) */}
-                    <div className={`md:col-span-5 lg:col-span-4 ${mobilePane === 'feed' ? 'hidden md:block' : 'block'}`}>
-                        <ProductDirectorySidebar
-                            products={products}
-                            selectedProductId={selectedProductId}
-                            onSelectProduct={handleSelectProduct}
-                            overallStats={stats}
-                        />
-                    </div>
-
-                    {/* Right Pane: Review Feed (hidden on mobile when viewing directory) */}
+                    <div className={`md:col-span-5 lg:col-span-4 ${mobilePane === 'feed' ? 'hidden md:block' : 'block'}`}><ProductDirectorySidebar products={products} selectedProductId={selectedProductId} onSelectProduct={handleSelectProduct} overallStats={stats} /></div>
                     <div className={`md:col-span-7 lg:col-span-8 ${mobilePane === 'directory' ? 'hidden md:block' : 'block'}`}>
                         <ProductReviewFeedPane
                             selectedProduct={selectedProduct}
@@ -252,8 +181,6 @@ export default function Reviews({ auth, reviews = [], products = [], stats = {},
                     </div>
                 </div>
             </main>
-
-            {/* Request Review Moderation Modal */}
             <ReviewDisputeModal
                 isOpen={disputeModal.open}
                 review={disputeModal.review}
@@ -274,8 +201,6 @@ export default function Reviews({ auth, reviews = [], products = [], stats = {},
                 onConfirm={submitDispute}
                 canEditReviews={canEditReviews}
             />
-
-            {/* Delete dispute request confirmation modal */}
             <ConfirmationModal
                 isOpen={confirmingDisputeRemoval !== null}
                 onClose={() => setConfirmingDisputeRemoval(null)}
@@ -289,22 +214,8 @@ export default function Reviews({ auth, reviews = [], products = [], stats = {},
                 processing={false}
                 isHighRisk={true}
             />
-
-            {/* Delete reply confirmation modal */}
-            <ConfirmationModal
-                isOpen={confirmingDelete !== null}
-                onClose={() => setConfirmingDelete(null)}
-                onConfirm={deleteReply}
-                title="Remove Reply?"
-                message="Are you sure you want to clear your reply to this customer review?"
-                icon={AlertTriangle}
-                iconBg="bg-rose-100 text-rose-600"
-                confirmText="Remove Reply"
-                confirmColor="bg-rose-600 hover:bg-rose-700"
-                processing={false}
-            />
+            <ConfirmationModal isOpen={confirmingDelete !== null} onClose={() => setConfirmingDelete(null)} onConfirm={deleteReply} title="Remove Reply?" message="Are you sure you want to clear your reply to this customer review?" icon={AlertTriangle} iconBg="bg-rose-100 text-rose-600" confirmText="Remove Reply" confirmColor="bg-rose-600 hover:bg-rose-700" processing={false} />
         </>
     );
 }
-
 Reviews.layout = page => <SellerWorkspaceLayout active="reviews">{page}</SellerWorkspaceLayout>;

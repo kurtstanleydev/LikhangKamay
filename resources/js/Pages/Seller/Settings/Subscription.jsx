@@ -4,15 +4,12 @@ import { useToast } from '@/Components/ToastContext';
 import SellerHeader from '@/Layouts/SellerHeader';
 import { AlertCircle, CheckCircle2, Clock3, ShieldCheck, Crown, Package, Sparkles, BadgeCheck } from 'lucide-react';
 import SellerWorkspaceLayout, { useSellerWorkspaceShell } from '@/Layouts/SellerWorkspaceLayout';
-
-// Subcomponents
 import SubscriptionPlans from '@/Components/Seller/Settings/SubscriptionPlans';
 import SubscriptionPaywallGate from '@/Components/Seller/Settings/SubscriptionPaywallGate';
 import SubscriptionComparisonModal from '@/Components/Seller/Settings/SubscriptionComparisonModal';
 import BillingActivity from '@/Components/Seller/Settings/BillingActivity';
 import DowngradeModal from '@/Components/Seller/Settings/DowngradeModal';
 import CancelSubscriptionModal from '@/Components/Seller/Settings/CancelSubscriptionModal';
-
 export default function Subscription({
     auth,
     currentPlan,
@@ -53,7 +50,6 @@ export default function Subscription({
     const [billingCycle, setBillingCycle] = useState(currentBillingCycle || 'monthly');
     const { addToast } = useToast();
     const { openSidebar } = useSellerWorkspaceShell();
-
     const plans = useMemo(() => {
         const freePrice = planSettings?.free_price ?? 349;
         const freeLimit = planSettings?.free_limit ?? 8;
@@ -62,16 +58,7 @@ export default function Subscription({
         const freeDescription = planSettings?.free_description || 'Essential catalog, orders, and shop operations for solo craft artisans.';
         const freeFeatures = planSettings?.free_features && planSettings.free_features.length > 0
             ? planSettings.free_features
-            : [
-                'Core seller workspace',
-                'Basic analytics dashboard',
-                '3D interactive model viewer',
-                'Courier booking (Lalamove)',
-                'Custom bespoke downpayments',
-                'Printable invoices & receipts',
-                'Customer reviews',
-            ];
-
+            : ['Core seller workspace', 'Basic analytics dashboard', '3D interactive model viewer', 'Courier booking (Lalamove)', 'Custom bespoke downpayments', 'Printable invoices & receipts', 'Customer reviews'];
         const premiumPrice = planSettings?.premium_price ?? 699;
         const premiumLimit = planSettings?.premium_limit ?? 25;
         const premiumStaffLimit = planSettings?.premium_staff_limit ?? 3;
@@ -79,16 +66,7 @@ export default function Subscription({
         const premiumDescription = planSettings?.premium_description || 'Add more shelf space and stronger operational tools once your shop starts growing beyond the basics.';
         const premiumFeatures = planSettings?.premium_features && planSettings.premium_features.length > 0
             ? planSettings.premium_features
-            : [
-                'Premium badge visibility',
-                'In-house driver dispatch',
-                'Materials & craft recipes',
-                'Staff attendance & payroll',
-                'Analytics report export',
-                'Module customization',
-                'Automated thank-you messages',
-            ];
-
+            : ['Premium badge visibility', 'In-house driver dispatch', 'Materials & craft recipes', 'Staff attendance & payroll', 'Analytics report export', 'Module customization', 'Automated thank-you messages'];
         const superPremiumPrice = planSettings?.super_premium_price ?? 1299;
         const superPremiumLimit = planSettings?.super_premium_limit ?? 75;
         const superPremiumStaffLimit = planSettings?.super_premium_staff_limit ?? 15;
@@ -96,16 +74,7 @@ export default function Subscription({
         const superPremiumDescription = planSettings?.super_premium_description || 'Unlock the complete seller suite for larger shops, staff workflows, and sponsorship-driven growth.';
         const superPremiumFeatures = planSettings?.super_premium_features && planSettings.super_premium_features.length > 0
             ? planSettings.super_premium_features
-            : [
-                'Elite badge',
-                'B2B supply hub & wholesale ordering',
-                '5 sponsorship credits every 30 days',
-                'Discounts module & marketing',
-                'All seller modules unlocked',
-                'Sponsored homepage & catalog placement',
-                'Priority search ranking',
-            ];
-
+            : ['Elite badge', 'B2B supply hub & wholesale ordering', '5 sponsorship credits every 30 days', 'Discounts module & marketing', 'All seller modules unlocked', 'Sponsored homepage & catalog placement', 'Priority search ranking'];
         return [
             {
                 id: 'free',
@@ -187,7 +156,6 @@ export default function Subscription({
             },
         ];
     }, [planSettings]);
-
     const handleScroll = (e) => {
         const scrollLeft = e.currentTarget.scrollLeft;
         const width = e.currentTarget.getBoundingClientRect().width;
@@ -196,7 +164,6 @@ export default function Subscription({
             setActivePageIndex(index);
         }
     };
-
     const submitSubscriptionChange = (url, payload, options = {}) => {
         setIsProcessing(true);
         router.post(url, payload, {
@@ -211,109 +178,64 @@ export default function Subscription({
                 addToast(errorMsg, 'error');
                 options.onError?.(err);
             },
-            onFinish: () => {
-                setIsProcessing(false);
-            },
+            onFinish: () => { setIsProcessing(false); },
             ...options,
         });
     };
-
     const handleUpgrade = (planValue, cycle = billingCycle) => {
-        submitSubscriptionChange(route('seller.subscription.upgrade'), {
-            plan: planValue,
-            billing_cycle: cycle,
-        });
+        submitSubscriptionChange(route('seller.subscription.upgrade'), { plan: planValue, billing_cycle: cycle });
     };
-
     const handleStartTrial = () => {
         submitSubscriptionChange(route('seller.subscription.start-trial'), {});
     };
-
     const initiateDowngrade = (planValue, newLimit) => {
         setTargetPlan({ value: planValue, limit: newLimit });
         setFinalDowngradeModalOpen(true);
     };
-
     const closeDowngradeFlow = () => {
         setFinalDowngradeModalOpen(false);
         setTargetPlan(null);
     };
-
     const confirmDowngrade = () => {
         submitSubscriptionChange(
             route('seller.subscription.downgrade'),
-            {
-                plan: targetPlan.value,
-            },
+            { plan: targetPlan.value },
             {
                 onSuccess: () => {
                     closeDowngradeFlow();
                     addToast('Plan downgraded successfully.', 'success');
                 },
-                onError: () => {
-                    setFinalDowngradeModalOpen(true);
-                }
+                onError: () => { setFinalDowngradeModalOpen(true); }
             }
         );
     };
-
     const handleScheduleRenewal = (planValue) => {
         submitSubscriptionChange(
             route('seller.subscription.schedule-renewal'),
-            {
-                plan: planValue || targetPlan?.value,
-            },
+            { plan: planValue || targetPlan?.value },
             {
                 onSuccess: () => {
                     closeDowngradeFlow();
                     addToast('Renewal plan updated successfully.', 'success');
                 },
-                onError: () => {
-                    setFinalDowngradeModalOpen(true);
-                }
+                onError: () => { setFinalDowngradeModalOpen(true); }
             }
         );
     };
-
-    const pendingUpgradeDate = pendingUpgrade?.createdAt
-        ? new Date(pendingUpgrade.createdAt).toLocaleString('en-PH', {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-            hour: 'numeric',
-            minute: '2-digit',
-        })
-        : null;
-
+    const pendingUpgradeDate = pendingUpgrade?.createdAt ? new Date(pendingUpgrade.createdAt).toLocaleString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : null;
     const currentPlanMeta = plans.find((plan) => plan.id === currentPlan) ?? plans[0];
-
-    const formattedExpirationDate = subscriptionExpiresAt
-        ? new Date(subscriptionExpiresAt).toLocaleDateString('en-US', {
-            month: 'long',
-            day: 'numeric',
-            year: 'numeric',
-        })
-        : null;
-
-    const handleCancelSubscription = () => {
-        setCancelModalOpen(true);
-    };
-
+    const formattedExpirationDate = subscriptionExpiresAt ? new Date(subscriptionExpiresAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : null;
+    const handleCancelSubscription = () => { setCancelModalOpen(true); };
     const confirmCancelSubscription = () => {
         submitSubscriptionChange(
             route('seller.subscription.cancel-auto-renewal'),
             {},
-            {
-                onSuccess: () => setCancelModalOpen(false),
-                onError: () => setCancelModalOpen(true),
-            }
+            { onSuccess: () => setCancelModalOpen(false), onError: () => setCancelModalOpen(true) }
         );
     };
-
     const handleReactivateSubscription = () => {
         submitSubscriptionChange(route('seller.subscription.resume-auto-renewal'), {});
     };
-
     if (isPaywallMode) {
         return (
             <>
@@ -337,39 +259,21 @@ export default function Subscription({
                     daysRemaining={daysRemaining}
                     formattedExpirationDate={formattedExpirationDate}
                 />
-
-                <SubscriptionComparisonModal
-                    isOpen={comparisonModalOpen}
-                    onClose={() => setComparisonModalOpen(false)}
-                    currentPlan={currentPlan}
-                    planSettings={planSettings}
-                />
+                <SubscriptionComparisonModal isOpen={comparisonModalOpen} onClose={() => setComparisonModalOpen(false)} currentPlan={currentPlan} planSettings={planSettings} />
             </>
         );
     }
-
     return (
         <div className="min-h-screen bg-[#FDFBF9] font-sans text-gray-800">
             <Head title="Subscription Plan" />
-
             <div className="flex min-h-screen flex-col">
-                <SellerHeader
-                    title="Subscription Plan"
-                    subtitle="Manage shop capacity, tier limits, and billing."
-                    auth={auth}
-                    onMenuClick={openSidebar}
-                />
-
+                <SellerHeader title="Subscription Plan" subtitle="Manage shop capacity, tier limits, and billing." auth={auth} onMenuClick={openSidebar} />
                 <main className="mx-auto w-full max-w-[1120px] px-4 py-5 sm:px-6 lg:px-7">
                     <div className="space-y-5">
-                        {/* Expiration & Policy Status Banner */}
                         <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
                             <div className="flex flex-wrap items-center gap-2">
                                 {isOnTrial ? (
-                                    <span className="inline-flex items-center gap-2 rounded-full border border-amber-300 bg-amber-50/90 px-3.5 py-1 text-xs font-bold text-amber-950 shadow-2xs">
-                                        <Sparkles className="h-4 w-4 shrink-0 text-amber-600 animate-pulse" />
-                                        <span>Your Current Plan: <strong className="font-black text-amber-950">Basic (14-Day Trial Active)</strong></span>
-                                    </span>
+                                    <span className="inline-flex items-center gap-2 rounded-full border border-amber-300 bg-amber-50/90 px-3.5 py-1 text-xs font-bold text-amber-950 shadow-2xs"><Sparkles className="h-4 w-4 shrink-0 text-amber-600 animate-pulse" /> <span>Your Current Plan: <strong className="font-black text-amber-950">Basic (14-Day Trial Active)</strong></span></span>
                                 ) : (
                                     <span className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-bold shadow-2xs ${
                                          currentPlan === 'super_premium'
@@ -394,115 +298,59 @@ export default function Subscription({
                                          }`}>{currentPlanMeta.name}</strong></span>
                                     </span>
                                 )}
-
                                 {isOnTrial && trialDaysRemaining !== null ? (
-                                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50/80 px-3 py-1 text-xs font-semibold text-amber-900">
-                                        <Clock3 size={13} className="text-amber-600" />
-                                        Trial ends in <span className="font-bold">{trialDaysRemaining} {trialDaysRemaining === 1 ? 'day' : 'days'}</span>
-                                    </span>
+                                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50/80 px-3 py-1 text-xs font-semibold text-amber-900"><Clock3 size={13} className="text-amber-600" /> Trial ends in <span className="font-bold">{trialDaysRemaining} {trialDaysRemaining === 1 ? 'day' : 'days'}</span></span>
                                 ) : isExpired ? (
-                                    <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-800">
-                                        <AlertCircle size={13} className="text-rose-600" />
-                                        Subscription Expired on {formattedExpirationDate}
-                                    </span>
+                                    <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-800"><AlertCircle size={13} className="text-rose-600" /> Subscription Expired on {formattedExpirationDate}</span>
                                 ) : formattedExpirationDate ? (
                                     <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50/80 px-3 py-1 text-xs font-semibold text-stone-700">
                                         <Clock3 size={13} className="text-stone-500" />
                                         {isCancelled ? `Expires on ${formattedExpirationDate}` : `Renews on ${formattedExpirationDate}`}
-                                        {daysRemaining !== null && (
-                                            <span className="font-bold text-stone-900">
-                                                ({daysRemaining} {daysRemaining === 1 ? 'day' : 'days'} left)
-                                            </span>
-                                        )}
+                                        {daysRemaining !== null && (<span className="font-bold text-stone-900">({daysRemaining} {daysRemaining === 1 ? 'day' : 'days'} left)</span>)}
                                     </span>
                                 ) : null}
-
-                                <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-stone-500">
-                                    {isOnTrial ? 'Introductory Trial' : 'Non-Refundable'}
-                                </span>
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-stone-500">{isOnTrial ? 'Introductory Trial' : 'Non-Refundable'}</span>
                             </div>
-
-                            {/* Subscription Actions */}
                             {currentPlan !== 'free' && !isOnTrial && !isExpired && (
                                 <div className="shrink-0 flex items-center gap-2">
                                     {isCancelled ? (
-                                        <button
-                                            type="button"
-                                            onClick={handleReactivateSubscription}
-                                            disabled={isProcessing}
-                                            className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-stone-800 active:scale-95 shadow-sm"
-                                        >
-                                            <CheckCircle2 size={13} className="text-emerald-400" />
-                                            <span>Reactivate Subscription</span>
-                                        </button>
+                                        <button type="button" onClick={handleReactivateSubscription} disabled={isProcessing} className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-stone-800 active:scale-95 shadow-sm"><CheckCircle2 size={13} className="text-emerald-400" /> <span>Reactivate Subscription</span></button>
                                     ) : (
-                                        <button
-                                            type="button"
-                                            onClick={handleCancelSubscription}
-                                            disabled={isProcessing}
-                                            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-bold text-stone-700 transition hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 active:scale-95 shadow-2xs"
-                                        >
-                                            <span>Cancel Subscription</span>
-                                        </button>
+                                        <button type="button" onClick={handleCancelSubscription} disabled={isProcessing} className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-bold text-stone-700 transition hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 active:scale-95 shadow-2xs"><span>Cancel Subscription</span></button>
                                     )}
                                 </div>
                             )}
                         </div>
-
-                        {/* Expired Subscription Banner */}
                         {isExpired && (
                             <div className="flex items-start gap-3.5 rounded-2xl border border-rose-300 bg-rose-50/90 p-4.5 text-rose-950 shadow-2xs">
-                                <div className="h-10 w-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-                                    <AlertCircle className="h-5 w-5" />
-                                </div>
+                                <div className="h-10 w-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-sm"><AlertCircle className="h-5 w-5" /></div>
                                 <div className="flex-1 min-w-0">
                                     <h4 className="text-sm font-black text-rose-950">Subscription Expired</h4>
-                                    <p className="mt-1 text-xs leading-relaxed text-rose-800">
-                                        Your subscription expired on <strong>{formattedExpirationDate}</strong> without renewal. Your workspace has gracefully transitioned to the Basic plan tier (8 active listings). Excess active listings are safely retained in Draft status, and staff access is paused.
-                                    </p>
-                                    <p className="mt-1 text-xs font-semibold text-rose-700">
-                                        Renew your subscription below to immediately restore your listings, staff access, and features.
-                                    </p>
+                                    <p className="mt-1 text-xs leading-relaxed text-rose-800">Your subscription expired on <strong>{formattedExpirationDate}</strong> without renewal. Your workspace has gracefully transitioned to the Basic plan tier (8 active listings). Excess active listings are safely retained in Draft status, and staff access is paused.</p>
+                                    <p className="mt-1 text-xs font-semibold text-rose-700">Renew your subscription below to immediately restore your listings, staff access, and features.</p>
                                 </div>
                             </div>
                         )}
-
-                        {/* Scheduled Plan Change Banner */}
                         {pendingDowngradeTier && pendingDowngradeTier !== currentPlan && !isCancelled && formattedExpirationDate && (
                             <div className="flex items-start gap-3 rounded-2xl border border-amber-200/90 bg-amber-50/70 p-4 text-amber-900 shadow-2xs">
                                 <Clock3 size={16} className="text-amber-600 shrink-0 mt-0.5" />
                                 <div className="flex-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                                    <div>
-                                        <h4 className="text-xs font-bold text-amber-950">Scheduled Plan Switch on Renewal</h4>
-                                        <p className="mt-0.5 text-xs text-amber-800">
-                                            Your shop is scheduled to transition to the <strong>{pendingDowngradeTier === 'super_premium' ? 'Elite' : pendingDowngradeTier === 'premium' ? 'Premium' : 'Basic'}</strong> plan on <strong>{formattedExpirationDate}</strong>.
-                                        </p>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        onClick={() => handleScheduleRenewal(currentPlan)}
-                                        disabled={isProcessing}
-                                        className="shrink-0 text-xs font-bold text-amber-900 underline hover:text-amber-950"
-                                    >
+                                    <div><h4 className="text-xs font-bold text-amber-950">Scheduled Plan Switch on Renewal</h4> <p className="mt-0.5 text-xs text-amber-800">Your shop is scheduled to transition to the <strong>{pendingDowngradeTier === 'super_premium' ? 'Elite' : pendingDowngradeTier === 'premium' ? 'Premium' : 'Basic'}</strong> plan on <strong>{formattedExpirationDate}</strong>.</p></div>
+                                    <button type="button" onClick={() => handleScheduleRenewal(currentPlan)} disabled={isProcessing} className="shrink-0 text-xs font-bold text-amber-900 underline hover:text-amber-950">
                                         Keep Current Plan
                                     </button>
                                 </div>
                             </div>
                         )}
-
-                        {/* Cancellation Warning Banner */}
                         {isCancelled && formattedExpirationDate && !isExpired && (
                             <div className="flex items-start gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/70 p-4 text-amber-900 shadow-2xs">
                                 <AlertCircle size={16} className="text-amber-600 shrink-0 mt-0.5" />
                                 <div>
                                     <h4 className="text-xs font-bold text-amber-950">Subscription Scheduled for Cancellation</h4>
-                                    <p className="mt-0.5 text-xs leading-relaxed text-amber-800 font-medium">
-                                        Your auto-renewal has been cancelled. Your <strong>{currentPlanMeta.name}</strong> benefits will remain <strong>100% active until {formattedExpirationDate}</strong>. Per our strict policy, subscription payments are non-refundable. You can resume auto-renewal anytime before expiration.
-                                    </p>
+                                    <p className="mt-0.5 text-xs leading-relaxed text-amber-800 font-medium">Your auto-renewal has been cancelled. Your <strong>{currentPlanMeta.name}</strong> benefits will remain <strong>100% active until {formattedExpirationDate}</strong>. Per our strict policy, subscription payments are non-refundable. You can resume auto-renewal anytime before expiration.</p>
                                 </div>
                             </div>
                         )}
-
                         <SubscriptionPlans
                             plans={plans}
                             currentPlan={currentPlan}
@@ -534,52 +382,17 @@ export default function Subscription({
                             setBillingCycle={setBillingCycle}
                             annualDiscount={planSettings?.subscription_annual_discount ?? 20}
                         />
-
-                        <BillingActivity
-                            recentTransactions={recentTransactions}
-                        />
+                        <BillingActivity recentTransactions={recentTransactions} />
                     </div>
                 </main>
             </div>
-
-            <SubscriptionComparisonModal
-                isOpen={comparisonModalOpen}
-                onClose={() => setComparisonModalOpen(false)}
-                currentPlan={currentPlan}
-                planSettings={planSettings}
-            />
-
-            <DowngradeModal
-                isOpen={finalDowngradeModalOpen}
-                onClose={closeDowngradeFlow}
-                currentPlan={currentPlan}
-                targetPlan={targetPlan}
-                activeProductsCount={activeProductsCount}
-                limit={limit}
-                linkedStaffCount={linkedStaffCount}
-                confirmDowngrade={confirmDowngrade}
-                onScheduleRenewal={handleScheduleRenewal}
-                daysRemaining={daysRemaining}
-                formattedExpirationDate={formattedExpirationDate}
-                isProcessing={isProcessing}
-            />
-
-            <CancelSubscriptionModal
-                isOpen={cancelModalOpen}
-                onClose={() => setCancelModalOpen(false)}
-                currentPlanName={currentPlanMeta.name}
-                formattedExpirationDate={formattedExpirationDate}
-                daysRemaining={daysRemaining}
-                onConfirm={confirmCancelSubscription}
-                isProcessing={isProcessing}
-            />
+            <SubscriptionComparisonModal isOpen={comparisonModalOpen} onClose={() => setComparisonModalOpen(false)} currentPlan={currentPlan} planSettings={planSettings} />
+            <DowngradeModal isOpen={finalDowngradeModalOpen} onClose={closeDowngradeFlow} currentPlan={currentPlan} targetPlan={targetPlan} activeProductsCount={activeProductsCount} limit={limit} linkedStaffCount={linkedStaffCount} confirmDowngrade={confirmDowngrade} onScheduleRenewal={handleScheduleRenewal} daysRemaining={daysRemaining} formattedExpirationDate={formattedExpirationDate} isProcessing={isProcessing} />
+            <CancelSubscriptionModal isOpen={cancelModalOpen} onClose={() => setCancelModalOpen(false)} currentPlanName={currentPlanMeta.name} formattedExpirationDate={formattedExpirationDate} daysRemaining={daysRemaining} onConfirm={confirmCancelSubscription} isProcessing={isProcessing} />
         </div>
     );
 }
-
 Subscription.layout = (page) => {
-    if (page?.props?.isPaywallMode) {
-        return page;
-    }
+    if (page?.props?.isPaywallMode) { return page; }
     return <SellerWorkspaceLayout active="subscription">{page}</SellerWorkspaceLayout>;
 };

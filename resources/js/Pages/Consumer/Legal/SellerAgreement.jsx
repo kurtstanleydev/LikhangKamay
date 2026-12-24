@@ -1,12 +1,6 @@
 import React from 'react';
 import { Head, Link } from '@inertiajs/react';
-import { 
-    UserCheck, Box, Percent, Truck, Award, 
-    RefreshCw, MessageSquare, Banknote, ShieldAlert, AlertTriangle, 
-    FileText, Edit3, Mail, ArrowLeft, CreditCard, Layers
-} from 'lucide-react';
-
-
+import { UserCheck, Box, Percent, Truck, Award, RefreshCw, MessageSquare, Banknote, ShieldAlert, AlertTriangle, FileText, Edit3, Mail, ArrowLeft, CreditCard, Layers } from 'lucide-react';
 export default function SellerAgreement({ policy = null }) {
     const defaultSections = [
         {
@@ -84,169 +78,76 @@ export default function SellerAgreement({ policy = null }) {
             icon: Edit3,
             content: "LikhangKamay may update this Agreement periodically. We will notify sellers via email at least 14 days before changes take effect. Continued platform use constitutes acceptance of the modified Agreement."
         },
-        {
-            title: "Contact Seller Support",
-            icon: Mail,
-            content: "For questions about this Agreement: Email likhangkamaybusiness@gmail.com | Seller Hotline available in Seller Dashboard | Address: Metro Manila, Philippines"
-        }
+        { title: "Contact Seller Support", icon: Mail, content: "For questions about this Agreement: Email likhangkamaybusiness@gmail.com | Seller Hotline available in Seller Dashboard | Address: Metro Manila, Philippines" }
     ];
-
     const iconPool = [UserCheck, Box, Layers, Percent, CreditCard, Truck, Truck, Award, RefreshCw, MessageSquare, Banknote, ShieldAlert, AlertTriangle, FileText, Edit3, Mail];
-    const sections = Array.isArray(policy?.sections) && policy.sections.length > 0
-        ? policy.sections.map((sec, idx) => ({
-            title: sec.title,
-            content: sec.content,
-            icon: defaultSections[idx]?.icon || iconPool[idx % iconPool.length],
-        }))
-        : defaultSections;
-
+    const sections = Array.isArray(policy?.sections) && policy.sections.length > 0 ? policy.sections.map((sec, idx) => ({ title: sec.title, content: sec.content, icon: defaultSections[idx]?.icon || iconPool[idx % iconPool.length] })) : defaultSections;
     const versionLabel = policy?.version ? `Version ${policy.version}` : 'Version 1.0';
     const updatedLabel = policy?.published_at_formatted || 'September 2026';
     const introText = policy?.intro || 'This agreement governs your status as an artisan partner on LikhangKamay. Please read this carefully to understand your obligations regarding product quality, fulfillment, payouts, and compliance.';
-
     const scrollToSection = (idx) => {
         const element = document.getElementById(`section-${idx}`);
         if (element) {
             element.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
     };
-
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
     const fromSource = params ? params.get('from') : null;
     const isFromRegister = fromSource === 'register';
-
     return (
         <div className="min-h-screen bg-stone-50/50 font-sans text-stone-800 py-12 px-4 sm:px-6 lg:px-8">
             <Head title="Seller Agreement" />
-            
-            <div className="max-w-6xl mx-auto">
-                {/* Back Button */}
-                <div className="mb-8 print:hidden">
-                    <Link 
-                        href={isFromRegister ? '/profile' : '/'} 
-                        className="inline-flex items-center gap-2 text-stone-500 hover:text-stone-900 transition-colors text-sm font-bold"
-                    >
-                        <ArrowLeft size={16} />
-                        {isFromRegister ? 'Back to Setup' : 'Back to Home'}
-                    </Link>
-                </div>
-
+            <div className="max-w-6xl mx-auto"><div className="mb-8 print:hidden"> <Link href={isFromRegister ? '/profile' : '/'} className="inline-flex items-center gap-2 text-stone-500 hover:text-stone-900 transition-colors text-sm font-bold"><ArrowLeft size={16} /> {isFromRegister ? 'Back to Setup' : 'Back to Home'}</Link></div>
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-                    
-                    {/* Sidebar / Left Column */}
                     <aside className="lg:col-span-4 lg:sticky lg:top-8 space-y-6 print:hidden">
-                        <div className="border-b border-stone-200/80 pb-5">
-                            <span className="text-[10px] font-bold tracking-widest text-clay-600 uppercase">Artisan Partner • {versionLabel}</span>
-                            <h1 className="font-serif text-3xl font-bold text-stone-900 mt-1">{policy?.title || 'Seller Agreement'}</h1>
-                            <p className="text-xs text-stone-500 mt-1.5 font-medium">Last updated: {updatedLabel}</p>
-                        </div>
-
-                        {/* 3D Product Showcase Alert (Highly Visible in Sidebar) */}
+                        <div className="border-b border-stone-200/80 pb-5"><span className="text-[10px] font-bold tracking-widest text-clay-600 uppercase">Artisan Partner • {versionLabel}</span> <h1 className="font-serif text-3xl font-bold text-stone-900 mt-1">{policy?.title || 'Seller Agreement'}</h1> <p className="text-xs text-stone-500 mt-1.5 font-medium">Last updated: {updatedLabel}</p></div>
                         <div className="bg-stone-100/50 border border-stone-200/80 rounded-2xl p-5 space-y-3">
-                            <div className="flex items-center gap-2">
-                                <Box size={18} className="text-clay-600 shrink-0" />
-                                <h4 className="text-xs font-bold text-stone-900">3D Model Requirement</h4>
-                            </div>
-                            <p className="text-[11px] text-stone-600 leading-relaxed">
-                                All sellers must upload 3D models (<strong>.glb / .gltf</strong>) using our 3D Manager. Listings remain in Draft until a 3D asset is supplied.
-                            </p>
+                            <div className="flex items-center gap-2"><Box size={18} className="text-clay-600 shrink-0" /> <h4 className="text-xs font-bold text-stone-900">3D Model Requirement</h4></div>
+                            <p className="text-[11px] text-stone-600 leading-relaxed">All sellers must upload 3D models (<strong>.glb / .gltf</strong>) using our 3D Manager. Listings remain in Draft until a 3D asset is supplied.</p>
                         </div>
-
-                        {/* Navigation Table of Contents */}
                         <div className="hidden lg:block">
                             <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-3 px-3">Table of Contents</p>
                             <nav className="space-y-1">
                                 {sections.map((section, idx) => (
-                                    <button 
-                                        key={idx}
-                                        onClick={() => scrollToSection(idx)}
-                                        className="w-full text-left px-3 py-2 text-xs font-bold text-stone-600 hover:text-clay-600 hover:bg-stone-100/50 rounded-xl transition-all flex items-center gap-2.5"
-                                    >
-                                        <span className="w-5 h-5 bg-stone-200/60 text-stone-600 rounded-lg flex items-center justify-center text-[10px]">
-                                            {idx + 1}
-                                        </span>
+                                    <button key={idx} onClick={() => scrollToSection(idx)} className="w-full text-left px-3 py-2 text-xs font-bold text-stone-600 hover:text-clay-600 hover:bg-stone-100/50 rounded-xl transition-all flex items-center gap-2.5">
+                                        <span className="w-5 h-5 bg-stone-200/60 text-stone-600 rounded-lg flex items-center justify-center text-[10px]">{idx + 1}</span>
                                         <span className="truncate">{section.title}</span>
                                     </button>
                                 ))}
                             </nav>
                         </div>
-
-                        {/* Action Card */}
                         <div className="bg-white border border-stone-200/60 p-5 rounded-2xl shadow-sm space-y-4">
                             {isFromRegister ? (
                                 <>
-                                    <div>
-                                        <h4 className="text-xs font-bold text-stone-900">Artisan Registration</h4>
-                                        <p className="text-[11px] text-stone-500 mt-1 leading-relaxed">
-                                            By proceeding, you agree to comply with all rules and standards defined in this partnership agreement.
-                                        </p>
-                                    </div>
-                                    <Link 
-                                        href="/profile"
-                                        className="w-full flex items-center justify-center py-2.5 bg-clay-600 hover:bg-clay-700 text-white rounded-xl font-bold transition text-xs shadow-sm"
-                                    >
-                                        Agree & Register
-                                    </Link>
+                                    <div><h4 className="text-xs font-bold text-stone-900">Artisan Registration</h4> <p className="text-[11px] text-stone-500 mt-1 leading-relaxed">By proceeding, you agree to comply with all rules and standards defined in this partnership agreement.</p></div>
+                                    <Link href="/profile" className="w-full flex items-center justify-center py-2.5 bg-clay-600 hover:bg-clay-700 text-white rounded-xl font-bold transition text-xs shadow-sm">Agree & Register</Link>
                                 </>
                             ) : (
                                 <>
-                                    <div>
-                                        <h4 className="text-xs font-bold text-stone-900">Partner with Us</h4>
-                                        <p className="text-[11px] text-stone-500 mt-1 leading-relaxed">
-                                            Showcase your pottery and grow your artisan business on our platform.
-                                        </p>
-                                    </div>
-                                    <Link 
-                                        href="/artisan/register"
-                                        className="w-full flex items-center justify-center py-2.5 bg-clay-600 hover:bg-clay-700 text-white rounded-xl font-bold transition text-xs shadow-sm"
-                                    >
-                                        Become an Artisan
-                                    </Link>
+                                    <div><h4 className="text-xs font-bold text-stone-900">Partner with Us</h4> <p className="text-[11px] text-stone-500 mt-1 leading-relaxed">Showcase your pottery and grow your artisan business on our platform.</p></div>
+                                    <Link href="/artisan/register" className="w-full flex items-center justify-center py-2.5 bg-clay-600 hover:bg-clay-700 text-white rounded-xl font-bold transition text-xs shadow-sm">Become an Artisan</Link>
                                 </>
                             )}
                         </div>
                     </aside>
-
-                    {/* Main Legal Content Pane */}
                     <main className="lg:col-span-8 bg-white border border-stone-200/60 rounded-3xl p-6 sm:p-8 shadow-sm space-y-8 print:border-none print:shadow-none print:p-0">
-                        {/* Mobile Header */}
-                        <div className="lg:hidden border-b border-stone-200/80 pb-5 mb-6">
-                            <span className="text-[9px] font-bold tracking-widest text-clay-600 uppercase">Artisan Partner • {versionLabel}</span>
-                            <h1 className="font-serif text-2xl font-bold text-stone-900 mt-0.5">{policy?.title || 'Seller Agreement'}</h1>
-                            <p className="text-[10px] text-stone-500 mt-1">Last updated: {updatedLabel}</p>
-                        </div>
-
-                        <p className="text-stone-600 text-sm leading-relaxed pb-4 border-b border-stone-100 whitespace-pre-line">
-                            {introText}
-                        </p>
-
+                        <div className="lg:hidden border-b border-stone-200/80 pb-5 mb-6"><span className="text-[9px] font-bold tracking-widest text-clay-600 uppercase">Artisan Partner • {versionLabel}</span> <h1 className="font-serif text-2xl font-bold text-stone-900 mt-0.5">{policy?.title || 'Seller Agreement'}</h1> <p className="text-[10px] text-stone-500 mt-1">Last updated: {updatedLabel}</p></div>
+                        <p className="text-stone-600 text-sm leading-relaxed pb-4 border-b border-stone-100 whitespace-pre-line">{introText}</p>
                         <div className="space-y-8">
                             {sections.map((section, idx) => {
                                 const SectionIcon = section.icon;
                                 return (
-                                    <section 
-                                        key={idx} 
-                                        id={`section-${idx}`}
-                                        className="scroll-mt-6 border-b border-stone-50 pb-6 last:border-0 last:pb-0"
-                                    >
+                                    <section key={idx} id={`section-${idx}`} className="scroll-mt-6 border-b border-stone-50 pb-6 last:border-0 last:pb-0">
                                         <h2 className="font-serif text-base sm:text-lg font-bold text-stone-900 flex items-center gap-3">
-                                            <span className="w-7 h-7 bg-clay-50 text-clay-700 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 border border-clay-100">
-                                                {idx + 1}
-                                            </span>
-                                            <span className="flex items-center gap-2">
-                                                <SectionIcon size={16} className="text-clay-500 shrink-0" />
-                                                {section.title}
-                                            </span>
+                                            <span className="w-7 h-7 bg-clay-50 text-clay-700 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 border border-clay-100">{idx + 1}</span>
+                                            <span className="flex items-center gap-2"><SectionIcon size={16} className="text-clay-500 shrink-0" /> {section.title}</span>
                                         </h2>
-                                        <p className="text-stone-600 text-sm leading-relaxed mt-3 pl-0 sm:pl-10 whitespace-pre-line">
-                                            {section.content}
-                                        </p>
+                                        <p className="text-stone-600 text-sm leading-relaxed mt-3 pl-0 sm:pl-10 whitespace-pre-line">{section.content}</p>
                                     </section>
                                 );
                             })}
                         </div>
                     </main>
-
                 </div>
             </div>
         </div>

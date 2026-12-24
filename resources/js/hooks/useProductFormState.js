@@ -3,25 +3,7 @@ import { useForm } from "@inertiajs/react";
 import useConstraintValidation from "@/hooks/useConstraintValidation";
 import { compressImage } from "@/utils/imageCompressor";
 import axios from "axios";
-
-export default function useProductFormState({
-    canEditProducts,
-    defaultCategory,
-    categories,
-    subscription,
-    addToast,
-    // Modal controls
-    setLimitModalOpen,
-    setProductModalOpen,
-    setDeductModalOpen,
-    setResubmitModalOpen,
-    // Selected products
-    selectedProduct,
-    setSelectedProduct,
-    selectedResubmitProduct,
-    setSelectedResubmitProduct,
-    setActiveFormTab,
-}) {
+export default function useProductFormState({ canEditProducts, defaultCategory, categories, subscription, addToast, setLimitModalOpen, setProductModalOpen, setDeductModalOpen, setResubmitModalOpen, selectedProduct, setSelectedProduct, selectedResubmitProduct, setSelectedResubmitProduct, setActiveFormTab }) {
     const getInitialProductData = (sku = "", category = defaultCategory) => ({
         id: null,
         sku: sku || "",
@@ -51,108 +33,61 @@ export default function useProductFormState({
         recipes: [],
         track_as_supply: false,
     });
-
-    // Form setup for products
     const productForm = useForm(getInitialProductData("", defaultCategory));
-
-    const deductForm = useForm({
-        quantity: "",
-        reason: "Physical Store Sale",
-    });
-
-    const resubmitForm = useForm({
-        notes: "",
-    });
-
+    const deductForm = useForm({ quantity: "", reason: "Physical Store Sale" });
+    const resubmitForm = useForm({ notes: "" });
     const { data, setData, post, processing, errors, reset, clearErrors } = productForm;
     const [isSubmitting, setIsSubmitting] = useState(false);
     const combinedProcessing = Boolean(processing || isSubmitting);
-
     const shouldValidateSku = !data.id || (selectedProduct && data.sku !== selectedProduct.sku);
-    const skuValidation = useConstraintValidation(
-        'sku_uniqueness', 
-        data.sku, 
-        { product_id: data.id }, 
-        shouldValidateSku
-    );
-
+    const skuValidation = useConstraintValidation('sku_uniqueness', data.sku, { product_id: data.id }, shouldValidateSku);
     const [previews, setPreviews] = useState({ cover: null, gallery: [], model_3d: null });
     const hasThreeDReady = Boolean(data.model_3d || data.model_3d_path || previews.model_3d);
-
     const activationReadiness = useMemo(() => {
         const galleryImageCount = previews.gallery.length;
         const items = [
-            {
-                key: "cover",
-                label: "Cover image",
-                detail: "Required main product photo",
-                complete: Boolean(previews.cover),
-            },
+            { key: "cover", label: "Cover image", detail: "Required main product photo", complete: Boolean(previews.cover) },
             {
                 key: "gallery",
                 label: "Gallery images",
                 detail: `${galleryImageCount}/3-5 selected`,
                 complete: galleryImageCount >= 3 && galleryImageCount <= 5,
             },
-            {
-                key: "model",
-                label: "3D model",
-                detail: hasThreeDReady ? "3D file ready" : "Upload .glb or .gltf",
-                complete: hasThreeDReady,
-            },
-            {
-                key: "cost",
-                label: "Cost price",
-                detail: data.cost_price ? "Cost recorded" : "Missing cost data",
-                complete: Boolean(data.cost_price) && !isNaN(parseFloat(data.cost_price)),
-            },
+            { key: "model", label: "3D model", detail: hasThreeDReady ? "3D file ready" : "Upload .glb or .gltf", complete: hasThreeDReady },
+            { key: "cost", label: "Cost price", detail: data.cost_price ? "Cost recorded" : "Missing cost data", complete: Boolean(data.cost_price) && !isNaN(parseFloat(data.cost_price)) },
         ];
-
-        return {
-            canActivate: items.every((item) => item.complete),
-            items,
-            missingLabels: items.filter((item) => !item.complete).map((item) => item.label.toLowerCase()),
-        };
+        return { canActivate: items.every((item) => item.complete), items, missingLabels: items.filter((item) => !item.complete).map((item) => item.label.toLowerCase()) };
     }, [previews.cover, previews.gallery.length, hasThreeDReady, data.cost_price]);
-
     const revokeBlobUrl = (url) => {
-        if (typeof url === "string" && url.startsWith("blob:")) {
-            URL.revokeObjectURL(url);
-        }
+        if (typeof url === "string" && url.startsWith("blob:")) { URL.revokeObjectURL(url); }
     };
-
     const cleanupPreviews = () => {
         revokeBlobUrl(previews.cover);
         (previews.gallery || []).forEach(revokeBlobUrl);
         revokeBlobUrl(previews.model_3d);
     };
-
     const generateSKU = () =>
         "LK-" +
         Math.floor(Math.random() * 0xffff)
             .toString(16)
             .toUpperCase()
             .padStart(4, "0");
-
     const openAddModal = () => {
         if (!canEditProducts) return;
         cleanupPreviews();
         setSelectedProduct(null);
         reset();
         clearErrors();
-
         setPreviews({ cover: null, gallery: [], model_3d: null });
         setData(getInitialProductData(generateSKU(), defaultCategory));
         setActiveFormTab("Essentials");
         setProductModalOpen(true);
     };
-
     const openEditModal = (product) => {
         if (!canEditProducts) return;
         cleanupPreviews();
         setSelectedProduct(product);
         clearErrors();
-
         setData({
             id: product.id,
             sku: product.sku || "",
@@ -189,20 +124,11 @@ export default function useProductFormState({
             }
             return `/storage/${urlOrPath.replace(/^\/+/, '').replace(/^storage\//, '')}`;
         };
-
         const model3dUrl = product.model_3d_url || (product.model_3d_path ? resolveStorageUrl(product.model_3d_path) : null);
-
-        setPreviews({
-            cover: product.cover_photo_url || product.img || resolveStorageUrl(product.cover_photo_path),
-            gallery: product.gallery_urls && product.gallery_urls.length > 0 
-                ? product.gallery_urls 
-                : (product.gallery_paths ? product.gallery_paths.map(resolveStorageUrl) : []),
-            model_3d: model3dUrl,
-        });
+        setPreviews({ cover: product.cover_photo_url || product.img || resolveStorageUrl(product.cover_photo_path), gallery: product.gallery_urls && product.gallery_urls.length > 0 ? product.gallery_urls : (product.gallery_paths ? product.gallery_paths.map(resolveStorageUrl) : []), model_3d: model3dUrl });
         setActiveFormTab("Essentials");
         setProductModalOpen(true);
     };
-
     const closeProductModal = () => {
         cleanupPreviews();
         setSelectedProduct(null);
@@ -211,7 +137,6 @@ export default function useProductFormState({
         setData(getInitialProductData("", defaultCategory));
         setProductModalOpen(false);
     };
-
     const handleFileChange = async (e, field) => {
         const file = e.target.files[0];
         if (field === "gallery") {
@@ -220,111 +145,61 @@ export default function useProductFormState({
                 files.map((f) => compressImage(f))
             );
             setData("gallery", [...(data.gallery || []), ...compressedFiles]);
-            setPreviews((prev) => ({
-                ...prev,
-                gallery: [...(prev.gallery || []), ...compressedFiles.map((f) => URL.createObjectURL(f))],
-            }));
+            setPreviews((prev) => ({ ...prev, gallery: [...(prev.gallery || []), ...compressedFiles.map((f) => URL.createObjectURL(f))] }));
         } else if (field === "cover_photo") {
             const compressedCover = await compressImage(file);
             setData("cover_photo", compressedCover);
             if (previews.cover) revokeBlobUrl(previews.cover);
-            setPreviews((prev) => ({
-                ...prev,
-                cover: compressedCover ? URL.createObjectURL(compressedCover) : null,
-            }));
+            setPreviews((prev) => ({ ...prev, cover: compressedCover ? URL.createObjectURL(compressedCover) : null }));
         } else if (field === "model_3d") {
             const MAX_MODEL_BYTES = 4 * 1024 * 1024; // 4MB ceiling for serverless multipart payload
             if (file && file.size > MAX_MODEL_BYTES) {
                 e.target.value = "";
-                if (typeof addToast === "function") {
-                    addToast(
-                        "3D model file exceeds 4MB serverless payload limit. Please compress textures or optimize the model.",
-                        "error"
-                    );
-                }
+                if (typeof addToast === "function") { addToast("3D model file exceeds 4MB serverless payload limit. Please compress textures or optimize the model.", "error"); }
                 return;
             }
             if (previews.model_3d) revokeBlobUrl(previews.model_3d);
             setData("model_3d", file);
             setData("model_3d_assets", []);
             setData("model_3d_asset_paths", []);
-            setPreviews((prev) => ({
-                ...prev,
-                model_3d: file ? URL.createObjectURL(file) : null,
-            }));
-        } else {
-            setData(field, file);
-        }
+            setPreviews((prev) => ({ ...prev, model_3d: file ? URL.createObjectURL(file) : null }));
+        } else { setData(field, file); }
     };
-
     const handleRemoveCover = () => {
         if (previews.cover) revokeBlobUrl(previews.cover);
         setData("cover_photo", null);
-        setPreviews((prev) => ({
-            ...prev,
-            cover: null,
-        }));
+        setPreviews((prev) => ({ ...prev, cover: null }));
     };
-
     const handleRemoveModel3D = () => {
         if (previews.model_3d) revokeBlobUrl(previews.model_3d);
-        setData((prev) => ({
-            ...prev,
-            model_3d: null,
-            model_3d_path: null,
-            model_3d_assets: [],
-            model_3d_asset_paths: [],
-        }));
-        setPreviews((prev) => ({
-            ...prev,
-            model_3d: null,
-        }));
+        setData((prev) => ({ ...prev, model_3d: null, model_3d_path: null, model_3d_assets: [], model_3d_asset_paths: [] }));
+        setPreviews((prev) => ({ ...prev, model_3d: null }));
     };
-
     const handleModelAssetFolderChange = (event) => {
         const selectedFiles = Array.from(event.target.files || []);
         const totalSizeBytes = selectedFiles.reduce((acc, file) => acc + (file.size || 0), 0);
         const MAX_FOLDER_BYTES = 4 * 1024 * 1024; // 4MB ceiling for serverless multipart payload
-
         if (totalSizeBytes > MAX_FOLDER_BYTES) {
             event.target.value = "";
-            if (typeof addToast === "function") {
-                addToast(
-                    "Companion 3D asset folder exceeds 4MB serverless payload limit. Please compress textures or optimize assets.",
-                    "error"
-                );
-            }
+            if (typeof addToast === "function") { addToast("Companion 3D asset folder exceeds 4MB serverless payload limit. Please compress textures or optimize assets.", "error"); }
             return;
         }
-
         const mainModelName = data.model_3d?.name || "";
         const normalizedFiles = selectedFiles
             .filter((file) => file.name !== mainModelName)
-            .map((file) => ({
-                file,
-                relativePath: file.webkitRelativePath
-                    ? file.webkitRelativePath.split(/[\\/]/).filter(Boolean).join("/")
-                    : file.name,
-            }))
+            .map((file) => ({ file, relativePath: file.webkitRelativePath ? file.webkitRelativePath.split(/[\\/]/).filter(Boolean).join("/") : file.name }))
             .filter(({ relativePath }) => Boolean(relativePath));
-
         setData("model_3d_assets", normalizedFiles.map(({ file }) => file));
         setData("model_3d_asset_paths", normalizedFiles.map(({ relativePath }) => relativePath));
         event.target.value = "";
     };
-
     const handleRemoveGalleryImage = (indexToRemove) => {
         const retainedCount = (data.retained_gallery || []).length;
         if (indexToRemove < retainedCount) {
             const updatedRetained = [...data.retained_gallery];
             updatedRetained.splice(indexToRemove, 1);
             setData("retained_gallery", updatedRetained);
-        } else {
-            const newFileIndex = indexToRemove - retainedCount;
-            const updatedFiles = [...(data.gallery || [])];
-            updatedFiles.splice(newFileIndex, 1);
-            setData("gallery", updatedFiles);
-        }
+        } else { const newFileIndex = indexToRemove - retainedCount; const updatedFiles = [...(data.gallery || [])]; updatedFiles.splice(newFileIndex, 1); setData("gallery", updatedFiles); }
         setPreviews((prev) => {
             const updatedPreviews = [...prev.gallery];
             revokeBlobUrl(updatedPreviews[indexToRemove]);
@@ -332,121 +207,70 @@ export default function useProductFormState({
             return { ...prev, gallery: updatedPreviews };
         });
     };
-
     useEffect(() => {
         return () => cleanupPreviews();
     }, []);
-
     const submitProduct = async (e, targetStatus = null) => {
-        if (e && typeof e.preventDefault === "function") {
-            e.preventDefault();
-        }
+        if (e && typeof e.preventDefault === "function") { e.preventDefault(); }
         if (!canEditProducts) return;
-
         const effectiveStatus = targetStatus || (data.id ? (data.status || "Active") : (activationReadiness.canActivate ? "Active" : "Draft"));
-
         if (effectiveStatus === "Active" && !activationReadiness.canActivate) {
             setActiveFormTab("Media");
             addToast(`Active listing requires ${activationReadiness.missingLabels.join(", ")}. Save as Draft or upload required media.`, "error");
             return;
         }
-
         const isAddingNewActive = !data.id && effectiveStatus === "Active";
         const isActivatingExisting = data.id && selectedProduct?.status !== "Active" && effectiveStatus === "Active";
-
         if ((isAddingNewActive || isActivatingExisting) && subscription?.activeCount >= subscription?.limit) {
             setLimitModalOpen(true);
             return;
         }
-
         setIsSubmitting(true);
-
-        // 1. Direct-to-Storage upload for 3D model if it's a File
         let model3dKeyOrFile = data.model_3d;
         if (data.model_3d instanceof File) {
             const extension = data.model_3d.name?.split('.').pop()?.toLowerCase();
             if (['glb', 'gltf'].includes(extension)) {
                 try {
                     addToast("Uploading 3D model directly to storage...", "info");
-                    
                     const uploadContentType = extension === 'glb' ? 'model/gltf-binary' : (data.model_3d.type || 'application/octet-stream');
-                    const presignResponse = await axios.post(route('3d.presign'), {
-                        filename: data.model_3d.name,
-                        contentType: uploadContentType
-                    });
+                    const presignResponse = await axios.post(route('3d.presign'), { filename: data.model_3d.name, contentType: uploadContentType });
                     const { url, key, contentType } = presignResponse.data;
-                    
                     await axios.put(url, data.model_3d, {
-                        headers: {
-                            'Content-Type': contentType || uploadContentType
-                        }
+                        headers: { 'Content-Type': contentType || uploadContentType }
                     });
-                    
                     model3dKeyOrFile = key;
                     setData("model_3d", key);
-                } catch (err) {
-                    console.error("Direct 3D upload failed during product listing:", err);
-                    addToast("Failed to upload 3D model. Please try again.", "error");
-                    setIsSubmitting(false);
-                    return;
-                }
+                } catch (err) { console.error("Direct 3D upload failed during product listing:", err); addToast("Failed to upload 3D model. Please try again.", "error"); setIsSubmitting(false); return; }
             }
         }
-
-        // 2. Compress images defensively before form submission
         let compressedCover = data.cover_photo;
-        if (data.cover_photo instanceof File) {
-            compressedCover = await compressImage(data.cover_photo);
-        }
-
+        if (data.cover_photo instanceof File) { compressedCover = await compressImage(data.cover_photo); }
         let compressedGallery = data.gallery;
         if (Array.isArray(data.gallery) && data.gallery.length > 0) {
             compressedGallery = await Promise.all(
                 data.gallery.map((f) => (f instanceof File ? compressImage(f) : f))
             );
         }
-
-        // Calculate total aggregate multipart payload size of all raw File instances being sent via Inertia
         let totalPayloadBytes = 0;
-        if (compressedCover instanceof File) {
-            totalPayloadBytes += compressedCover.size || 0;
-        }
+        if (compressedCover instanceof File) { totalPayloadBytes += compressedCover.size || 0; }
         if (Array.isArray(compressedGallery)) {
             compressedGallery.forEach((f) => {
-                if (f instanceof File) {
-                    totalPayloadBytes += f.size || 0;
-                }
+                if (f instanceof File) { totalPayloadBytes += f.size || 0; }
             });
         }
         if (Array.isArray(data.model_3d_assets)) {
             data.model_3d_assets.forEach((f) => {
-                if (f instanceof File) {
-                    totalPayloadBytes += f.size || 0;
-                }
+                if (f instanceof File) { totalPayloadBytes += f.size || 0; }
             });
         }
-        if (model3dKeyOrFile instanceof File) {
-            totalPayloadBytes += model3dKeyOrFile.size || 0;
-        }
-
+        if (model3dKeyOrFile instanceof File) { totalPayloadBytes += model3dKeyOrFile.size || 0; }
         const MAX_MULTIPART_BYTES = 4 * 1024 * 1024; // 4MB serverless payload limit
         if (totalPayloadBytes > MAX_MULTIPART_BYTES) {
             setIsSubmitting(false);
             addToast("Total upload payload exceeds 4MB serverless limit. Please compress images or companion assets.", "error");
             return;
         }
-
-        // 3. Transform Inertia payload to lightened payload for Vercel 4.5MB limit
-        productForm.transform((currentData) => ({
-            ...currentData,
-            status: effectiveStatus,
-            cover_photo: compressedCover,
-            gallery: compressedGallery,
-            model_3d: model3dKeyOrFile,
-            model_3d_assets: currentData.model_3d_assets || [],
-            model_3d_asset_paths: currentData.model_3d_asset_paths || [],
-        }));
-
+        productForm.transform((currentData) => ({ ...currentData, status: effectiveStatus, cover_photo: compressedCover, gallery: compressedGallery, model_3d: model3dKeyOrFile, model_3d_assets: currentData.model_3d_assets || [], model_3d_asset_paths: currentData.model_3d_asset_paths || [] }));
         const options = {
             onSuccess: () => {
                 setIsSubmitting(false);
@@ -458,32 +282,23 @@ export default function useProductFormState({
                 console.error("Validation Failed:", err);
                 if (err.limit) {
                     setLimitModalOpen(true);
-                } else {
-                    addToast("Failed to save product. Please check the form for errors.", "error");
-                }
+                } else { addToast("Failed to save product. Please check the form for errors.", "error"); }
                 const essentialsKeys = ["sku", "name", "category", "price", "cost_price", "stock", "status", "description"];
                 const detailsKeys = ["clay_type", "glaze_type", "firing_method", "colors", "food_safe", "height", "width", "weight", "lead_time"];
                 const productionKeys = ["production_method", "recipes"];
                 const mediaKeys = ["cover_photo", "gallery", "model_3d"];
-
                 if (essentialsKeys.some((k) => err[k])) setActiveFormTab("Essentials");
                 else if (detailsKeys.some((k) => err[k])) setActiveFormTab("Details");
                 else if (productionKeys.some((k) => err[k] || Object.keys(err).some((ek) => ek.startsWith("recipes.")))) setActiveFormTab("Production");
                 else if (mediaKeys.some((k) => err[k] || Object.keys(err).some((ek) => ek.startsWith("gallery.")))) setActiveFormTab("Media");
             },
-            onFinish: () => {
-                setIsSubmitting(false);
-            },
+            onFinish: () => { setIsSubmitting(false); },
             forceFormData: true,
         };
-
         if (data.id) {
             post(route("products.update", data.id), options);
-        } else {
-            post(route("products.store"), options);
-        }
+        } else { post(route("products.store"), options); }
     };
-
     const handleStatusChange = (nextStatus) => {
         if (nextStatus === "Active") {
             if (!activationReadiness.canActivate) {
@@ -499,26 +314,19 @@ export default function useProductFormState({
         }
         setData("status", nextStatus);
     };
-
     const addRecipeItem = () => {
-        setData("recipes", [
-            ...data.recipes,
-            { supply_id: "", quantity_required: 1 },
-        ]);
+        setData("recipes", [...data.recipes, { supply_id: "", quantity_required: 1 }]);
     };
-
     const removeRecipeItem = (index) => {
         const updated = [...data.recipes];
         updated.splice(index, 1);
         setData("recipes", updated);
     };
-
     const updateRecipeItem = (index, field, value) => {
         const updated = [...data.recipes];
         updated[index][field] = value;
         setData("recipes", updated);
     };
-
     const handleDeduct = (e) => {
         e.preventDefault();
         if (!canEditProducts) return;
@@ -533,7 +341,6 @@ export default function useProductFormState({
             },
         });
     };
-
     const submitResubmission = (e) => {
         e?.preventDefault();
         resubmitForm.post(route("products.resubmit", selectedResubmitProduct.id), {
@@ -544,7 +351,6 @@ export default function useProductFormState({
             },
         });
     };
-
     return {
         productForm,
         deductForm,

@@ -5,34 +5,12 @@ import FulfillmentModal from "@/Components/Seller/Orders/FulfillmentModal";
 import ReplacementModal from "@/Components/Seller/Orders/ReplacementModal";
 import DisputeResponseModal from "@/Components/Seller/Orders/DisputeResponseModal";
 import DispatchOrderModal from "@/Components/Seller/Orders/DispatchOrderModal";
-
-export default function OrderManagerModals({
-    confirmModal,
-    setConfirmModal,
-    canEditOrders,
-    shippingModal,
-    setShippingModal,
-    closeShippingModal,
-    submitShipping,
-    orderToShip,
-    replacementModal,
-    setReplacementModal,
-    submitReplacementApproval,
-    disputeModalState,
-    setDisputeModalState,
-    submitDisputeResponse,
-    dispatchModal,
-    setDispatchModal,
-    isPremium = false,
-}) {
+export default function OrderManagerModals({ confirmModal, setConfirmModal, canEditOrders, shippingModal, setShippingModal, closeShippingModal, submitShipping, orderToShip, replacementModal, setReplacementModal, submitReplacementApproval, disputeModalState, setDisputeModalState, submitDisputeResponse, dispatchModal, setDispatchModal, isPremium = false }) {
     return (
         <>
-            {/* CONFIRMATION MODAL */}
             <Modal show={confirmModal.isOpen} onClose={() => setConfirmModal(c => ({ ...c, isOpen: false }))} maxWidth="sm">
                 <div className="p-6 text-center">
-                    <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 ${confirmModal.isDestructive ? "bg-red-100 text-red-600" : "bg-clay-100 text-clay-600"}`}>
-                        {confirmModal.isDestructive ? <AlertTriangle size={28} /> : <CheckCircle2 size={28} />}
-                    </div>
+                    <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 ${confirmModal.isDestructive ? "bg-red-100 text-red-600" : "bg-clay-100 text-clay-600"}`}>{confirmModal.isDestructive ? <AlertTriangle size={28} /> : <CheckCircle2 size={28} />}</div>
                     <h2 className="text-lg font-bold text-gray-900 mb-2">{confirmModal.title}</h2>
                     <p className="text-sm text-gray-500 mb-6 leading-relaxed">{confirmModal.message}</p>
                     <div className="flex justify-center gap-3">
@@ -44,46 +22,10 @@ export default function OrderManagerModals({
                     </div>
                 </div>
             </Modal>
-
-            {/* FULFILLMENT MODAL */}
-            <FulfillmentModal 
-                isOpen={shippingModal.isOpen} 
-                onClose={closeShippingModal} 
-                shippingModal={shippingModal} 
-                setShippingModal={setShippingModal} 
-                submitShipping={submitShipping} 
-                orderToShip={orderToShip} 
-                canEditOrders={canEditOrders} 
-            />
-
-            {/* REPLACEMENT MODAL */}
-            <ReplacementModal 
-                isOpen={replacementModal.isOpen} 
-                onClose={() => setReplacementModal(c => ({ ...c, isOpen: false }))} 
-                replacementModal={replacementModal} 
-                setReplacementModal={setReplacementModal} 
-                submitReplacementApproval={submitReplacementApproval} 
-                canEditOrders={canEditOrders} 
-            />
-
-            {/* DISPUTE RESPONSE MODAL */}
-            <DisputeResponseModal 
-                isOpen={disputeModalState.isOpen} 
-                onClose={() => setDisputeModalState(prev => ({ ...prev, isOpen: false }))} 
-                disputeModalState={disputeModalState} 
-                setDisputeModalState={setDisputeModalState} 
-                submitDisputeResponse={submitDisputeResponse} 
-                canEditOrders={canEditOrders} 
-            />
-
-            {/* IN-HOUSE & LALAMOVE DISPATCH MODAL */}
-            <DispatchOrderModal
-                isOpen={dispatchModal.isOpen}
-                onClose={() => setDispatchModal({ isOpen: false, order: null })}
-                order={dispatchModal.order}
-                canEditOrders={canEditOrders}
-                isPremium={isPremium}
-            />
+            <FulfillmentModal isOpen={shippingModal.isOpen} onClose={closeShippingModal} shippingModal={shippingModal} setShippingModal={setShippingModal} submitShipping={submitShipping} orderToShip={orderToShip} canEditOrders={canEditOrders} />
+            <ReplacementModal isOpen={replacementModal.isOpen} onClose={() => setReplacementModal(c => ({ ...c, isOpen: false }))} replacementModal={replacementModal} setReplacementModal={setReplacementModal} submitReplacementApproval={submitReplacementApproval} canEditOrders={canEditOrders} />
+            <DisputeResponseModal isOpen={disputeModalState.isOpen} onClose={() => setDisputeModalState(prev => ({ ...prev, isOpen: false }))} disputeModalState={disputeModalState} setDisputeModalState={setDisputeModalState} submitDisputeResponse={submitDisputeResponse} canEditOrders={canEditOrders} />
+            <DispatchOrderModal isOpen={dispatchModal.isOpen} onClose={() => setDispatchModal({ isOpen: false, order: null })} order={dispatchModal.order} canEditOrders={canEditOrders} isPremium={isPremium} />
         </>
     );
 }

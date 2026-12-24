@@ -1,9 +1,7 @@
 import React from 'react';
 import { Download } from 'lucide-react';
-
 export default function ExportButton({ href, onClick, children, icon: Icon = Download, className = '', disabled = false, variant = 'secondary', ...props }) {
     const isPrimary = variant === 'primary';
-    
     const baseClasses = `
         group relative inline-flex items-center justify-center gap-2 overflow-hidden
         rounded-xl border px-4 py-2 text-[11px] font-bold uppercase tracking-widest
@@ -14,7 +12,6 @@ export default function ExportButton({ href, onClick, children, icon: Icon = Dow
         }
         ${className}
     `.trim().replace(/\s+/g, ' ');
-
     const innerContent = (
         <>
             <Icon size={14} strokeWidth={2.5} className={`transition-transform duration-300 group-hover:-translate-y-0.5 ${isPrimary ? 'text-white' : 'group-hover:text-stone-900'}`} />
@@ -22,18 +19,8 @@ export default function ExportButton({ href, onClick, children, icon: Icon = Dow
             <div className={`absolute inset-0 -z-10 transition-opacity duration-300 opacity-0 group-hover:opacity-100 ${isPrimary ? 'bg-gradient-to-br from-white/10 to-transparent' : 'bg-gradient-to-br from-stone-100/50 to-transparent'}`} />
         </>
     );
-
     if (href && !disabled) {
-        return (
-            <a href={href} className={baseClasses} {...props}>
-                {innerContent}
-            </a>
-        );
+        return (<a href={href} className={baseClasses} {...props}>{innerContent}</a>);
     }
-
-    return (
-        <button type="button" onClick={onClick} disabled={disabled} className={baseClasses} {...props}>
-            {innerContent}
-        </button>
-    );
+    return (<button type="button" onClick={onClick} disabled={disabled} className={baseClasses} {...props}>{innerContent}</button>);
 }

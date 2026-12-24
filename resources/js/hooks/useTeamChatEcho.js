@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { router } from '@inertiajs/react';
-
 /**
  * Custom hook to manage Laravel Echo subscription and listeners for Team Chat.
  *
@@ -15,33 +14,15 @@ import { router } from '@inertiajs/react';
  * @param {Function} params.setActiveThreadParent - State setter for thread parent.
  * @param {Object} params.typingTimeoutRef - React ref for managing typing timer.
  */
-export default function useTeamChatEcho({
-    auth,
-    currentChatUser,
-    currentChannel,
-    activeThreadParent,
-    setActiveThreadReplies,
-    setIsCounterpartTyping,
-    setSyncNotice,
-    setActiveThreadParent,
-    typingTimeoutRef,
-}) {
+export default function useTeamChatEcho({ auth, currentChatUser, currentChannel, activeThreadParent, setActiveThreadReplies, setIsCounterpartTyping, setSyncNotice, setActiveThreadParent, typingTimeoutRef }) {
     useEffect(() => {
         if (!auth?.user?.id || !window.Echo) return undefined;
-
         const chatChannelName = `team-chat.${auth?.user?.id}`;
         const chatChannel = window.Echo.private(chatChannelName);
-
         chatChannel.listen('.team.message.sent', (e) => {
-            // Ignore messages belonging to the active channel to let teamChannelInstance handle them
-            if (currentChannel && e.message.team_channel_id && Number(e.message.team_channel_id) === Number(currentChannel.id)) {
-                return;
-            }
-
+            if (currentChannel && e.message.team_channel_id && Number(e.message.team_channel_id) === Number(currentChannel.id)) { return; }
             const senderId = Number(e.message.sender_id);
             const myId = Number(auth?.user?.id);
-
-            // Check if this is a threaded reply
             const parentId = e.message.parent_id ? Number(e.message.parent_id) : null;
             if (parentId) {
                 if (activeThreadParent && Number(activeThreadParent.id) === parentId) {
@@ -63,100 +44,45 @@ export default function useTeamChatEcho({
                         return [...prev, newReply];
                     });
                 }
-
-                // Reload main messages list to sync replies count
-                router.reload({
-                    only: ['activeMessages', 'conversations'],
-                    preserveScroll: true,
-                    preserveState: true,
-                    showProgress: false,
-                    onSuccess: () => setSyncNotice(null)
-                });
+                router.reload({ only: ['activeMessages', 'conversations'], preserveScroll: true, preserveState: true, showProgress: false, onSuccess: () => setSyncNotice(null) });
                 return;
             }
-
             if (senderId === myId) return;
-
-            // Direct message check
             if (currentChatUser && senderId === Number(currentChatUser.id) && !e.message.team_channel_id) {
                 if (window.axios) {
                     window.axios.post(route('team-messages.seen'), { sender_id: currentChatUser.id })
                         .then(() => {
-                            router.reload({ 
-                                only: ['activeMessages', 'conversations', 'currentChatUser'],
-                                preserveScroll: true,
-                                preserveState: true,
-                                showProgress: false,
-                                onSuccess: () => setSyncNotice(null)
-                            });
+                            router.reload({ only: ['activeMessages', 'conversations', 'currentChatUser'], preserveScroll: true, preserveState: true, showProgress: false, onSuccess: () => setSyncNotice(null) });
                         })
                         .catch(() => {
-                            router.reload({ 
-                                only: ['activeMessages', 'conversations', 'currentChatUser'],
-                                preserveScroll: true,
-                                preserveState: true,
-                                showProgress: false,
-                                onSuccess: () => setSyncNotice(null)
-                            });
+                            router.reload({ only: ['activeMessages', 'conversations', 'currentChatUser'], preserveScroll: true, preserveState: true, showProgress: false, onSuccess: () => setSyncNotice(null) });
                         });
                 } else {
-                    router.reload({ 
-                        only: ['activeMessages', 'conversations', 'currentChatUser'],
-                        preserveScroll: true,
-                        preserveState: true,
-                        showProgress: false,
-                        onSuccess: () => setSyncNotice(null)
-                    });
+                    router.reload({ only: ['activeMessages', 'conversations', 'currentChatUser'], preserveScroll: true, preserveState: true, showProgress: false, onSuccess: () => setSyncNotice(null) });
                 }
             } 
-            // Channel message check
             else if (currentChannel && Number(e.message.team_channel_id) === Number(currentChannel.id)) {
                 if (window.axios) {
                     window.axios.post(route('team-messages.channels.seen'), { team_channel_id: currentChannel.id })
                         .then(() => {
-                            router.reload({
-                                only: ['activeMessages', 'conversations', 'currentChannel'],
-                                preserveScroll: true,
-                                preserveState: true,
-                                showProgress: false,
-                                onSuccess: () => setSyncNotice(null)
-                            });
+                            router.reload({ only: ['activeMessages', 'conversations', 'currentChannel'], preserveScroll: true, preserveState: true, showProgress: false, onSuccess: () => setSyncNotice(null) });
                         })
                         .catch(() => {
-                            router.reload({
-                                only: ['activeMessages', 'conversations', 'currentChannel'],
-                                preserveScroll: true,
-                                preserveState: true,
-                                showProgress: false,
-                                onSuccess: () => setSyncNotice(null)
-                            });
+                            router.reload({ only: ['activeMessages', 'conversations', 'currentChannel'], preserveScroll: true, preserveState: true, showProgress: false, onSuccess: () => setSyncNotice(null) });
                         });
                 } else {
-                    router.reload({
-                        only: ['activeMessages', 'conversations', 'currentChannel'],
-                        preserveScroll: true,
-                        preserveState: true,
-                        showProgress: false,
-                        onSuccess: () => setSyncNotice(null)
-                    });
+                    router.reload({ only: ['activeMessages', 'conversations', 'currentChannel'], preserveScroll: true, preserveState: true, showProgress: false, onSuccess: () => setSyncNotice(null) });
                 }
             } else {
                 router.reload({ only: ['conversations'], showProgress: false });
             }
         });
-
         chatChannel.listen('.team.message.seen', (e) => {
             const sender = e.senderId ?? e.sender_id;
             if (currentChatUser && Number(sender) === Number(currentChatUser.id)) {
-                router.reload({ 
-                    only: ['activeMessages'],
-                    preserveScroll: true,
-                    preserveState: true,
-                    showProgress: false
-                });
+                router.reload({ only: ['activeMessages'], preserveScroll: true, preserveState: true, showProgress: false });
             }
         });
-
         chatChannel.listen('.team.user.typing', (e) => {
             const sender = e.senderId ?? e.sender_id;
             if (currentChatUser && Number(sender) === Number(currentChatUser.id)) {
@@ -167,44 +93,31 @@ export default function useTeamChatEcho({
                 }, 4000);
             }
         });
-
         chatChannel.listen('.team.message.reaction.updated', (e) => {
             const messageId = Number(e.messageId);
             const freshReactions = e.reactions;
-
             setActiveThreadParent(prev => {
                 if (prev && Number(prev.id) === messageId) {
                     return { ...prev, reactions: freshReactions };
                 }
                 return prev;
             });
-
             setActiveThreadReplies(prev => prev.map(reply => {
                 if (Number(reply.id) === messageId) {
                     return { ...reply, reactions: freshReactions };
                 }
                 return reply;
             }));
-
-            router.reload({
-                only: ['activeMessages'],
-                preserveScroll: true,
-                preserveState: true,
-                showProgress: false,
-            });
+            router.reload({ only: ['activeMessages'], preserveScroll: true, preserveState: true, showProgress: false });
         });
-
-        // Channel specific listener
         let teamChannelInstance = null;
         let teamChannelName = null;
         if (currentChannel) {
             teamChannelName = `team-channel.${currentChannel.id}`;
             teamChannelInstance = window.Echo.private(teamChannelName);
-            
             teamChannelInstance.listen('.team.message.sent', (e) => {
                 const senderId = Number(e.message.sender_id);
                 const myId = Number(auth?.user?.id);
-
                 const parentId = e.message.parent_id ? Number(e.message.parent_id) : null;
                 if (parentId) {
                     if (activeThreadParent && Number(activeThreadParent.id) === parentId) {
@@ -226,57 +139,27 @@ export default function useTeamChatEcho({
                             return [...prev, newReply];
                         });
                     }
-
-                    router.reload({
-                        only: ['activeMessages', 'conversations', 'currentChannel'],
-                        preserveScroll: true,
-                        preserveState: true,
-                        showProgress: false,
-                        onSuccess: () => setSyncNotice(null)
-                    });
+                    router.reload({ only: ['activeMessages', 'conversations', 'currentChannel'], preserveScroll: true, preserveState: true, showProgress: false, onSuccess: () => setSyncNotice(null) });
                     return;
                 }
-
                 if (senderId === myId) return;
-
                 if (window.axios) {
                     window.axios.post(route('team-messages.channels.seen'), { team_channel_id: currentChannel.id })
                         .then(() => {
-                            router.reload({
-                                only: ['activeMessages', 'conversations', 'currentChannel'],
-                                preserveScroll: true,
-                                preserveState: true,
-                                showProgress: false,
-                                onSuccess: () => setSyncNotice(null)
-                            });
+                            router.reload({ only: ['activeMessages', 'conversations', 'currentChannel'], preserveScroll: true, preserveState: true, showProgress: false, onSuccess: () => setSyncNotice(null) });
                         })
                         .catch(() => {
-                            router.reload({
-                                only: ['activeMessages', 'conversations', 'currentChannel'],
-                                preserveScroll: true,
-                                preserveState: true,
-                                showProgress: false,
-                                onSuccess: () => setSyncNotice(null)
-                            });
+                            router.reload({ only: ['activeMessages', 'conversations', 'currentChannel'], preserveScroll: true, preserveState: true, showProgress: false, onSuccess: () => setSyncNotice(null) });
                         });
                 } else {
-                    router.reload({
-                        only: ['activeMessages', 'conversations', 'currentChannel'],
-                        preserveScroll: true,
-                        preserveState: true,
-                        showProgress: false,
-                        onSuccess: () => setSyncNotice(null)
-                    });
+                    router.reload({ only: ['activeMessages', 'conversations', 'currentChannel'], preserveScroll: true, preserveState: true, showProgress: false, onSuccess: () => setSyncNotice(null) });
                 }
             });
         }
-
         return () => {
             if (window.Echo) {
                 window.Echo.leave(chatChannelName);
-                if (teamChannelName) {
-                    window.Echo.leave(teamChannelName);
-                }
+                if (teamChannelName) { window.Echo.leave(teamChannelName); }
             }
         };
     }, [auth?.user?.id, currentChatUser?.id, currentChannel?.id, activeThreadParent?.id]);

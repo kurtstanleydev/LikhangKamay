@@ -22,23 +22,18 @@
                 </table>
             </a>
         </div>
-
         <!-- Content Body -->
         <div style="padding: 40px 32px;">
             @if(!empty($headline))
                 <h1 style="font-family: Georgia, Times, serif; font-size: 22px; font-weight: normal; color: #2E2520; margin-top: 0; margin-bottom: 20px; text-align: center;">{{ $headline }}</h1>
             @endif
-
             @php
                 // Safely escape HTML first, then parse **text** markdown into styled <strong> tags
                 $formattedBody = preg_replace('/\*\*(.*?)\*\*/s', '<strong style="color: #2E2520; font-weight: 600;">$1</strong>', e($body));
             @endphp
-
             <div style="font-size: 15px; color: #5C524A; line-height: 1.7;">
                 {!! nl2br($formattedBody) !!}
             </div>
-
-            {{-- 1. Contextual Card: Buyer Order Confirmation / Receipt --}}
             @if(isset($order) && ($order instanceof \App\Models\Order) && (!isset($templateSlug) || $templateSlug === 'buyer_order_confirmation'))
             <div style="background-color: #FFFDFB; border: 1px solid #E7E1D8; border-radius: 8px; padding: 24px; margin: 24px 0;">
                 <div style="font-family: Georgia, Times, serif; font-size: 17px; font-weight: bold; color: #2E2520; border-bottom: 1px solid #E7E1D8; padding-bottom: 12px; margin-bottom: 16px;">
@@ -50,7 +45,6 @@
                         • Artisan Shop: <strong>{{ $order->artisan->shop_name ?: $order->artisan->name }}</strong>
                     @endif
                 </p>
-
                 <table style="width: 100%; border-collapse: collapse; border-spacing: 0;">
                     @if($order->items && $order->items->count() > 0)
                         @foreach($order->items as $item)
@@ -75,7 +69,6 @@
                         <td align="right" style="font-size: 16px; font-weight: bold; color: #A2582F; padding-top: 16px;">₱{{ number_format((float)$order->total_amount, 2) }}</td>
                     </tr>
                 </table>
-
                 <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid #E7E1D8; font-size: 13px; color: #5C524A;">
                     <p style="margin: 0 0 6px;"><strong>Delivery Method:</strong> {{ $order->shipping_method ?? 'Standard Delivery' }}</p>
                     <p style="margin: 0 0 6px;"><strong>Payment Method:</strong> {{ $order->payment_method ?? 'Cash on Delivery' }}</p>
@@ -83,8 +76,6 @@
                 </div>
             </div>
             @endif
-
-            {{-- 2. Contextual Card: Online Payment Details --}}
             @if((isset($templateSlug) && $templateSlug === 'payment_receipt') || (isset($paymentId) && isset($order)))
             <div style="background-color: #FFFDFB; border: 1px solid #E7E1D8; border-radius: 8px; padding: 24px; margin: 24px 0;">
                 <div style="font-family: Georgia, Times, serif; font-size: 17px; font-weight: bold; color: #2E2520; border-bottom: 1px solid #E7E1D8; padding-bottom: 12px; margin-bottom: 16px;">
@@ -122,8 +113,6 @@
                 </table>
             </div>
             @endif
-
-            {{-- 3. Contextual Card: Subscription Billing Details --}}
             @if(isset($tierLabel) && isset($amountPaid))
             <div style="background-color: #FFFDFB; border: 1px solid #E7E1D8; border-radius: 8px; padding: 24px; margin: 24px 0;">
                 <div style="font-family: Georgia, Times, serif; font-size: 17px; font-weight: bold; color: #2E2520; border-bottom: 1px solid #E7E1D8; padding-bottom: 12px; margin-bottom: 16px;">
@@ -155,7 +144,6 @@
                         <td align="right" style="padding-top: 16px; font-size: 18px; font-weight: bold; color: #A2582F;">₱{{ number_format((float)$amountPaid, 2) }}</td>
                     </tr>
                 </table>
-
                 @if(!empty($perks))
                 <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid #E7E1D8;">
                     <span style="font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; color: #8C827A; display: block; margin-bottom: 8px;">Active Privileges:</span>
@@ -168,8 +156,6 @@
                 @endif
             </div>
             @endif
-
-            {{-- 4. Contextual Card: Staff Credentials --}}
             @if(isset($staffUser) || !empty($temporaryPassword))
             <div style="background-color: #FFFDFB; border: 1px solid #E7E1D8; border-radius: 8px; padding: 24px; margin: 24px 0;">
                 <div style="font-family: Georgia, Times, serif; font-size: 17px; font-weight: bold; color: #2E2520; border-bottom: 1px solid #E7E1D8; padding-bottom: 12px; margin-bottom: 16px;">
@@ -197,14 +183,11 @@
                     </tr>
                     @endif
                 </table>
-
                 <div style="margin-top: 16px; padding: 12px; background-color: #FEF3C7; border: 1px solid #FDE68A; border-radius: 6px; font-size: 12px; color: #92400E; line-height: 1.5;">
                     <strong>Security Notice:</strong> For your security, please change your password immediately upon your first sign in.
                 </div>
             </div>
             @endif
-
-            {{-- 5. Contextual Card: Artisan Application Next Steps --}}
             @if(isset($templateSlug) && $templateSlug === 'artisan_application_received')
             <div style="background-color: #FFFDFB; border: 1px solid #E7E1D8; border-radius: 8px; padding: 24px; margin: 24px 0;">
                 <div style="font-family: Georgia, Times, serif; font-size: 16px; font-weight: bold; color: #A2582F; margin-bottom: 12px;">What Happens Next?</div>
@@ -215,7 +198,6 @@
                 </ol>
             </div>
             @endif
-
             @if(!empty($buttonLabel) && !empty($buttonUrl))
                 <div style="text-align: center; margin: 32px 0 24px;">
                     <a href="{{ $buttonUrl }}" style="display: inline-block; background-color: #C2783F; color: #ffffff !important; padding: 14px 28px; border-radius: 8px; font-size: 14px; font-weight: 600; text-decoration: none; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
@@ -224,7 +206,6 @@
                 </div>
             @endif
         </div>
-
         <!-- Footer -->
         <div style="background-color: #F7F4F0; border-top: 1px solid #E7E1D8; padding: 28px; text-align: center; font-size: 12px; color: #8C827A; line-height: 1.5;">
             <p style="margin: 0 0 8px; font-size: 12px; color: #8C827A;">Supporting Filipino artisans and handcrafted goods.</p>

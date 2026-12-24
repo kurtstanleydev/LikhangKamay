@@ -26,13 +26,10 @@
             <p style="margin-top: 0; margin-bottom: 16px; font-size: 15px; color: #5C524A; line-height: 1.6;">
                 You requested to reset your password. Click the button below to create a new password.
             </p>
-
             <a href="{{ $url }}" style="display: inline-block; background-color: #C2783F; color: #ffffff !important; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 28px; border-radius: 8px; margin: 24px 0; text-align: center;">Reset Password</a>
-
             <div style="background-color: #F7F4F0; border-left: 3px solid #C2783F; padding: 16px; margin: 24px 0; border-radius: 0 8px 8px 0; font-size: 13px; color: #7C6D62; text-align: left; line-height: 1.5;">
                 This link will expire in <strong>60 minutes</strong>. If you did not request a password reset, you can safely ignore this email.
             </div>
-
             <p style="font-size: 12px; color: #8C827A; margin-top: 24px; line-height: 1.4; word-break: break-all;">
                 If the button above does not work, copy and paste this link into your browser:<br>
                 <a href="{{ $url }}" style="color: #C2783F; text-decoration: underline;">{{ $url }}</a>

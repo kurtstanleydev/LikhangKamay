@@ -1,22 +1,17 @@
 import '../css/app.css';
 import './bootstrap';
 import { ToastProvider } from '@/Components/ToastContext';
-
 import { createInertiaApp, router } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
 import ErrorBoundary from '@/Components/ErrorBoundary';
 import { scrollToFirstError } from '@/lib/formHelpers';
-
 import NetworkStatusBanner from '@/Components/Common/NetworkStatusBanner';
-
 // Global listener to automatically smooth-scroll to first invalid input on validation failures
 router.on('error', (event) => {
     const errors = event?.detail?.errors || event?.errors || null;
     scrollToFirstError(errors);
 });
-
-// Auto-recovery from expired CSRF tokens (419) and graceful rate limit warning (429)
 router.on('invalid', (event) => {
     const status = event?.detail?.response?.status;
     if (status === 419) {
@@ -35,16 +30,11 @@ router.on('invalid', (event) => {
         );
     }
 });
-
-// Auto-recover from Vite deployment skew (stale dynamic chunk 404s after new Vercel deployments)
 if (typeof window !== 'undefined') {
     const VITE_RELOAD_KEY = 'vite_preload_reloaded';
-
     window.addEventListener('vite:preloadError', (event) => {
         event.preventDefault();
-        if (typeof navigator !== 'undefined' && !navigator.onLine) {
-            return;
-        }
+        if (typeof navigator !== 'undefined' && !navigator.onLine) { return; }
         try {
             const hasReloaded = sessionStorage.getItem(VITE_RELOAD_KEY);
             if (!hasReloaded) {
@@ -52,22 +42,15 @@ if (typeof window !== 'undefined') {
                 window.location.reload();
                 return;
             }
-        } catch {
-            // Ignore sessionStorage access errors in restricted contexts
-        }
+        } catch { /* noop */ }
         console.error('Dynamic chunk failed to load after reload retry:', event?.payload || event);
     });
-
     router.on('success', () => {
         try {
             sessionStorage.removeItem(VITE_RELOAD_KEY);
-        } catch {
-            // Ignore storage access errors in restricted iframe/incognito modes
-        }
+        } catch { /* noop */ }
     });
 }
-
-// Mobile background wake-up session refresh
 if (typeof document !== 'undefined') {
     let lastActiveTime = Date.now();
     document.addEventListener('visibilitychange', () => {
@@ -75,9 +58,7 @@ if (typeof document !== 'undefined') {
             if (typeof sessionStorage !== 'undefined') {
                 try {
                     sessionStorage.removeItem('vite_preload_reloaded');
-                } catch {
-                    // Ignore storage access errors
-                }
+                } catch { /* noop */ }
             }
             const idleMinutes = (Date.now() - lastActiveTime) / 60000;
             if (idleMinutes > 20) {
@@ -86,28 +67,19 @@ if (typeof document !== 'undefined') {
                 }
             }
             lastActiveTime = Date.now();
-        } else {
-            lastActiveTime = Date.now();
-        }
+        } else { lastActiveTime = Date.now(); }
     });
 }
-
 const appName = import.meta.env.VITE_APP_NAME || 'LikhangKamay';
-
-// Defer Sentry SDK & Replay loading until after initial paint so 265KB+ telemetry never blocks FCP/TTI
 const initSentryDeferred = () => {
     const dsn = import.meta.env.VITE_SENTRY_DSN_PUBLIC;
     if (!dsn) return;
-
     const loadSentry = () => {
         import('@sentry/react')
             .then((Sentry) => {
                 Sentry.init({
                     dsn,
-                    integrations: [
-                        Sentry.browserTracingIntegration(),
-                        Sentry.replayIntegration(),
-                    ],
+                    integrations: [Sentry.browserTracingIntegration(), Sentry.replayIntegration()],
                     ignoreErrors: [
                         "Cannot read properties of undefined (reading 'startTime')",
                         "Cannot read properties of undefined (reading 'M_ID')",
@@ -121,24 +93,16 @@ const initSentryDeferred = () => {
             })
             .catch(() => {});
     };
-
     if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
         window.requestIdleCallback(loadSentry, { timeout: 2500 });
-    } else if (typeof window !== 'undefined') {
-        window.setTimeout(loadSentry, 1500);
-    }
+    } else if (typeof window !== 'undefined') { window.setTimeout(loadSentry, 1500); }
 };
-
-// Suppress unhandled rejections from injected browser extension scripts (e.g. 200.js wallet probes)
 if (typeof window !== 'undefined') {
     window.addEventListener('unhandledrejection', (event) => {
         const msg = event?.reason?.message || '';
-        if (typeof msg === 'string' && msg.includes('M_ID')) {
-            event.preventDefault();
-        }
+        if (typeof msg === 'string' && msg.includes('M_ID')) { event.preventDefault(); }
     });
 }
-
 createInertiaApp({
     title: (title) => {
         if (!title) return appName;
@@ -147,38 +111,22 @@ createInertiaApp({
     resolve: (name) =>
         resolvePageComponent(
             `./Pages/${name}.jsx`,
-            import.meta.glob('./Pages/**/*.jsx'),
+            import.meta.glob(['./Pages/**/*.jsx', '!./Pages/**/Partials/**']),
         ),
     setup({ el, App, props }) {
         const root = createRoot(el);
-
-        // Clear deployment skew reload guard once root mounts so subsequent chunk failures can recover
         if (typeof sessionStorage !== 'undefined') {
             try {
                 sessionStorage.removeItem('vite_preload_reloaded');
-            } catch {
-                // Ignore storage access errors in restricted iframe/incognito modes
-            }
+            } catch { /* noop */ }
         }
-
         root.render(
-            <ErrorBoundary>
-                <ToastProvider>
-                    <NetworkStatusBanner />
-                    <App {...props} />
-                </ToastProvider>
-            </ErrorBoundary>
+            <ErrorBoundary><ToastProvider><NetworkStatusBanner /> <App {...props} /></ToastProvider></ErrorBoundary>
         );
-
         initSentryDeferred();
     },
-    progress: {
-        color: '#a65638',
-        showSpinner: false,
-    },
+    progress: { color: '#a65638', showSpinner: false },
 });
-
-// Register Lightweight Static Shell Service Worker in production
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator && (import.meta.env.PROD || (typeof process !== 'undefined' && process?.env?.NODE_ENV === 'production'))) {
     const registerSW = () => {
         navigator.serviceWorker
@@ -188,14 +136,9 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator && (import.met
                     registration.update().catch(() => {});
                 }, 60 * 60 * 1000);
             })
-            .catch((err) => {
-                console.debug('[SW] Service worker registration skipped:', err);
-            });
+            .catch((err) => { console.debug('[SW] Service worker registration skipped:', err); });
     };
-
     if (document.readyState === 'complete') {
         registerSW();
-    } else {
-        window.addEventListener('load', registerSW);
-    }
+    } else { window.addEventListener('load', registerSW); }
 }

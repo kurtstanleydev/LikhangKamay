@@ -26,17 +26,14 @@
             <div style="text-align: center;">
                 <span style="display: inline-block; background-color: #F7F4F0; border: 1px solid #E7E1D8; color: #A2582F; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; margin: 12px 0 24px;">In Transit</span>
             </div>
-
             <p style="margin-top: 0; margin-bottom: 16px; font-size: 15px; color: #5C524A; line-height: 1.6;">Hello {{ $order->customer_name }},</p>
             <p style="margin-top: 0; margin-bottom: 16px; font-size: 15px; color: #5C524A; line-height: 1.6;">Exciting news! Your order has been <strong>shipped</strong> and is on its way to you.</p>
-
             <div style="background-color: #FFFDFB; border: 1px solid #E7E1D8; border-radius: 8px; padding: 24px; margin: 24px 0;">
                 <div style="font-family: Georgia, Times, serif; font-size: 18px; font-weight: bold; color: #2E2520; margin-bottom: 8px;">Order #{{ $order->order_number }}</div>
                 <p style="color: #8C827A; font-size: 13px; margin: 0;">
                     Shipped: {{ now()->format('F d, Y • h:i A') }}
                 </p>
             </div>
-
             @if($order->tracking_number)
             <div style="background-color: #F7F4F0; border: 1px solid #E7E1D8; border-radius: 8px; padding: 18px; margin: 24px 0; text-align: center;">
                 <div style="font-size: 12px; color: #8C827A; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">Tracking Number</div>
@@ -44,19 +41,16 @@
                 <p style="margin: 6px 0 0 0; font-size: 12px; color: #8C827A; line-height: 1.4;">Use this to track your delivery with the courier</p>
             </div>
             @endif
-
             <div style="margin-top: 24px; border-top: 1px solid #E7E1D8; padding-top: 20px;">
                 <div style="font-family: Georgia, Times, serif; font-size: 15px; font-weight: bold; color: #2E2520; margin-bottom: 8px;">Shipping To</div>
                 <p style="font-size: 14px; color: #5C524A; margin-bottom: 0; line-height: 1.5;">{{ $order->shipping_address }}</p>
             </div>
-
             <h3 style="font-family: Georgia, Times, serif; font-size: 16px; margin-top: 28px; margin-bottom: 12px; color: #2E2520;">What's Next?</h3>
             <ul style="margin: 0; padding-left: 20px; color: #5C524A; font-size: 14px; line-height: 1.6;">
                 <li style="margin-bottom: 8px;">Keep an eye out for your delivery</li>
                 <li style="margin-bottom: 8px;">Once you receive it, click "<strong>Order Received</strong>" on your orders page</li>
                 <li>You have <strong>1 day</strong> after receiving to request a return if needed</li>
             </ul>
-
             <div style="text-align: center; margin-top: 24px;">
                 <a href="{{ url('/my-orders') }}" style="display: inline-block; background-color: #C2783F; color: #ffffff !important; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 28px; border-radius: 8px; text-align: center;">Track My Order</a>
             </div>

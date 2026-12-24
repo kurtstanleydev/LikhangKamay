@@ -12,15 +12,12 @@
         $totalPaid = (float) ($order->total_amount ?? ($netMerchandise + $convenienceFee + $shippingFee));
         $shippingAddressType = $order->shipping_address_type ? ucfirst(str_replace('_', ' ', $order->shipping_address_type)) : 'Standard';
         $docTitle = $isB2B ? "B2B Purchase Order & Wholesale Sales Invoice - {$order->order_number}" : "Sales Invoice - {$order->order_number}";
-
         if (!empty($order->vat_type)) {
             $isVatRegistered = ($order->vat_type === 'vat_inclusive');
         } else {
             $isVatRegistered = (bool) ($order->artisan?->is_vat_registered ?? false);
         }
-
         $vatRate = (float) ($order->vat_rate ?? 12.00);
-
         if ($netMerchandise <= 0) {
             $vatableSales = 0.00;
             $vatAmount = 0.00;
@@ -55,20 +52,17 @@
         .info-block { background: #fafaf9; border: 1px solid #e7e5e4; border-radius: 8px; padding: 10px; }
         .info-block h4 { font-size: 9px; color: #a8a29e; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
         .info-block p { font-size: 12px; font-weight: 700; color: #1c1917; }
-        
         .parties-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
         .address-card { padding: 14px; background: #fafaf9; border: 1px solid #e7e5e4; border-radius: 10px; font-size: 12px; }
         .address-card h3 { font-size: 10px; font-weight: 800; color: #78716c; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
         .party-name { font-size: 13px; font-weight: 800; color: #1c1917; margin-bottom: 2px; }
         .address-type { display: inline-block; margin-bottom: 6px; padding: 2px 8px; border-radius: 6px; background: #f5f5f4; border: 1px solid #e7e5e4; color: #44403c; font-size: 10px; font-weight: 800; text-transform: uppercase; }
-        
         .items-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 12px; }
         .items-table th { background: #fafaf9; padding: 10px 12px; text-align: left; font-size: 9px; font-weight: 800; color: #78716c; text-transform: uppercase; border-bottom: 1px solid #e7e5e4; }
         .items-table td { padding: 10px 12px; border-bottom: 1px dashed #e7e5e4; color: #292524; font-weight: 500; }
         .items-table .qty { text-align: center; }
         .items-table .unit { text-align: center; font-weight: 600; color: #57534e; }
         .items-table .price { text-align: right; font-weight: 700; }
-        
         .finance-grid { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
         .tax-card { flex: 1; padding: 12px 14px; background: #fafaf9; border: 1px solid #e7e5e4; border-radius: 8px; font-size: 11px; }
         .tax-card h4 { font-size: 9px; font-weight: 800; color: #78716c; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; border-bottom: 1px solid #e7e5e4; padding-bottom: 4px; }
@@ -79,9 +73,7 @@
         .totals { width: 340px; font-size: 12px; }
         .totals-row { display: flex; justify-content: space-between; padding: 5px 0; color: #57534e; }
         .totals-row.total { font-size: 15px; font-weight: 900; color: #844d2d; border-top: 2px solid #e7d8c9; padding-top: 8px; margin-top: 6px; }
-        
         .footer { text-align: center; margin-top: 30px; padding-top: 14px; border-top: 1px solid #e7e5e4; font-size: 10px; color: #a8a29e; font-weight: 500; }
-        
         @media print {
             body { padding: 15px; max-width: 100%; }
             .no-print { display: none !important; }
@@ -107,7 +99,6 @@
             Tip: In your print window, select <strong>"Save as PDF"</strong> to save a digital copy to your device.
         </p>
     </div>
-
     <div class="header">
         <div class="logo">LikhangKamay</div>
         <div class="receipt-title">
@@ -120,7 +111,6 @@
             <div class="b2b-badge">Artisan Material Procurement</div>
         @endif
     </div>
-
     <div class="info-grid">
         <div class="info-block">
             <h4>{{ $isB2B ? 'PO / Reference No.' : 'Order Number' }}</h4>
@@ -139,7 +129,6 @@
             <p>{{ $order->status }}</p>
         </div>
     </div>
-
     @if($isB2B)
         <div class="parties-grid">
             <div class="address-card">
@@ -154,7 +143,6 @@
                 @endif
                 <p style="margin-top: 4px; color: #57534e;">Destination: {{ $order->shipping_address }}</p>
             </div>
-
             <div class="address-card">
                 <h3>Supplier Studio (Artisan Workshop)</h3>
                 <p class="party-name">{{ $order->artisan?->tax_business_name ?: ($order->artisan?->shop_name ?: ($order->artisan?->name ?: 'Peer Artisan Studio')) }}</p>
@@ -180,7 +168,6 @@
                 @endif
                 <p style="margin-top: 4px; color: #57534e;">{{ $order->shipping_address }}</p>
             </div>
-
             <div class="address-card">
                 <h3>Artisan Workshop & Creator</h3>
                 <p class="party-name">{{ $order->artisan?->tax_business_name ?: ($order->artisan?->shop_name ?: ($order->artisan?->name ?: 'Artisan Studio')) }}</p>
@@ -192,7 +179,6 @@
             </div>
         </div>
     @endif
-
     <table class="items-table">
         <thead>
             <tr>
@@ -229,7 +215,6 @@
             @endforeach
         </tbody>
     </table>
-
     <div class="finance-grid">
         <div class="tax-card">
             <h4>BIR Sales Invoice &amp; Tax Matrix</h4>
@@ -265,7 +250,6 @@
                 @endif
             </table>
         </div>
-
         <div class="totals">
             <div class="totals-row">
                 <span>{{ $isB2B ? 'Materials Subtotal' : 'Items Subtotal' }}</span>
@@ -293,7 +277,6 @@
             </div>
         </div>
     </div>
-
     <div class="footer">
         @if($isB2B)
             <p>Official B2B Purchase Order & Commercial Wholesale Sales Invoice · Verified Peer Artisan Studio Sourcing on LikhangKamay.</p>

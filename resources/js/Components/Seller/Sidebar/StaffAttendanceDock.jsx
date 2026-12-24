@@ -1,80 +1,51 @@
 import React, { useState, useEffect, memo, Suspense, lazy } from 'react';
 import { Clock3, ChevronRight, PauseCircle, PlayCircle, ShieldCheck } from 'lucide-react';
 import StaffLogoutModal from '@/Components/StaffLogoutModal';
-
 const StaffClockInModal = lazy(() => import('@/Components/Staff/Dashboard/StaffClockInModal'));
-
 const formatElapsedTimer = (startedAt, currentTimestamp) => {
     if (!startedAt) return null;
     const startedAtMs = new Date(startedAt).getTime();
     if (Number.isNaN(startedAtMs)) return null;
-
     const rawSeconds = Math.max(0, Math.floor((currentTimestamp - startedAtMs) / 1000));
-    // Guard against runaway counters on abandoned sessions (cap at standard 16h shift limit)
     const totalSeconds = Math.min(rawSeconds, 16 * 3600);
     const hours = Math.floor(totalSeconds / 3600);
     const minutes = Math.floor((totalSeconds % 3600) / 60);
     const seconds = totalSeconds % 60;
-
     const pad = (num) => String(num).padStart(2, '0');
     if (hours > 0) return `${hours}:${pad(minutes)}:${pad(seconds)}`;
     return `${minutes}:${pad(seconds)}`;
 };
-
 const formatWorkedDayTimer = (baseSeconds, activeSessionStartedAt, hasOpenSession, currentTimestamp) => {
     const safeBaseSeconds = Math.max(0, Number(baseSeconds || 0));
     if (!hasOpenSession || !activeSessionStartedAt) return formatElapsedTimer(null, currentTimestamp);
-
     const activeSessionStartedAtMs = new Date(activeSessionStartedAt).getTime();
     if (Number.isNaN(activeSessionStartedAtMs)) return null;
-
     return formatElapsedTimer(activeSessionStartedAt, currentTimestamp);
 };
-
 function StaffAttendanceDock({ attendance, isCollapsed = false, onMouseEnter, onMouseLeave }) {
     const [isClockInModalOpen, setIsClockInModalOpen] = useState(false);
     const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
-
     const [serverOffsetMs, setServerOffsetMs] = useState(() => {
         if (!attendance?.server_timestamp) return 0;
         return (attendance.server_timestamp * 1000) - Date.now();
     });
-
     useEffect(() => {
-        if (attendance?.server_timestamp) {
-            setServerOffsetMs((attendance.server_timestamp * 1000) - Date.now());
-        }
+        if (attendance?.server_timestamp) { setServerOffsetMs((attendance.server_timestamp * 1000) - Date.now()); }
     }, [attendance?.server_timestamp]);
-
     const [timerNow, setTimerNow] = useState(() => Date.now() + serverOffsetMs);
-
     const hasOpenSession = !!attendance?.has_open_session;
     const isPaused = attendance?.current_state === 'paused';
-
     useEffect(() => {
         const interval = window.setInterval(() => setTimerNow(Date.now() + serverOffsetMs), 1000);
         return () => window.clearInterval(interval);
     }, [serverOffsetMs]);
-
-    const activeDurationLabel = formatWorkedDayTimer(
-        attendance?.today_worked_seconds_base,
-        attendance?.active_session_started_at,
-        hasOpenSession,
-        timerNow,
-    );
-
-    const breakDurationLabel = isPaused && attendance?.break_started_at
-        ? formatElapsedTimer(attendance.break_started_at, timerNow)
-        : null;
-
+    const activeDurationLabel = formatWorkedDayTimer(attendance?.today_worked_seconds_base, attendance?.active_session_started_at, hasOpenSession, timerNow);
+    const breakDurationLabel = isPaused && attendance?.break_started_at ? formatElapsedTimer(attendance.break_started_at, timerNow) : null;
     const handleClick = () => {
         if (!hasOpenSession && !isPaused) {
             setIsClockInModalOpen(true);
-        } else {
-            setIsLogoutModalOpen(true);
-        }
+        } else { setIsLogoutModalOpen(true); }
     };
-
     return (
         <>
             <button
@@ -82,11 +53,7 @@ function StaffAttendanceDock({ attendance, isCollapsed = false, onMouseEnter, on
                 onClick={handleClick}
                 onMouseEnter={(e) => {
                     if (isCollapsed) {
-                        const text = hasOpenSession
-                            ? `Shift Active (${activeDurationLabel || ''})`
-                            : isPaused
-                                ? `On Break (${breakDurationLabel || ''})`
-                                : 'Clock In Shift';
+                        const text = hasOpenSession ? `Shift Active (${activeDurationLabel || ''})` : isPaused ? `On Break (${breakDurationLabel || ''})` : 'Clock In Shift';
                         onMouseEnter?.(e, text);
                     }
                 }}
@@ -104,7 +71,6 @@ function StaffAttendanceDock({ attendance, isCollapsed = false, onMouseEnter, on
                 } active:scale-95`}
             >
                 <div className="flex min-w-0 flex-1 items-center gap-2">
-                    {/* Live Indicator Icon */}
                     <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
                         isPaused
                             ? 'bg-amber-100 text-amber-700'
@@ -113,54 +79,23 @@ function StaffAttendanceDock({ attendance, isCollapsed = false, onMouseEnter, on
                                 : 'bg-clay-100 text-clay-700'
                     }`}>
                         {(hasOpenSession || isPaused) ? (
-                            <span className="relative flex h-2 w-2">
-                                <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isPaused ? 'bg-amber-400' : 'bg-emerald-400'}`}></span>
-                                <span className={`relative inline-flex rounded-full h-2 w-2 ${isPaused ? 'bg-amber-500' : 'bg-emerald-500'}`}></span>
-                            </span>
+                            <span className="relative flex h-2 w-2"><span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isPaused ? 'bg-amber-400' : 'bg-emerald-400'}`}></span> <span className={`relative inline-flex rounded-full h-2 w-2 ${isPaused ? 'bg-amber-500' : 'bg-emerald-500'}`}></span></span>
                         ) : (
                             <Clock3 size={14} strokeWidth={2.4} />
                         )}
                     </div>
-
-                    {/* Text & Timer Label */}
                     <div className={`min-w-0 text-left transition-all duration-300 overflow-hidden ${
                         isCollapsed ? 'max-w-0 opacity-0' : 'max-w-[120px] opacity-100'
                     }`}>
-                        <p className="text-[11px] font-extrabold leading-none truncate">
-                            {isPaused ? 'On Break' : hasOpenSession ? 'Shift Active' : 'Clock In'}
-                        </p>
-                        {(hasOpenSession || isPaused) && (
-                            <p className="text-[10px] font-mono font-bold text-stone-500 mt-0.5 leading-none">
-                                {isPaused ? (breakDurationLabel || '0:00') : (activeDurationLabel || '0:00')}
-                            </p>
-                        )}
+                        <p className="text-[11px] font-extrabold leading-none truncate">{isPaused ? 'On Break' : hasOpenSession ? 'Shift Active' : 'Clock In'}</p>
+                        {(hasOpenSession || isPaused) && (<p className="text-[10px] font-mono font-bold text-stone-500 mt-0.5 leading-none">{isPaused ? (breakDurationLabel || '0:00') : (activeDurationLabel || '0:00')}</p>)}
                     </div>
                 </div>
-
-                {/* Right Arrow Icon */}
-                {!isCollapsed && (
-                    <ChevronRight size={14} className="text-stone-400 group-hover:text-stone-700 shrink-0 transition-transform group-hover:translate-x-0.5" />
-                )}
+                {!isCollapsed && (<ChevronRight size={14} className="text-stone-400 group-hover:text-stone-700 shrink-0 transition-transform group-hover:translate-x-0.5" />)}
             </button>
-
-            {/* Clock In Biometric Modal */}
-            {isClockInModalOpen && (
-                <Suspense fallback={null}>
-                    <StaffClockInModal
-                        isOpen={isClockInModalOpen}
-                        onClose={() => setIsClockInModalOpen(false)}
-                    />
-                </Suspense>
-            )}
-
-            {/* Shift Session Manager Control Modal */}
-            <StaffLogoutModal
-                open={isLogoutModalOpen}
-                attendance={attendance}
-                onClose={() => setIsLogoutModalOpen(false)}
-            />
+            {isClockInModalOpen && (<Suspense fallback={null}><StaffClockInModal isOpen={isClockInModalOpen} onClose={() => setIsClockInModalOpen(false)} /></Suspense>)}
+            <StaffLogoutModal open={isLogoutModalOpen} attendance={attendance} onClose={() => setIsLogoutModalOpen(false)} />
         </>
     );
 }
-
 export default memo(StaffAttendanceDock);

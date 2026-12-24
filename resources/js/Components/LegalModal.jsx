@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, ChevronDown, ChevronUp, FileText, Shield, Store, Lock, Box, Check, AlertTriangle, ArrowRight, ArrowDown, RotateCcw } from 'lucide-react';
 import Modal from '@/Components/Modal';
-
 const CONTENT_KEY_MAP = {
     terms: 'terms',
     terms_of_service: 'terms',
@@ -21,7 +20,6 @@ const CONTENT_KEY_MAP = {
     return_refund_policy: 'returns',
     'return-refund-policy': 'returns',
 };
-
 const DB_POLICY_KEY_MAP = {
     terms: 'terms_of_service',
     terms_of_service: 'terms_of_service',
@@ -41,7 +39,6 @@ const DB_POLICY_KEY_MAP = {
     return_refund_policy: 'return_refund_policy',
     'return-refund-policy': 'return_refund_policy',
 };
-
 export default function LegalModal({ isOpen, onClose, onAccept, onBack, type = 'terms', step = null, totalSteps = null, hasNextStep = null, policies = null }) {
     const [expandedSections, setExpandedSections] = useState({});
     const [hasReachedBottom, setHasReachedBottom] = useState(false);
@@ -49,10 +46,8 @@ export default function LegalModal({ isOpen, onClose, onAccept, onBack, type = '
     const [remotePolicy, setRemotePolicy] = useState(null);
     const autoAdvanceTimerRef = useRef(null);
     const contentRef = useRef(null);
-
     const hasNext = hasNextStep !== null ? hasNextStep : (step ? step < totalSteps : false);
     const nextLabel = type === 'terms' ? 'Next: Privacy Policy' : (type === 'seller' ? 'Next: Seller Privacy' : (type === 'privacy' ? 'Next: Terms of Service' : 'Next'));
-
     const clearAutoAdvanceTimer = () => {
         if (autoAdvanceTimerRef.current) {
             clearTimeout(autoAdvanceTimerRef.current);
@@ -60,45 +55,29 @@ export default function LegalModal({ isOpen, onClose, onAccept, onBack, type = '
         }
         setIsAutoAdvancing(false);
     };
-
     const isSectionExpanded = (index) => expandedSections[index] !== false;
-
     const toggleSection = (index) => {
-        setExpandedSections((prev) => ({
-            ...prev,
-            [index]: prev[index] !== false ? false : true,
-        }));
+        setExpandedSections((prev) => ({ ...prev, [index]: prev[index] !== false ? false : true }));
     };
-
     const handleCloseModal = () => {
         clearAutoAdvanceTimer();
         setHasReachedBottom(false);
         setExpandedSections({});
         onClose?.({ accepted: false });
     };
-
     const handleAccept = () => {
         clearAutoAdvanceTimer();
-        if (!hasReachedBottom) {
-            return;
-        }
-
+        if (!hasReachedBottom) { return; }
         const shouldClose = onAccept ? onAccept() : true;
-
         if (shouldClose !== false) {
             onClose?.({ accepted: true });
         }
     };
-
     const handleContentScroll = (event) => {
         const container = event.currentTarget;
         const reachedBottom = container.scrollTop + container.clientHeight >= container.scrollHeight - 24;
-
         if (reachedBottom) {
-            if (!hasReachedBottom) {
-                setHasReachedBottom(true);
-            }
-
+            if (!hasReachedBottom) { setHasReachedBottom(true); }
             if (hasNext && !autoAdvanceTimerRef.current) {
                 setIsAutoAdvancing(true);
                 autoAdvanceTimerRef.current = setTimeout(() => {
@@ -107,12 +86,8 @@ export default function LegalModal({ isOpen, onClose, onAccept, onBack, type = '
                     handleAccept();
                 }, 700);
             }
-        } else if (isAutoAdvancing) {
-            clearAutoAdvanceTimer();
-        }
+        } else if (isAutoAdvancing) { clearAutoAdvanceTimer(); }
     };
-
-    // Content configurations - All using clay color scheme for consistency
     const content = {
         terms: {
             title: "Terms of Service",
@@ -195,38 +170,25 @@ export default function LegalModal({ isOpen, onClose, onAccept, onBack, type = '
             ]
         }
     };
-
     useEffect(() => {
-        if (!isOpen) {
-            return undefined;
-        }
-
+        if (!isOpen) { return undefined; }
         const policyKey = DB_POLICY_KEY_MAP[type] || type;
-        if (policies?.[policyKey] || policies?.[type]) {
-            return undefined;
-        }
-
+        if (policies?.[policyKey] || policies?.[type]) { return undefined; }
         let isMounted = true;
         fetch(`/api/policies/${type}`)
             .then((res) => (res.ok ? res.json() : null))
             .then((payload) => {
-                if (isMounted && payload?.policy) {
-                    setRemotePolicy(payload.policy);
-                }
+                if (isMounted && payload?.policy) { setRemotePolicy(payload.policy); }
             })
             .catch(() => {
-                // Silently fallback to static baseDoc
             });
-
         return () => {
             isMounted = false;
             setRemotePolicy(null);
         };
     }, [isOpen, type, policies]);
-
     const contentKey = CONTENT_KEY_MAP[type] || 'terms';
     const dbPolicyKey = DB_POLICY_KEY_MAP[type] || type;
-
     const baseDoc = content[contentKey] || content.terms;
     const dynamicPolicy = policies?.[dbPolicyKey] || policies?.[contentKey] || policies?.[type] || remotePolicy || null;
     const doc = {
@@ -234,110 +196,48 @@ export default function LegalModal({ isOpen, onClose, onAccept, onBack, type = '
         title: dynamicPolicy?.title || baseDoc.title,
         version: dynamicPolicy?.version || '1.0',
         updatedLabel: dynamicPolicy?.published_at_formatted || 'September 2026',
-        sections: Array.isArray(dynamicPolicy?.sections) && dynamicPolicy.sections.length > 0
-            ? dynamicPolicy.sections
-            : baseDoc.sections,
+        sections: Array.isArray(dynamicPolicy?.sections) && dynamicPolicy.sections.length > 0 ? dynamicPolicy.sections : baseDoc.sections,
     };
-
     useEffect(() => {
-        if (!isOpen) {
-            return undefined;
-        }
-
+        if (!isOpen) { return undefined; }
         let nestedFrame = null;
         const frame = window.requestAnimationFrame(() => {
             nestedFrame = window.requestAnimationFrame(() => {
                 const container = contentRef.current;
-
-                if (!container) {
-                    return;
-                }
-
-                // Ensure scroll position is reset after DOM is fully updated
+                if (!container) { return; }
                 container.scrollTop = 0;
-
                 const isScrollable = container.scrollHeight > container.clientHeight + 4;
                 setHasReachedBottom(!isScrollable);
             });
         });
-
         return () => {
             if (autoAdvanceTimerRef.current) {
                 clearTimeout(autoAdvanceTimerRef.current);
                 autoAdvanceTimerRef.current = null;
             }
             window.cancelAnimationFrame(frame);
-            if (nestedFrame) {
-                window.cancelAnimationFrame(nestedFrame);
-            }
+            if (nestedFrame) { window.cancelAnimationFrame(nestedFrame); }
         };
     }, [isOpen, type, doc.sections]);
-
     return (
         <Modal show={isOpen} onClose={handleCloseModal} maxWidth="2xl">
-            {/* Modal Content */}
             <div className="bg-white h-[82vh] max-h-[82vh] flex flex-col overflow-hidden rounded-2xl">
-                {/* Header - Consistent earthy styling */}
                 <div className="bg-[#FAF7F2] px-6 py-4 border-b border-stone-200/60 flex justify-between items-center flex-shrink-0">
                     <div className="flex items-center gap-3">
                         {step && totalSteps ? (
-                            <span className={`text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-full ${step === totalSteps ? 'bg-sage-100 text-sage-800' : 'bg-clay-100 text-clay-800'}`}>
-                                Step {step} of {totalSteps}
-                            </span>
+                            <span className={`text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-full ${step === totalSteps ? 'bg-sage-100 text-sage-800' : 'bg-clay-100 text-clay-800'}`}>Step {step} of {totalSteps}</span>
                         ) : null}
-                        {step === 2 && onBack && (
-                            <button
-                                type="button"
-                                onClick={onBack}
-                                className="text-xs text-clay-700 hover:text-clay-800 font-semibold underline transition-colors"
-                            >
-                                ← Previous
-                            </button>
-                        )}
-                        <div>
-                            <h3 className="text-lg font-serif font-bold text-stone-900">{doc.title}</h3>
-                            <p className="text-stone-500 text-xs mt-0.5 font-medium">Version {doc.version} • Last updated: {doc.updatedLabel}</p>
-                        </div>
+                        {step === 2 && onBack && (<button type="button" onClick={onBack} className="text-xs text-clay-700 hover:text-clay-800 font-semibold underline transition-colors">← Previous</button>)}
+                        <div><h3 className="text-lg font-serif font-bold text-stone-900">{doc.title}</h3> <p className="text-stone-500 text-xs mt-0.5 font-medium">Version {doc.version} • Last updated: {doc.updatedLabel}</p></div>
                     </div>
-                    <button 
-                        onClick={handleCloseModal}
-                        className="text-stone-400 hover:text-stone-600 transition p-1 rounded-md touch-manipulation focus:outline-none focus:ring-1 focus:ring-clay-500"
-                        aria-label="Close modal"
-                    >
-                        <X size={20} />
-                    </button>
+                    <button onClick={handleCloseModal} className="text-stone-400 hover:text-stone-600 transition p-1 rounded-md touch-manipulation focus:outline-none focus:ring-1 focus:ring-clay-500" aria-label="Close modal"><X size={20} /></button>
                 </div>
-
-                {/* DPA Notice for privacy policies */}
-                {doc.dpaNotice && (
-                    <div className="px-5 pt-4 flex-shrink-0">
-                        <div className="bg-clay-50 border border-clay-200 rounded-lg p-3 flex items-start gap-2">
-                            <Lock size={16} className="text-clay-700 mt-0.5 flex-shrink-0" />
-                            <p className="text-clay-700 text-xs">
-                                Compliant with the <strong>Data Privacy Act of 2012 (RA 10173)</strong>.
-                            </p>
-                        </div>
-                    </div>
-                )}
-
-                {/* Content */}
-                <div 
-                    ref={contentRef}
-                    onScroll={handleContentScroll}
-                    className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3"
-                    style={{ scrollbarWidth: 'thin', scrollbarColor: '#d1d5db transparent' }}
-                >
+                {doc.dpaNotice && (<div className="px-5 pt-4 flex-shrink-0"><div className="bg-clay-50 border border-clay-200 rounded-lg p-3 flex items-start gap-2"><Lock size={16} className="text-clay-700 mt-0.5 flex-shrink-0" /> <p className="text-clay-700 text-xs">Compliant with the <strong>Data Privacy Act of 2012 (RA 10173)</strong>.</p></div></div>)}
+                <div ref={contentRef} onScroll={handleContentScroll} className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3" style={{ scrollbarWidth: 'thin', scrollbarColor: '#d1d5db transparent' }}>
                     {doc.sections.map((section, idx) => (
                         <div key={idx} className="border border-gray-200 rounded-xl overflow-hidden hover:border-clay-300 transition">
-                            <button
-                                onClick={() => toggleSection(idx)}
-                                className="w-full flex items-center justify-between p-3 text-left hover:bg-gray-50 transition touch-manipulation"
-                                aria-expanded={isSectionExpanded(idx)}
-                            >
-                                <span className="flex items-center gap-2">
-                                    <span className="w-6 h-6 bg-clay-100 text-clay-700 rounded-lg flex items-center justify-center text-xs font-bold">
-                                        {idx + 1}
-                                    </span>
+                            <button onClick={() => toggleSection(idx)} className="w-full flex items-center justify-between p-3 text-left hover:bg-gray-50 transition touch-manipulation" aria-expanded={isSectionExpanded(idx)}>
+                                <span className="flex items-center gap-2"><span className="w-6 h-6 bg-clay-100 text-clay-700 rounded-lg flex items-center justify-center text-xs font-bold"> {idx + 1}</span>
                                     <span className="font-medium text-gray-800 text-sm">{section.title}</span>
                                 </span>
                                 {isSectionExpanded(idx) ? (
@@ -346,88 +246,40 @@ export default function LegalModal({ isOpen, onClose, onAccept, onBack, type = '
                                     <ChevronDown size={18} className="text-gray-400" />
                                 )}
                             </button>
-                            {isSectionExpanded(idx) && (
-                                <div className="px-3 pb-3 text-gray-600 text-xs leading-relaxed border-t border-gray-100 bg-gray-50/50">
-                                    <p className="pt-3 whitespace-pre-line">{section.content}</p>
-                                </div>
-                            )}
+                            {isSectionExpanded(idx) && (<div className="px-3 pb-3 text-gray-600 text-xs leading-relaxed border-t border-gray-100 bg-gray-50/50"><p className="pt-3 whitespace-pre-line">{section.content}</p></div>)}
                         </div>
                     ))}
-
-                    {/* 3D Requirement for Seller Agreement */}
                     {doc.has3DRequirement && (
-                        <div className="bg-gradient-to-br from-clay-50 to-amber-50 border-2 border-clay-400 rounded-xl p-4 relative overflow-hidden">
-                            <div className="absolute top-0 right-0 bg-clay-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-bl-lg">
-                                MANDATORY
-                            </div>
-                            <div className="flex items-start gap-3">
-                                <div className="p-2 bg-clay-600 rounded-lg">
-                                    <Box size={20} className="text-white" />
-                                </div>
+                        <div className="bg-gradient-to-br from-clay-50 to-amber-50 border-2 border-clay-400 rounded-xl p-4 relative overflow-hidden"><div className="absolute top-0 right-0 bg-clay-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-bl-lg"> MANDATORY</div>
+                            <div className="flex items-start gap-3"><div className="p-2 bg-clay-600 rounded-lg"> <Box size={20} className="text-white" /></div>
                                 <div>
                                     <h4 className="font-bold text-clay-800 text-sm mb-1.5">3D Product Showcase Requirement</h4>
-                                    <p className="text-clay-700 text-xs mb-2">
-                                        All sellers must upload <strong>3D models (.glb/.gltf)</strong> of products using our 3D Manager.
-                                    </p>
+                                    <p className="text-clay-700 text-xs mb-2">All sellers must upload <strong>3D models (.glb/.gltf)</strong> of products using our 3D Manager.</p>
                                     <ul className="text-clay-700 text-xs space-y-1">
-                                        <li className="flex items-start gap-1.5">
-                                            <Check size={12} className="mt-0.5 flex-shrink-0" />
-                                            Products stay in Draft until a .glb or .gltf model is uploaded
-                                        </li>
-                                        <li className="flex items-start gap-1.5">
-                                            <AlertTriangle size={12} className="mt-0.5 flex-shrink-0" />
-                                            Active listings require a 3D model in 3D Manager
-                                        </li>
-                                        <li className="flex items-start gap-1.5">
-                                            <Check size={12} className="mt-0.5 flex-shrink-0" />
-                                            Free training & scanning tutorials available
-                                        </li>
+                                        <li className="flex items-start gap-1.5"><Check size={12} className="mt-0.5 flex-shrink-0" /> Products stay in Draft until a .glb or .gltf model is uploaded</li>
+                                        <li className="flex items-start gap-1.5"><AlertTriangle size={12} className="mt-0.5 flex-shrink-0" /> Active listings require a 3D model in 3D Manager</li>
+                                        <li className="flex items-start gap-1.5"><Check size={12} className="mt-0.5 flex-shrink-0" /> Free training & scanning tutorials available</li>
                                     </ul>
                                 </div>
                             </div>
                         </div>
                     )}
                 </div>
-
-                {/* Footer */}
                 <div className="px-6 py-4 bg-[#FCFBF9] border-t border-stone-200/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 flex-shrink-0">
                     <div className="text-xs font-medium">
                         {isAutoAdvancing ? (
-                            <span className="flex items-center gap-1.5 text-clay-700 font-semibold animate-pulse">
-                                <Check size={14} className="text-emerald-600" />
-                                <span>{type === 'terms' ? 'Continuing to Privacy Policy...' : (type === 'seller' ? 'Continuing to Seller Privacy...' : 'Continuing...')}</span>
-                            </span>
+                            <span className="flex items-center gap-1.5 text-clay-700 font-semibold animate-pulse"><Check size={14} className="text-emerald-600" /> <span>{type === 'terms' ? 'Continuing to Privacy Policy...' : (type === 'seller' ? 'Continuing to Seller Privacy...' : 'Continuing...')}</span></span>
                         ) : !hasReachedBottom ? (
-                            <span className="flex items-center gap-1.5 text-stone-500">
-                                <ArrowDown size={14} className="text-clay-600 animate-bounce" />
-                                <span>Scroll to the bottom of this document before continuing.</span>
-                            </span>
+                            <span className="flex items-center gap-1.5 text-stone-500"><ArrowDown size={14} className="text-clay-600 animate-bounce" /> <span>Scroll to the bottom of this document before continuing.</span></span>
                         ) : hasNext ? (
-                            <span className="flex items-center gap-1.5 text-emerald-700 font-medium">
-                                <Check size={14} className="text-emerald-600" />
-                                <span>Document completed. Click next or scroll to continue</span>
-                            </span>
+                            <span className="flex items-center gap-1.5 text-emerald-700 font-medium"><Check size={14} className="text-emerald-600" /> <span>Document completed. Click next or scroll to continue</span></span>
                         ) : (
-                            <span className="flex items-center gap-1.5 text-emerald-700 font-medium">
-                                <Check size={14} className="text-emerald-600" />
-                                <span>End of document reached</span>
-                            </span>
+                            <span className="flex items-center gap-1.5 text-emerald-700 font-medium"><Check size={14} className="text-emerald-600" /> <span>End of document reached</span></span>
                         )}
                     </div>
                     <div className="flex items-center justify-end gap-3">
-                        <button
-                            type="button"
-                            onClick={handleCloseModal}
-                            className="px-4 py-2 bg-white border border-stone-300 rounded-lg text-stone-700 font-medium hover:bg-stone-50 transition text-sm touch-manipulation"
-                        >
-                            Close
-                        </button>
-                        <button
-                            type="button"
-                            onClick={handleAccept}
-                            disabled={!hasReachedBottom}
-                            className="px-4 py-2 bg-clay-600 hover:bg-clay-700 text-white rounded-lg font-bold transition text-sm disabled:cursor-not-allowed disabled:bg-stone-300 disabled:text-stone-500 disabled:shadow-none shadow-sm flex items-center gap-1.5"
-                        >
+                        <button type="button" onClick={handleCloseModal} className="px-4 py-2 bg-white border border-stone-300 rounded-lg text-stone-700 font-medium hover:bg-stone-50 transition text-sm touch-manipulation">Close</button>
+                        <button type="button" onClick={handleAccept} disabled={!hasReachedBottom} className="px-4 py-2 bg-clay-600 hover:bg-clay-700 text-white rounded-lg font-bold transition text-sm disabled:cursor-not-allowed disabled:bg-stone-300 disabled:text-stone-500 disabled:shadow-none shadow-sm flex items-center gap-1.5">
                             <span>{hasNext ? nextLabel : 'I Understand & Agree'}</span>
                             {hasNext && <ArrowRight size={16} />}
                         </button>

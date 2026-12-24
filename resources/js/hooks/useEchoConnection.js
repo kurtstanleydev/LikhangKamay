@@ -1,39 +1,26 @@
 import { useState, useEffect } from 'react';
-
-/**
- * useEchoConnection hook
- * Monitors the connection state of the Laravel Echo (Pusher/Reverb) client.
- * Returns true if connected, false otherwise.
- */
 export default function useEchoConnection() {
-    const [isConnected, setIsConnected] = useState(() => {
-        if (typeof window === 'undefined' || !window.Echo || !window.Echo.connector || !window.Echo.connector.pusher) {
-            return false;
-        }
-        return window.Echo.connector.pusher.connection.state === 'connected';
-    });
-
+    const [isConnected, setIsConnected] = useState(
+        () => typeof window !== 'undefined' && window.Echo?.connector?.pusher?.connection?.state === 'connected'
+    );
     useEffect(() => {
-        if (typeof window === 'undefined' || !window.Echo || !window.Echo.connector || !window.Echo.connector.pusher) {
-            setIsConnected(false);
-            return undefined;
-        }
-
-        const pusher = window.Echo.connector.pusher;
-
-        const handleStateChange = (states) => {
-            setIsConnected(states.current === 'connected');
+        if (typeof window === 'undefined') return undefined;
+        let active = true;
+        let pusher = null;
+        const onChange = (states) => active && setIsConnected(states.current === 'connected');
+        const bind = () => {
+            pusher = window.Echo?.connector?.pusher || null;
+            if (!pusher || !active) return;
+            pusher.connection.bind('state_change', onChange);
+            setIsConnected(pusher.connection.state === 'connected');
         };
-
-        pusher.connection.bind('state_change', handleStateChange);
-
-        // Sync connection state on mount
-        setIsConnected(pusher.connection.state === 'connected');
-
+        if (window.Echo) {
+            bind();
+        } else if (typeof window.ensureEcho === 'function') { window.ensureEcho().then(bind); }
         return () => {
-            pusher.connection.unbind('state_change', handleStateChange);
+            active = false;
+            pusher?.connection?.unbind('state_change', onChange);
         };
     }, []);
-
     return isConnected;
 }

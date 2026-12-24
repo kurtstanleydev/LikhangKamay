@@ -1,9 +1,6 @@
 import React from 'react';
-
 export default function PrintReportHeatmap({ salesHeatmap = [] }) {
-    // Guard clause: ensure salesHeatmap is a valid array
     const heatmapList = Array.isArray(salesHeatmap) ? salesHeatmap : [];
-
     return (
         <div className="w-full bg-white p-4 rounded-xl border border-stone-200 flex flex-col justify-between print-card">
             <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center mb-3">
@@ -19,7 +16,6 @@ export default function PrintReportHeatmap({ salesHeatmap = [] }) {
                     <span>Peak</span>
                 </div>
             </div>
-
             <div className="flex-1 overflow-x-auto pb-2">
                 <div className="min-w-[500px]">
                     <div className="grid grid-cols-8 gap-1 performance-heatmap-row">
@@ -38,13 +34,7 @@ export default function PrintReportHeatmap({ salesHeatmap = [] }) {
                                                 count < 2 ? 'bg-clay-100' :
                                                 count < 5 ? 'bg-clay-300' : 'bg-clay-600 shadow-sm';
                                 return (
-                                    <div 
-                                        key={hour} 
-                                        className={`h-7 rounded-md ${opacity} transition-all hover:scale-105 cursor-help flex items-center justify-center`}
-                                        title={`${count} orders at ${hour}:00 on ${day}`}
-                                    >
-                                        {count > 0 && <span className={`text-[9px] font-bold ${count > 4 ? 'text-white' : 'text-clay-800'}`}>{count}</span>}
-                                    </div>
+                                    <div key={hour} className={`h-7 rounded-md ${opacity} transition-all hover:scale-105 cursor-help flex items-center justify-center`} title={`${count} orders at ${hour}:00 on ${day}`}>{count > 0 && <span className={`text-[9px] font-bold ${count > 4 ? 'text-white' : 'text-clay-800'}`}>{count}</span>}</div>
                                 );
                             })}
                         </div>

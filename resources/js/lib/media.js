@@ -1,39 +1,34 @@
 const SUPABASE_PUBLIC_MEDIA_RE = /^https?:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/likhangkamay-media\/(.+)$/i;
-
-function shouldUseSameOriginMediaProxy() {
-    if (typeof window === 'undefined' || !window.location?.hostname) {
-        return false;
-    }
-
-    const host = window.location.hostname.toLowerCase();
-    return host !== 'localhost'
-        && host !== '127.0.0.1'
-        && host !== '[::1]'
-        && !host.endsWith('.test')
-        && !host.endsWith('.local');
+const LOCAL_DEV_STORAGE_RE = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]|[a-z0-9-]+\.(?:test|local))(?::\d+)?(\/(?:storage|media|models|images|demo)\/.+)$/i;
+function isLocalDevHost(hostname) {
+    const host = (hostname || '').toLowerCase();
+    return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.test') || host.endsWith('.local');
 }
-
+function shouldUseSameOriginMediaProxy() {
+    if (typeof window === 'undefined' || !window.location?.hostname) { return false; }
+    return !isLocalDevHost(window.location.hostname);
+}
 /**
  * Rewrite direct Supabase public bucket URLs to the same-origin Vercel edge proxy (/media/*)
  * on deployed environments so ISP blocks against *.supabase.co never break images or 3D models.
+ * Also normalizes cross-host local dev storage URLs (e.g. likhangkamay.test -> same-origin /storage/*)
+ * so WebGL/GLTFLoader XHR fetches never fail CORS when served from 127.0.0.1:8000 or localhost.
  *
  * @param {string} url
  * @param {boolean} [forceProxy]
  * @returns {string}
  */
 export function rewriteProxiedStorageUrl(url, forceProxy = shouldUseSameOriginMediaProxy()) {
-    if (!url || typeof url !== 'string' || !forceProxy) {
-        return url;
+    if (!url || typeof url !== 'string') { return url; }
+    if (typeof window !== 'undefined' && isLocalDevHost(window.location?.hostname)) {
+        const localMatch = url.match(LOCAL_DEV_STORAGE_RE);
+        if (localMatch?.[1]) { return localMatch[1]; }
     }
-
+    if (!forceProxy) { return url; }
     const match = url.match(SUPABASE_PUBLIC_MEDIA_RE);
-    if (!match || !match[1]) {
-        return url;
-    }
-
+    if (!match || !match[1]) { return url; }
     return `/media/${match[1].replace(/^\/+/, '')}`;
 }
-
 /**
  * Resolve any media asset path (image, 3D GLB/GLTF, document) into a browser-accessible URL.
  *
@@ -42,28 +37,15 @@ export function rewriteProxiedStorageUrl(url, forceProxy = shouldUseSameOriginMe
  * @returns {string|null}
  */
 export function resolveMediaUrl(path, fallback = null) {
-    if (!path || typeof path !== 'string' || path.trim() === '') {
-        return fallback;
-    }
-
+    if (!path || typeof path !== 'string' || path.trim() === '') { return fallback; }
     const trimmed = path.trim();
-
-    // Already a complete external URL or browser memory blob/data URL
     if (
         trimmed.startsWith('http://') ||
         trimmed.startsWith('https://') ||
         trimmed.startsWith('data:') ||
         trimmed.startsWith('blob:')
-    ) {
-        return rewriteProxiedStorageUrl(trimmed);
-    }
-
-    // Already an absolute path on web root (/images/..., /storage/..., /media/..., etc.)
-    if (trimmed.startsWith('/')) {
-        return trimmed;
-    }
-
-    // Static public directory paths without leading slash
+    ) { return rewriteProxiedStorageUrl(trimmed); }
+    if (trimmed.startsWith('/')) { return trimmed; }
     if (
         trimmed.startsWith('images/') ||
         trimmed.startsWith('models/') ||
@@ -73,16 +55,11 @@ export function resolveMediaUrl(path, fallback = null) {
     ) {
         return `/${trimmed}`;
     }
-
-    // Storage path missing leading slash
     if (trimmed.startsWith('storage/')) {
         return `/${trimmed}`;
     }
-
-    // Relative storage file upload (e.g. 'products/abc.jpg' -> '/storage/products/abc.jpg')
     return `/storage/${trimmed}`;
 }
-
 /**
  * Resolve any image path into a fully qualified, browser-accessible URL.
  * Safely handles:
@@ -97,6 +74,4 @@ export function resolveMediaUrl(path, fallback = null) {
  * @param {string} fallback
  * @returns {string}
  */
-export function resolveImageUrl(path, fallback = '/images/placeholder.svg') {
-    return resolveMediaUrl(path, fallback);
-}
+export function resolveImageUrl(path, fallback = '/images/placeholder.svg') { return resolveMediaUrl(path, fallback); }

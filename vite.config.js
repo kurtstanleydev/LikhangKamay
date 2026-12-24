@@ -59,9 +59,6 @@ export default defineConfig({
                     ) {
                         return 'vendor-recharts';
                     }
-                    if (normalizedId.includes('node_modules/framer-motion')) {
-                        return 'vendor-framer-motion';
-                    }
                     if (normalizedId.includes('node_modules/lucide-react')) {
                         return 'vendor-lucide';
                     }
@@ -94,9 +91,6 @@ export default defineConfig({
                     }
                     if (normalizedId.includes('node_modules/laravel-echo') || normalizedId.includes('node_modules/pusher-js')) {
                         return 'vendor-echo';
-                    }
-                    if (normalizedId.includes('node_modules/emoji-picker-react')) {
-                        return 'vendor-emoji';
                     }
                 },
             },

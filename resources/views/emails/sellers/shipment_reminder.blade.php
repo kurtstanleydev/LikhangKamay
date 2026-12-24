@@ -30,7 +30,6 @@
             <p style="margin-top: 0; margin-bottom: 24px; font-size: 15px; color: #5C524A; text-align: left; line-height: 1.6;">
                 Please ship this order as soon as possible to avoid auto-cancellation and to provide the best service to your customer.
             </p>
-
             <a href="{{ $url ?? route('orders.index') }}" style="display: inline-block; background-color: #C2783F; color: #ffffff !important; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 28px; border-radius: 8px; margin: 12px 0; text-align: center;">Manage Orders</a>
         </div>
         <div style="background-color: #F7F4F0; border-top: 1px solid #E7E1D8; padding: 28px; text-align: center; font-size: 12px; color: #8C827A; line-height: 1.5;">

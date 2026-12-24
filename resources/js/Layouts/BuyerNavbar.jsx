@@ -15,45 +15,27 @@ import BuyerCartDropdown from '@/Components/Buyer/BuyerCartDropdown';
 import BuyerSearchSuggestions from '@/Components/Buyer/BuyerSearchSuggestions';
 import BuyerMobileSearchSheet from '@/Components/Buyer/BuyerMobileSearchSheet';
 import ScrollToTop from '@/Components/ScrollToTop';
-
 export default function BuyerNavbar({ hideMobileDock = false }) {
-    // Enable Real-time synchronization
     useRealtime();
     const { canPrefetch } = useNetworkStatus();
-
     const { auth, cartCount, sellerSidebar, unreadMessageCount, platform } = usePage().props;
     const user = auth?.user;
-
     useEffect(() => {
-        if (user?.id) {
-            syncSignalsWithServer(user.id);
-        }
+        if (user?.id) { syncSignalsWithServer(user.id); }
     }, [user?.id]);
-
     const rawBuyerName = user?.name?.trim()
         || [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim();
-    const buyerDisplayName = rawBuyerName
-        ? rawBuyerName.split(/\s+/).slice(0, 2).join(' ')
-        : 'Account';
+    const buyerDisplayName = rawBuyerName ? rawBuyerName.split(/\s+/).slice(0, 2).join(' ') : 'Account';
     const showBuyerChat = !!user && !auth?.isStaff && user.role !== 'super_admin';
     const isSupplier = user?.role === 'supplier';
-    const sellerWorkspaceHref = isSupplier
-        ? (user?.artisan_status === 'approved' ? route('supplier.dashboard') : route('supplier.pending'))
-        : (sellerSidebar?.canAccessWorkspace && sellerSidebar?.defaultRouteName
-            ? route(sellerSidebar.defaultRouteName)
-            : null);
-    const workspaceLabel = isSupplier
-        ? 'Supplier Portal'
-        : (sellerSidebar?.actorType === 'staff' ? 'Staff Hub' : 'Seller Dashboard');
-
+    const sellerWorkspaceHref = isSupplier ? (user?.artisan_status === 'approved' ? route('supplier.dashboard') : route('supplier.pending')) : (sellerSidebar?.canAccessWorkspace && sellerSidebar?.defaultRouteName ? route(sellerSidebar.defaultRouteName) : null);
+    const workspaceLabel = isSupplier ? 'Supplier Portal' : (sellerSidebar?.actorType === 'staff' ? 'Staff Hub' : 'Seller Dashboard');
     const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
     const [term, setTerm] = useState(params.get('search') || '');
-
     useEffect(() => {
         const currentSearch = new URLSearchParams(window.location.search).get('search') || '';
         setTerm(currentSearch);
     }, [usePage().url]);
-
     const handleSearch = (e, explicitTerm) => {
         if (e) e.preventDefault();
         setShowSuggestions(false);
@@ -62,7 +44,6 @@ export default function BuyerNavbar({ hideMobileDock = false }) {
         const options = isOnShopPage ? { preserveState: true, preserveScroll: true } : {};
         router.get(route('shop.index'), { search: searchQuery }, options);
     };
-
     const handleClearSearch = () => {
         setTerm('');
         setShowSuggestions(false);
@@ -70,7 +51,6 @@ export default function BuyerNavbar({ hideMobileDock = false }) {
         const options = isOnShopPage ? { preserveState: true, preserveScroll: true } : {};
         router.get(route('shop.index'), { search: '' }, options);
     };
-
     const [isScrolled, setIsScrolled] = useState(false);
     const [localCartCount, setLocalCartCount] = useState(() => {
         const cached = localStorage.getItem('lk_cart_count');
@@ -81,20 +61,15 @@ export default function BuyerNavbar({ hideMobileDock = false }) {
         return cached !== null ? parseInt(cached, 10) : (unreadMessageCount || 0);
     });
     const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
-
-    // Search Suggestions State
     const [suggestions, setSuggestions] = useState({ products: [], artisans: [] });
     const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
     const [showSuggestions, setShowSuggestions] = useState(false);
-
-    // Lightweight debounced search for suggestions with request cancellation
     useEffect(() => {
         if (term.length < 2) {
             setSuggestions({ products: [], artisans: [] });
             setIsLoadingSuggestions(false);
             return;
         }
-
         const controller = new AbortController();
         const timer = setTimeout(async () => {
             setIsLoadingSuggestions(true);
@@ -105,34 +80,26 @@ export default function BuyerNavbar({ hideMobileDock = false }) {
                 });
                 setSuggestions(response.data);
             } catch (error) {
-                if (!axios.isCancel(error)) {
-                    console.error('Suggestions error:', error);
-                }
-            } finally {
-                setIsLoadingSuggestions(false);
-            }
+                if (!axios.isCancel(error)) { console.error('Suggestions error:', error); }
+            } finally { setIsLoadingSuggestions(false); }
         }, 200);
-
         return () => {
             clearTimeout(timer);
             controller.abort();
         };
     }, [term]);
-
     useEffect(() => {
         if (typeof cartCount === 'number') {
             setLocalCartCount(cartCount);
             localStorage.setItem('lk_cart_count', cartCount);
         }
     }, [cartCount]);
-
     useEffect(() => {
         if (typeof unreadMessageCount === 'number') {
             setLocalUnreadMessageCount(unreadMessageCount);
             localStorage.setItem('lk_unread_messages', unreadMessageCount);
         }
     }, [unreadMessageCount]);
-
     useEffect(() => {
         const handleScroll = () => {
             setIsScrolled((prev) => {
@@ -142,29 +109,19 @@ export default function BuyerNavbar({ hideMobileDock = false }) {
             });
         };
         window.addEventListener('scroll', handleScroll, { passive: true });
-        
-        // Initialize based on current scroll position
-        if (window.scrollY > 60) {
-            setIsScrolled(true);
-        }
-
+        if (window.scrollY > 60) { setIsScrolled(true); }
         const handleCartAnimate = (e) => {
             const addedQty = Number(e.detail?.quantity ?? 1);
             setLocalCartCount((prev) => {
                 const next = Math.max(0, prev + addedQty);
                 try {
                     localStorage.setItem('lk_cart_count', String(next));
-                } catch {
-                    // ignore storage errors
-                }
+                } catch { /* noop */ }
                 return next;
             });
-
             if (addedQty <= 0) return;
-
             const icon = document.querySelector('.cart-icon-svg');
             const badge = document.querySelector('.cart-badge');
-            
             if (icon) {
                 icon.classList.remove('animate-cart-shake');
                 void icon.offsetWidth; // trigger reflow
@@ -177,27 +134,19 @@ export default function BuyerNavbar({ hideMobileDock = false }) {
                 setTimeout(() => badge.classList.remove('animate-badge-pop'), 240);
             }
         };
-
         const handleCartCountSync = (e) => {
             if (typeof e.detail?.count === 'number') {
                 const clamped = Math.max(0, e.detail.count);
                 setLocalCartCount(clamped);
                 try {
                     localStorage.setItem('lk_cart_count', String(clamped));
-                } catch {
-                    // ignore storage errors
-                }
+                } catch { /* noop */ }
             }
         };
-
-        const handleToggleSearch = () => {
-            setIsMobileSearchOpen(true);
-        };
-
+        const handleToggleSearch = () => { setIsMobileSearchOpen(true); };
         window.addEventListener('cart-add-animate', handleCartAnimate);
         window.addEventListener('cart-count-sync', handleCartCountSync);
         window.addEventListener('toggle-mobile-search', handleToggleSearch);
-        
         return () => {
             window.removeEventListener('scroll', handleScroll);
             window.removeEventListener('cart-add-animate', handleCartAnimate);
@@ -205,41 +154,20 @@ export default function BuyerNavbar({ hideMobileDock = false }) {
             window.removeEventListener('toggle-mobile-search', handleToggleSearch);
         };
     }, []);
-
     return (
         <>
-        {/* WCAG Skip to Main Content Link */}
-        <a
-            href="#main-content"
-            className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:inline-flex focus:items-center focus:gap-2 focus:px-4 focus:py-2.5 focus:bg-stone-900 focus:text-white focus:text-xs focus:font-bold focus:rounded-xl focus:shadow-xl focus:ring-2 focus:ring-clay-500 focus:outline-none transition-all duration-200"
-        >
-            Skip to main content
-        </a>
+        <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:inline-flex focus:items-center focus:gap-2 focus:px-4 focus:py-2.5 focus:bg-stone-900 focus:text-white focus:text-xs focus:font-bold focus:rounded-xl focus:shadow-xl focus:ring-2 focus:ring-clay-500 focus:outline-none transition-all duration-200">Skip to main content</a>
         <DisciplinaryStatusBanner />
         <nav className={`bg-white/80 backdrop-blur-md border-b border-gray-100 sticky top-0 z-50 transition-all duration-300 ${isScrolled ? 'shadow-md py-1' : 'shadow-sm/50 py-3'}`}>
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                
-                {/* --- DESKTOP HEADER LAYOUT --- */}
                 <div className={`hidden md:flex flex-nowrap justify-between items-center gap-8 transition-all duration-300 ${isScrolled ? 'md:h-14' : 'md:h-20'}`}>
-                    
-                    {/* LOGO */}
                     <Link href="/" prefetch={canPrefetch ? 'hover' : false} className="flex min-w-0 items-center gap-2 sm:gap-2.5 flex-shrink-0 group">
-                        <img
-                            src={platform?.logo || '/images/logo.png'}
-                            alt="Logo"
-                            className={`object-contain transition-all duration-300 ${isScrolled ? 'w-7 h-7 sm:w-8 sm:h-8' : 'w-9 h-9 sm:w-10 sm:h-10'}`}
-                            onError={(e) => {
-                                e.target.onerror = null;
-                                e.target.src = '/images/logo.png';
-                            }}
-                        />
+                        <img src={platform?.logo || '/images/logo.png'} alt="Logo" className={`object-contain transition-all duration-300 ${isScrolled ? 'w-7 h-7 sm:w-8 sm:h-8' : 'w-9 h-9 sm:w-10 sm:h-10'}`} onError={(e) => { e.target.onerror = null; e.target.src = '/images/logo.png'; }} />
                         <div className={`flex min-w-0 flex-col transition-all duration-300 ${isScrolled ? 'opacity-0 w-0 overflow-hidden sm:opacity-100 sm:w-auto' : 'opacity-100 w-auto'}`}>
                             <span className={`truncate font-serif font-bold text-gray-900 leading-none tracking-tight transition-all duration-300 ${isScrolled ? 'text-base sm:text-lg' : 'text-lg sm:text-xl'}`}>{platform?.name || 'LikhangKamay'}</span>
                             <span className={`hidden sm:block font-bold tracking-widest uppercase mt-0.5 text-clay-600 transition-all duration-300 ${isScrolled ? 'text-[8px]' : 'text-[10px]'}`}>Artisan Marketplace</span>
                         </div>
                     </Link>
-
-                    {/* SEARCH */}
                     <div className="flex-1 max-w-3xl relative">
                         <form onSubmit={handleSearch} className="relative group">
                             <input 
@@ -252,64 +180,26 @@ export default function BuyerNavbar({ hideMobileDock = false }) {
                                 onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
                             />
                             <Search className={`absolute transition-all duration-300 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-clay-600 ${isScrolled ? 'left-3.5 md:left-3.5 w-4 h-4' : 'left-3.5 md:left-4 w-5 h-5'}`} />
-                            {term && (
-                                <button
-                                    type="button"
-                                    onClick={handleClearSearch}
-                                    className={`absolute text-gray-400 hover:text-gray-600 p-1 flex items-center justify-center rounded-full hover:bg-gray-200/50 transition-colors ${isScrolled ? 'right-16 md:right-20 top-1/2 -translate-y-1/2 w-6 h-6' : 'right-20 md:right-24 top-1/2 -translate-y-1/2 w-7 h-7'}`}
-                                    title="Clear search"
-                                >
-                                    <X size={14} />
-                                </button>
-                            )}
-                            <button type="submit" className={`absolute right-1.5 top-1/2 -translate-y-1/2 bg-clay-600 text-white rounded-full font-bold hover:bg-clay-700 hover:shadow-md transition-all duration-300 active:scale-95 ${isScrolled ? 'px-3 md:px-4 py-1 text-[10px]' : 'px-4 md:px-6 py-2 text-xs'}`}>
-                                Search
-                            </button>
+                            {term && (<button type="button" onClick={handleClearSearch} className={`absolute text-gray-400 hover:text-gray-600 p-1 flex items-center justify-center rounded-full hover:bg-gray-200/50 transition-colors ${isScrolled ? 'right-16 md:right-20 top-1/2 -translate-y-1/2 w-6 h-6' : 'right-20 md:right-24 top-1/2 -translate-y-1/2 w-7 h-7'}`} title="Clear search"><X size={14} /></button>)}
+                            <button type="submit" className={`absolute right-1.5 top-1/2 -translate-y-1/2 bg-clay-600 text-white rounded-full font-bold hover:bg-clay-700 hover:shadow-md transition-all duration-300 active:scale-95 ${isScrolled ? 'px-3 md:px-4 py-1 text-[10px]' : 'px-4 md:px-6 py-2 text-xs'}`}>Search</button>
                         </form>
-
-                        <BuyerSearchSuggestions 
-                            showSuggestions={showSuggestions}
-                            term={term}
-                            isLoadingSuggestions={isLoadingSuggestions}
-                            suggestions={suggestions}
-                            onClose={() => setShowSuggestions(false)}
-                        />
+                        <BuyerSearchSuggestions showSuggestions={showSuggestions} term={term} isLoadingSuggestions={isLoadingSuggestions} suggestions={suggestions} onClose={() => setShowSuggestions(false)} />
                     </div>
-
-                    {/* ACTIONS */}
                     <div className="flex items-center gap-1.5 sm:gap-3 md:gap-4 flex-shrink-0">
                         {user ? (
                             <>
                                 {showBuyerChat && (
-                                    <Link 
-                                        href={route('buyer.chat')}
-                                        prefetch={canPrefetch ? 'hover' : false}
-                                        className="inline-flex items-center justify-center p-2 text-gray-400 hover:text-clay-600 hover:bg-clay-50 rounded-full transition-[color,background-color,transform] duration-150 active:scale-[0.95] group"
-                                    >
+                                    <Link href={route('buyer.chat')} prefetch={canPrefetch ? 'hover' : false} className="inline-flex items-center justify-center p-2 text-gray-400 hover:text-clay-600 hover:bg-clay-50 rounded-full transition-[color,background-color,transform] duration-150 active:scale-[0.95] group">
                                         <div className="relative inline-flex">
                                             <MessageCircle size={20} className="group-hover:scale-110 transition-transform" />
-                                            {localUnreadMessageCount > 0 && (
-                                                <span className="absolute -top-1 -right-1.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full border-2 border-white bg-red-500 px-1 text-[8px] font-bold leading-none text-white shadow-sm">
-                                                    {localUnreadMessageCount}
-                                                </span>
-                                            )}
+                                            {localUnreadMessageCount > 0 && (<span className="absolute -top-1 -right-1.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full border-2 border-white bg-red-500 px-1 text-[8px] font-bold leading-none text-white shadow-sm">{localUnreadMessageCount}</span>)}
                                         </div>
                                     </Link>
                                 )}
-
-                                {/* Cart Icon: <ShoppingCart size={20} via BuyerCartDropdown */}
                                 <BuyerCartDropdown localCartCount={localCartCount} isMobile={false} />
-
                                 <NotificationDropdown />
-
                                 <div className="hidden sm:block h-8 w-px bg-gray-200 mx-1"></div>
-
-                                <BuyerUserMenu 
-                                    user={user}
-                                    buyerDisplayName={buyerDisplayName}
-                                    sellerWorkspaceHref={sellerWorkspaceHref}
-                                    workspaceLabel={workspaceLabel}
-                                />
+                                <BuyerUserMenu user={user} buyerDisplayName={buyerDisplayName} sellerWorkspaceHref={sellerWorkspaceHref} workspaceLabel={workspaceLabel} />
                             </>
                         ) : (
                             <div className="flex items-center gap-1.5 sm:gap-2">
@@ -319,93 +209,35 @@ export default function BuyerNavbar({ hideMobileDock = false }) {
                         )}
                     </div>
                 </div>
-
-                {/* --- PREMIUM MOBILE HEADER LAYOUT (NO WRAP, 56px ROW) --- */}
                 <div className="flex md:hidden items-center justify-between w-full h-14">
-                    {/* Logo & Serif Branding */}
                     <Link href="/" className="flex items-center gap-2 group min-w-0">
-                        <img
-                            src={platform?.logo || '/images/logo.png'}
-                            alt="Logo"
-                            className="w-7 h-7 sm:w-8 sm:h-8 object-contain"
-                            onError={(e) => {
-                                e.target.onerror = null;
-                                e.target.src = '/images/logo.png';
-                            }}
-                        />
-                        <span className="font-serif font-extrabold text-stone-900 text-base sm:text-lg tracking-tight truncate leading-none">
-                            {platform?.name || 'LikhangKamay'}
-                        </span>
+                        <img src={platform?.logo || '/images/logo.png'} alt="Logo" className="w-7 h-7 sm:w-8 sm:h-8 object-contain" onError={(e) => { e.target.onerror = null; e.target.src = '/images/logo.png'; }} />
+                        <span className="font-serif font-extrabold text-stone-900 text-base sm:text-lg tracking-tight truncate leading-none">{platform?.name || 'LikhangKamay'}</span>
                     </Link>
-
-                    {/* Compact actions tray */}
                     <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
-                        {/* Search overlay trigger */}
-                        <button
-                            onClick={() => setIsMobileSearchOpen(true)}
-                            className="min-w-[44px] min-h-[44px] flex items-center justify-center text-stone-500 hover:text-clay-600 active:scale-90 transition-transform rounded-full hover:bg-stone-50"
-                            aria-label="Open Search"
-                        >
+                        <button onClick={() => setIsMobileSearchOpen(true)} className="min-w-[44px] min-h-[44px] flex items-center justify-center text-stone-500 hover:text-clay-600 active:scale-90 transition-transform rounded-full hover:bg-stone-50" aria-label="Open Search">
                             <Search size={20} strokeWidth={2.2} />
                         </button>
-
-                        {/* Chat icon */}
                         {user && showBuyerChat && (
-                            <Link
-                                href={route('buyer.chat')}
-                                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-stone-500 hover:text-clay-600 active:scale-90 transition-transform rounded-full hover:bg-stone-50 relative"
-                            >
+                            <Link href={route('buyer.chat')} className="min-w-[44px] min-h-[44px] flex items-center justify-center text-stone-500 hover:text-clay-600 active:scale-90 transition-transform rounded-full hover:bg-stone-50 relative">
                                 <MessageCircle size={20} strokeWidth={2} />
-                                {localUnreadMessageCount > 0 && (
-                                    <span className="absolute top-1.5 right-1.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-red-500 text-[8px] font-black text-white shadow-sm ring-2 ring-white">
-                                        {localUnreadMessageCount}
-                                    </span>
-                                )}
+                                {localUnreadMessageCount > 0 && (<span className="absolute top-1.5 right-1.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-red-500 text-[8px] font-black text-white shadow-sm ring-2 ring-white">{localUnreadMessageCount}</span>)}
                             </Link>
                         )}
-
-                        {/* Cart */}
                         <BuyerCartDropdown localCartCount={localCartCount} isMobile={true} />
-
-                        {/* User Profile avatar bottom-drawer trigger on mobile */}
                         {user ? (
-                            <button 
-                                onClick={() => window.dispatchEvent(new CustomEvent('toggle-mobile-account'))}
-                                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-stone-50 active:scale-95"
-                                aria-label="Open Account Drawer"
-                            >
-                                <UserAvatar 
-                                    user={user} 
-                                    className="w-7 h-7 border border-stone-200 shadow-sm" 
-                                />
+                            <button onClick={() => window.dispatchEvent(new CustomEvent('toggle-mobile-account'))} className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-stone-50 active:scale-95" aria-label="Open Account Drawer">
+                                <UserAvatar user={user} className="w-7 h-7 border border-stone-200 shadow-sm" />
                             </button>
                         ) : (
-                            <Link 
-                                href={route('login')}
-                                className="min-h-[44px] flex items-center justify-center text-xs font-black text-clay-600 hover:text-clay-700 bg-clay-50/80 px-4 rounded-full border border-clay-100"
-                            >
-                                Login
-                            </Link>
+                            <Link href={route('login')} className="min-h-[44px] flex items-center justify-center text-xs font-black text-clay-600 hover:text-clay-700 bg-clay-50/80 px-4 rounded-full border border-clay-100">Login</Link>
                         )}
                     </div>
                 </div>
-
             </div>
         </nav>
-
-        {/* --- LUXURIOUS BOTTOM-SHEET SEARCH OVERLAY (Mobile/Tablet specific) --- */}
-        <BuyerMobileSearchSheet 
-            isOpen={isMobileSearchOpen}
-            onClose={() => setIsMobileSearchOpen(false)}
-            term={term}
-            setTerm={setTerm}
-            onSearch={handleSearch}
-            suggestions={suggestions}
-        />
-
+        <BuyerMobileSearchSheet isOpen={isMobileSearchOpen} onClose={() => setIsMobileSearchOpen(false)} term={term} setTerm={setTerm} onSearch={handleSearch} suggestions={suggestions} />
         {!hideMobileDock && <MobileDock />}
-
-        {/* Floating Scroll Back to Top Button */}
         <ScrollToTop />
         </>
     );

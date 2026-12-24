@@ -2,58 +2,34 @@ import { useState, useMemo, useEffect } from "react";
 import { router, usePage } from "@inertiajs/react";
 import { useToast } from "@/Components/ToastContext";
 import useSellerModuleAccess from "@/hooks/useSellerModuleAccess";
-import {
-    STANDARD_PRODUCT_CATEGORIES,
-    readStoredProductManagerView,
-} from "@/utils/catalog";
-
-// Modular state hooks
+import { STANDARD_PRODUCT_CATEGORIES, readStoredProductManagerView } from "@/utils/catalog";
 import useProductModalsState from "@/hooks/useProductModalsState";
 import useProductFiltersState from "@/hooks/useProductFiltersState";
 import useProductFormState from "@/hooks/useProductFormState";
-
-export default function useProductManager({
-    products: dbProducts = [],
-    categories: serverCategories = [],
-    supplies = [],
-    subscription,
-    metrics = {},
-    filters: propFilters,
-}) {
+export default function useProductManager({ products: dbProducts = [], categories: serverCategories = [], supplies = [], subscription, metrics = {}, filters: propFilters }) {
     const { canEdit: canEditProducts, isReadOnly: isProductsReadOnly } =
         useSellerModuleAccess("products");
-    
     const paginatedProducts = dbProducts?.data || (Array.isArray(dbProducts) ? dbProducts : []);
     const [products, setProducts] = useState(paginatedProducts);
-
     useEffect(() => {
         setProducts(paginatedProducts);
     }, [dbProducts]);
-
     const [selectedProductIds, setSelectedProductIds] = useState([]);
     const storedView = readStoredProductManagerView();
-
     const categories = useMemo(
         () =>
-            Array.isArray(serverCategories) && serverCategories.length > 0
-                ? serverCategories
-                : STANDARD_PRODUCT_CATEGORIES,
+            Array.isArray(serverCategories) && serverCategories.length > 0 ? serverCategories : STANDARD_PRODUCT_CATEGORIES,
         [serverCategories],
     );
     const defaultCategory = categories[0] || STANDARD_PRODUCT_CATEGORIES[0];
-
     const pageProps = usePage()?.props || {};
     const flash = pageProps.flash || {};
     const filters = (propFilters && Object.keys(propFilters).length > 0) ? propFilters : (pageProps.filters || {});
     const { addToast } = useToast();
-
-    // Flash Messages
     useEffect(() => {
         if (flash.success) addToast(flash.success, "success");
         if (flash.error) addToast(flash.error, "error");
     }, [flash]);
-
-    // Monitor screen width for mobile/tablet responsive behaviors
     const [isMobileOrTablet, setIsMobileOrTablet] = useState(false);
     useEffect(() => {
         if (typeof window === "undefined") return;
@@ -62,25 +38,12 @@ export default function useProductManager({
         window.addEventListener("resize", checkScreen);
         return () => window.removeEventListener("resize", checkScreen);
     }, []);
-
     const [shouldAnimateKPI, setShouldAnimateKPI] = useState(true);
     useEffect(() => {
         const timer = setTimeout(() => setShouldAnimateKPI(false), 2000);
         return () => clearTimeout(timer);
     }, []);
-
-    // 1. Modal State Hook
-    const modalsState = useProductModalsState({
-        canEditProducts,
-        subscription,
-        addToast,
-        resetForm: () => formState.reset(),
-        clearFormErrors: () => formState.clearErrors(),
-        resetDeductForm: () => formState.deductForm.reset(),
-        resetResubmitForm: () => formState.resubmitForm.reset(),
-        clearResubmitFormErrors: () => formState.resubmitForm.clearErrors(),
-    });
-
+    const modalsState = useProductModalsState({ canEditProducts, subscription, addToast, resetForm: () => formState.reset(), clearFormErrors: () => formState.clearErrors(), resetDeductForm: () => formState.deductForm.reset(), resetResubmitForm: () => formState.resubmitForm.reset(), clearResubmitFormErrors: () => formState.resubmitForm.clearErrors() });
     const {
         productModalOpen,
         setProductModalOpen,
@@ -110,14 +73,7 @@ export default function useProductManager({
         confirmRestock,
         confirmArchive,
     } = modalsState;
-
-    // 2. Filters State Hook
-    const filtersState = useProductFiltersState({
-        dbProducts,
-        urlFilters: filters,
-        storedView,
-    });
-
+    const filtersState = useProductFiltersState({ dbProducts, urlFilters: filters, storedView });
     const {
         activeTab,
         setActiveTab,
@@ -139,25 +95,7 @@ export default function useProductManager({
         applyQuickFilter,
         resetSavedView,
     } = filtersState;
-
-    // 3. Form State Hook
-    const formState = useProductFormState({
-        canEditProducts,
-        defaultCategory,
-        categories,
-        subscription,
-        addToast,
-        setLimitModalOpen,
-        setProductModalOpen,
-        setDeductModalOpen,
-        setResubmitModalOpen,
-        selectedProduct,
-        setSelectedProduct,
-        selectedResubmitProduct,
-        setSelectedResubmitProduct,
-        setActiveFormTab,
-    });
-
+    const formState = useProductFormState({ canEditProducts, defaultCategory, categories, subscription, addToast, setLimitModalOpen, setProductModalOpen, setDeductModalOpen, setResubmitModalOpen, selectedProduct, setSelectedProduct, selectedResubmitProduct, setSelectedResubmitProduct, setActiveFormTab });
     const {
         productForm,
         deductForm,
@@ -189,48 +127,37 @@ export default function useProductManager({
         shouldValidateSku,
         hasThreeDReady,
     } = formState;
-
     const visibleProductIds = useMemo(
         () => paginatedProducts.map((product) => product.id),
         [paginatedProducts],
     );
-
     const allVisibleSelected =
         visibleProductIds.length > 0 &&
         visibleProductIds.every((id) => selectedProductIds.includes(id));
-
     const incompleteDraftCount = metrics.incompleteDraftCount || 0;
     const lowStockCount = metrics.lowStockCount || 0;
-
     const remainingActivationSlots = useMemo(() => {
         return Math.max(0, (subscription?.limit || 0) - (subscription?.activeCount || 0));
     }, [subscription?.limit, subscription?.activeCount]);
-
     useEffect(() => {
         const validIds = new Set((products || []).map((product) => product.id));
         setSelectedProductIds((current) => current.filter((id) => validIds.has(id)));
     }, [products]);
-
     const toggleProductSelection = (productId) => {
         setSelectedProductIds((current) =>
             current.includes(productId) ? current.filter((id) => id !== productId) : [...current, productId],
         );
     };
-
     const toggleVisibleSelection = () => {
         setSelectedProductIds((current) => {
-            if (allVisibleSelected) {
-                return current.filter((id) => !visibleProductIds.includes(id));
-            }
+            if (allVisibleSelected) { return current.filter((id) => !visibleProductIds.includes(id)); }
             return Array.from(new Set([...current, ...visibleProductIds]));
         });
     };
-
     const selectVisibleProducts = () => {
         if (!visibleProductIds.length) return;
         setSelectedProductIds((current) => Array.from(new Set([...current, ...visibleProductIds])));
     };
-
     const runBulkStatusUpdate = (status) => {
         if (!canEditProducts) return;
         if (!selectedProductIds.length) {
@@ -240,27 +167,19 @@ export default function useProductManager({
         router.post(
             route("products.bulk-status"),
             { ids: selectedProductIds, status },
-            {
-                preserveScroll: true,
-                onSuccess: () => setSelectedProductIds([]),
-            },
+            { preserveScroll: true, onSuccess: () => setSelectedProductIds([]) },
         );
     };
-
     const handleQuickRestock = (product, amount) => {
         if (!canEditProducts) return;
         const delta = Number(amount) || 0;
         if (delta <= 0) return;
-
         const prevProducts = products;
         setProducts((curr) =>
             curr.map((item) =>
-                item.id === product.id
-                    ? { ...item, stock: (Number(item.stock) || 0) + delta, _stockPending: true }
-                    : item
+                item.id === product.id ? { ...item, stock: (Number(item.stock) || 0) + delta, _stockPending: true } : item
             )
         );
-
         router.post(
             route("products.restock", product.id),
             { amount: delta },
@@ -281,13 +200,10 @@ export default function useProductManager({
             }
         );
     };
-
     const handleQuickToggleStatus = (product) => {
         if (!canEditProducts) return;
         if (product.status !== "Active" && product.status !== "Draft") return;
-
         const nextStatus = product.status === "Active" ? "Draft" : "Active";
-
         if (nextStatus === "Active") {
             if (product.activation_readiness && product.activation_readiness.canBeActive === false) {
                 const missing = product.activation_readiness.missing?.join(", ") || "required media";
@@ -299,16 +215,12 @@ export default function useProductManager({
                 return;
             }
         }
-
         const prevProducts = products;
         setProducts((curr) =>
             curr.map((item) =>
-                item.id === product.id
-                    ? { ...item, status: nextStatus, _statusPending: true }
-                    : item
+                item.id === product.id ? { ...item, status: nextStatus, _statusPending: true } : item
             )
         );
-
         router.post(
             route("products.bulk-status"),
             { ids: [product.id], status: nextStatus },
@@ -320,9 +232,7 @@ export default function useProductManager({
                         setProducts(prevProducts);
                     } else {
                         addToast(
-                            nextStatus === "Active"
-                                ? `"${product.name}" is now live in the marketplace.`
-                                : `"${product.name}" moved to Draft.`,
+                            nextStatus === "Active" ? `"${product.name}" is now live in the marketplace.` : `"${product.name}" moved to Draft.`,
                             "success",
                             2600
                         );
@@ -335,7 +245,6 @@ export default function useProductManager({
             }
         );
     };
-
     return {
         products,
         selectedProductIds,

@@ -1,48 +1,15 @@
 import React from 'react';
 import { ShieldCheck, X, AlertCircle, CheckCircle2 } from 'lucide-react';
-
-export default function ClockInHeader({
-    onClose,
-    submitError,
-    activeMobileTab,
-    setActiveMobileTab,
-    capturedPhoto,
-    isLocationVerified,
-    isWithinGeofence,
-    locationStatus,
-}) {
+export default function ClockInHeader({ onClose, submitError, activeMobileTab, setActiveMobileTab, capturedPhoto, isLocationVerified, isWithinGeofence, locationStatus }) {
     return (
         <div className="border-b border-stone-100 pb-3 space-y-3">
             <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-100/80 shadow-2xs">
-                        <ShieldCheck size={18} />
-                    </div>
-                    <div>
-                        <h3 className="text-base font-bold text-stone-900 leading-tight">Clock In Verification</h3>
-                        <p className="text-xs text-stone-500 font-medium">Photo Check & Store Location Required</p>
-                    </div>
+                <div className="flex items-center gap-2.5"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-100/80 shadow-2xs"> <ShieldCheck size={18} /></div>
+                    <div><h3 className="text-base font-bold text-stone-900 leading-tight">Clock In Verification</h3> <p className="text-xs text-stone-500 font-medium">Photo Check & Store Location Required</p></div>
                 </div>
-                <button
-                    type="button"
-                    onClick={onClose}
-                    className="rounded-xl p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700 transition"
-                >
-                    <X size={18} />
-                </button>
+                <button type="button" onClick={onClose} className="rounded-xl p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700 transition"><X size={18} /></button>
             </div>
-
-            {/* Submit Error Banner (e.g. Workshop Closed) */}
-            {submitError && (
-                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 flex items-start gap-2.5 shadow-2xs">
-                    <AlertCircle size={17} className="text-rose-600 shrink-0 mt-0.5" />
-                    <div className="text-xs font-semibold leading-relaxed">
-                        {submitError}
-                    </div>
-                </div>
-            )}
-
-            {/* 2-Step Verification Progress Bar (Acts as Interactive Tab Bar on Mobile) */}
+            {submitError && (<div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 flex items-start gap-2.5 shadow-2xs"><AlertCircle size={17} className="text-rose-600 shrink-0 mt-0.5" /> <div className="text-xs font-semibold leading-relaxed">{submitError}</div></div>)}
             <div className="grid grid-cols-2 gap-2 pt-0.5">
                 <button
                     type="button"
@@ -62,7 +29,6 @@ export default function ClockInHeader({
                     </div>
                     <span className="truncate">1. Photo Check</span>
                 </button>
-
                 <button
                     type="button"
                     onClick={() => setActiveMobileTab('geofence')}

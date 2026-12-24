@@ -6,15 +6,11 @@ import {
     LayoutDashboard, MessageSquare, Settings, MapPin, 
     Clock, Tag, Mail, AlertCircle, Store
 } from 'lucide-react';
-
 export const getSafeRoute = (name, params = {}) => {
     try {
         return route(name, params);
-    } catch {
-        return '#';
-    }
+    } catch { return '#'; }
 };
-
 export function getGlobalSearchCommands(effectiveScope, visibleModules = [], userRole) {
     if (effectiveScope === 'admin') {
         return [
@@ -36,7 +32,6 @@ export function getGlobalSearchCommands(effectiveScope, visibleModules = [], use
             { label: 'Go to Admin Dashboard', cmd: '> dashboard', url: getSafeRoute('admin.dashboard'), icon: LayoutDashboard, color: 'text-stone-600 bg-stone-50' },
         ];
     }
-
     if (effectiveScope === 'seller') {
         return [
             { label: 'Go to Product Catalog', cmd: '> products', url: getSafeRoute('products.index'), icon: Package, color: 'text-rose-600 bg-rose-50', module: 'products' },
@@ -65,10 +60,8 @@ export function getGlobalSearchCommands(effectiveScope, visibleModules = [], use
             return true;
         });
     }
-
     return [];
 }
-
 export const getResultIcon = (type) => {
     switch (type?.toLowerCase()) {
         case 'user': return <User size={15} />;

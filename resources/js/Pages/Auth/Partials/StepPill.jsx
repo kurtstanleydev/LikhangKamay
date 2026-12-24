@@ -1,12 +1,10 @@
 import React from 'react';
 import { Check } from 'lucide-react';
-
 export default function StepPill({ number, icon, label, active, current, badgeCount = 0, stepResolved = false, onClick }) {
     const isCompleted = active && !current;
     const isInteractive = Boolean(onClick);
     const hasPendingIssues = badgeCount > 0;
     const showCheck = (stepResolved || isCompleted) && !hasPendingIssues;
-
     return (
         <button
             type="button"

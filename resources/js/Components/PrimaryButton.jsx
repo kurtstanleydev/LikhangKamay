@@ -1,10 +1,4 @@
-export default function PrimaryButton({
-    className = '',
-    disabled,
-    children,
-    type = 'submit',
-    ...props
-}) {
+export default function PrimaryButton({ className = '', disabled, children, type = 'submit', ...props }) {
     return (
         <button
             type={type}

@@ -26,10 +26,8 @@
             <div style="text-align: center;">
                 <span style="display: inline-block; background-color: #F0FDF4; border: 1px solid #BBF7D0; color: #15803D; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; margin: 12px 0 24px;">Order Placed Successfully</span>
             </div>
-
             <p style="margin-top: 0; margin-bottom: 16px; font-size: 15px; color: #5C524A; line-height: 1.6;">Hello <strong>{{ $order->customer_name ?: ($customerName ?? 'Valued Customer') }}</strong>,</p>
             <p style="margin-top: 0; margin-bottom: 16px; font-size: 15px; color: #5C524A; line-height: 1.6;">Thank you for supporting Filipino craftsmanship! We've received your order and notified the artisan to prepare your handcrafted items.</p>
-
             <div style="background-color: #FFFDFB; border: 1px solid #E7E1D8; border-radius: 8px; padding: 24px; margin: 24px 0;">
                 <div style="font-family: Georgia, Times, serif; font-size: 18px; font-weight: bold; color: #2E2520; border-bottom: 1px solid #E7E1D8; padding-bottom: 12px; margin-bottom: 16px;">
                     Receipt • Order #{{ $order->order_number }}
@@ -40,7 +38,6 @@
                         • Artisan Shop: <strong>{{ $order->artisan->shop_name ?: ($order->artisan->name ?: ($shopName ?? 'Artisan Studio')) }}</strong>
                     @endif
                 </p>
-
                 <table style="width: 100%; border-collapse: collapse; border-spacing: 0;">
                     @forelse($order->items as $item)
                     <tr>
@@ -81,18 +78,15 @@
                         <td align="right" style="font-size: 16px; font-weight: bold; color: #A2582F; padding-top: 16px;">₱{{ number_format($order->total_amount, 2) }}</td>
                     </tr>
                 </table>
-
                 <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid #E7E1D8; font-size: 13px; color: #5C524A;">
                     <p style="margin: 0 0 6px;"><strong>Delivery Method:</strong> {{ $order->shipping_method ?? 'Standard Delivery' }}</p>
                     <p style="margin: 0 0 6px;"><strong>Payment Method:</strong> {{ $order->payment_method ?? 'Cash on Delivery' }}</p>
                     <p style="margin: 0;"><strong>Shipping Destination:</strong> {{ $order->shipping_address ?? 'Address on file' }}</p>
                 </div>
             </div>
-
             <div style="text-align: center; margin: 32px 0 16px;">
                 <a href="{{ route('my-orders.index') }}" style="display: inline-block; background-color: #C2783F; color: #ffffff !important; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 28px; border-radius: 8px; text-align: center;">View Order Details</a>
             </div>
-
             <p style="font-size: 13px; color: #8C827A; text-align: center; margin-top: 16px;">
                 Have questions about your order? You can chat directly with your artisan through your LikhangKamay account.
             </p>

@@ -262,7 +262,6 @@
         <button type="button" class="btn-print" onclick="window.print()">Print 80mm Receipt</button>
         <button type="button" class="btn-close" onclick="window.close()">Close</button>
     </div>
-
     <div class="ticket">
         <div class="center">
             <div class="shop-name">{{ $shopName }}</div>
@@ -276,9 +275,7 @@
                 <div class="muted">{{ $isVatRegistered ? 'VAT Registered' : 'Non-VAT Registered' }}</div>
             @endif
         </div>
-
         <div class="doc-banner">{{ ($order->status === 'Cancelled' || $order->payment_status === 'refunded') ? 'Voided Walk-In Receipt' : 'Walk-In Sales Receipt' }}</div>
-
         <div>
             <div class="meta-row">
                 <span class="meta-label">Receipt #</span>
@@ -320,12 +317,10 @@
                 @endif
             @endif
         </div>
-
         <div class="items-head">
             <span>Qty &amp; Item</span>
             <span>Amount</span>
         </div>
-
         @foreach($order->items as $item)
             <div class="item-block">
                 <div class="item-top">
@@ -338,14 +333,11 @@
                 <div class="item-unit num">@ PHP {{ number_format((float) $item->price, 2) }} each</div>
             </div>
         @endforeach
-
         <div class="divider"></div>
-
         <div class="subtotal-note">
             <span>Subtotal ({{ $totalQty }} {{ $totalQty === 1 ? 'item' : 'items' }})</span>
             <span class="num">PHP {{ number_format($merchandiseSubtotal, 2) }}</span>
         </div>
-
         @if($isVatRegistered)
             <div class="meta-row">
                 <span class="meta-label">VATable Sales</span>
@@ -361,12 +353,10 @@
                 <span class="meta-val num">PHP {{ number_format($vatExemptSales, 2) }}</span>
             </div>
         @endif
-
         <div class="total-box">
             <span>TOTAL</span>
             <span class="num">PHP {{ number_format((float) $order->total_amount, 2) }}</span>
         </div>
-
         <div>
             <div class="meta-row">
                 <span class="meta-label">Payment</span>
@@ -393,7 +383,6 @@
                 </div>
             @endif
         </div>
-
         <div class="receipt-footer">
             <div class="receipt-code mono">*** {{ $order->order_number }} ***</div>
             <div class="muted" style="font-weight: 600; color: #111827;">Thank you for supporting Filipino craftsmanship.</div>

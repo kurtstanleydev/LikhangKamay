@@ -1,6 +1,5 @@
 import React, { useState, useCallback, useRef } from 'react';
 import ConfirmationModal from '@/Components/Common/ConfirmationModal';
-
 /**
  * Promise-based hook for triggering confirmation dialogs.
  * Replaces window.confirm() with zero callback nesting.
@@ -19,39 +18,10 @@ import ConfirmationModal from '@/Components/Common/ConfirmationModal';
  * return <>...{ConfirmationDialog}</>;
  */
 export function useConfirm() {
-    const [modalState, setModalState] = useState({
-        isOpen: false,
-        title: '',
-        message: '',
-        confirmText: 'Confirm',
-        cancelText: 'Cancel',
-        intent: 'danger',
-        processing: false,
-    });
-
+    const [modalState, setModalState] = useState({ isOpen: false, title: '', message: '', confirmText: 'Confirm', cancelText: 'Cancel', intent: 'danger', processing: false });
     const resolverRef = useRef(null);
-
-    const confirm = useCallback(({
-        title = 'Confirm Action',
-        message = 'Are you sure you want to proceed?',
-        confirmText = 'Confirm',
-        cancelText = 'Cancel',
-        intent = 'danger',
-    } = {}) => {
-        return new Promise((resolve) => {
-            resolverRef.current = resolve;
-            setModalState({
-                isOpen: true,
-                title,
-                message,
-                confirmText,
-                cancelText,
-                intent,
-                processing: false,
-            });
-        });
+    const confirm = useCallback(({ title = 'Confirm Action', message = 'Are you sure you want to proceed?', confirmText = 'Confirm', cancelText = 'Cancel', intent = 'danger', } = {}) => { return new Promise((resolve) => { resolverRef.current = resolve; setModalState({ isOpen: true, title, message, confirmText, cancelText, intent, processing: false }); });
     }, []);
-
     const handleClose = useCallback(() => {
         setModalState((prev) => ({ ...prev, isOpen: false }));
         if (resolverRef.current) {
@@ -59,7 +29,6 @@ export function useConfirm() {
             resolverRef.current = null;
         }
     }, []);
-
     const handleConfirm = useCallback(() => {
         setModalState((prev) => ({ ...prev, isOpen: false }));
         if (resolverRef.current) {
@@ -67,26 +36,9 @@ export function useConfirm() {
             resolverRef.current = null;
         }
     }, []);
-
     const ConfirmationDialog = (
-        <ConfirmationModal
-            isOpen={modalState.isOpen}
-            onClose={handleClose}
-            onConfirm={handleConfirm}
-            title={modalState.title}
-            message={modalState.message}
-            confirmText={modalState.confirmText}
-            cancelText={modalState.cancelText}
-            intent={modalState.intent}
-            processing={modalState.processing}
-        />
+        <ConfirmationModal isOpen={modalState.isOpen} onClose={handleClose} onConfirm={handleConfirm} title={modalState.title} message={modalState.message} confirmText={modalState.confirmText} cancelText={modalState.cancelText} intent={modalState.intent} processing={modalState.processing} />
     );
-
-    return {
-        confirm,
-        ConfirmationDialog,
-        isConfirmOpen: modalState.isOpen,
-    };
+    return { confirm, ConfirmationDialog, isConfirmOpen: modalState.isOpen };
 }
-
 export default useConfirm;

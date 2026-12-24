@@ -3,59 +3,19 @@ import { useState } from "react";
 import axios from "axios";
 import { router } from "@inertiajs/react";
 import { compressImage } from "@/utils/imageCompressor";
-
-export default function useOrderManagerActions({
-    canEditOrders = true,
-    paginatedOrders = [],
-    selectedOrderIds = [],
-    setSelectedOrderIds = () => {},
-    addToast = () => {},
-    applyOptimisticUpdate = () => {},
-    clearOptimisticUpdate = () => {},
-}) {
-    // Modal states
+export default function useOrderManagerActions({ canEditOrders = true, paginatedOrders = [], selectedOrderIds = [], setSelectedOrderIds = () => {}, addToast = () => {}, applyOptimisticUpdate = () => {}, clearOptimisticUpdate = () => {} }) {
     const [bookingOrderId, setBookingOrderId] = useState(null);
-    const [confirmModal, setConfirmModal] = useState({
-        isOpen: false,
-        title: "",
-        message: "",
-        action: null,
-        isDestructive: false,
-        processing: false,
-    });
-    const [shippingModal, setShippingModal] = useState({
-        isOpen: false,
-        orderId: null,
-        status: "Shipped",
-        mode: "ship",
-        processing: false,
-    });
-    const [replacementModal, setReplacementModal] = useState({
-        isOpen: false,
-        orderId: null,
-        resolutionDescription: "",
-        error: "",
-        processing: false,
-    });
-    const [disputeModalState, setDisputeModalState] = useState({
-        isOpen: false,
-        disputeId: null,
-        orderId: null,
-        responseType: "accept",
-        sellerExplanation: "",
-        sellerProposedDescription: "",
-        processing: false,
-        error: "",
-    });
+    const [confirmModal, setConfirmModal] = useState({ isOpen: false, title: "", message: "", action: null, isDestructive: false, processing: false });
+    const [shippingModal, setShippingModal] = useState({ isOpen: false, orderId: null, status: "Shipped", mode: "ship", processing: false });
+    const [replacementModal, setReplacementModal] = useState({ isOpen: false, orderId: null, resolutionDescription: "", error: "", processing: false });
+    const [disputeModalState, setDisputeModalState] = useState({ isOpen: false, disputeId: null, orderId: null, responseType: "accept", sellerExplanation: "", sellerProposedDescription: "", processing: false, error: "" });
     const [returnActionKey, setReturnActionKey] = useState(null);
     const [isPrintingSlips, setIsPrintingSlips] = useState(false);
-
     const initiateStatusUpdate = (orderId, newStatus) => {
         if (!canEditOrders) return;
         let title = "Update Order Status";
         let message = `Mark this order as ${newStatus}?`;
         let isDestructive = false;
-
         if (newStatus === "Cancelled") {
             title = "Approve Return & Refund";
             message = "This will cancel the order and approve the refund. This action cannot be undone.";
@@ -70,12 +30,8 @@ export default function useOrderManagerActions({
                 title = "Decline Return Request";
                 message = "This will decline the buyer's return request and mark the order as completed.";
                 isDestructive = true;
-            } else {
-                title = "Complete Transaction";
-                message = "This will define the order as successfully completed and release the payment.";
-            }
+            } else { title = "Complete Transaction"; message = "This will define the order as successfully completed and release the payment."; }
         }
-
         setConfirmModal({
             isOpen: true,
             title,
@@ -85,7 +41,6 @@ export default function useOrderManagerActions({
             action: () => {
                 setConfirmModal(c => ({ ...c, isOpen: false, processing: false }));
                 applyOptimisticUpdate(orderId, { status: newStatus, _pending: true });
-
                 router.post(route("orders.update", orderId), { status: newStatus }, {
                     preserveScroll: true,
                     only: ["orders", "tabCounts", "flash", "errors"],
@@ -96,15 +51,12 @@ export default function useOrderManagerActions({
                     onSuccess: (page) => {
                         if (page?.props?.flash?.error) {
                             clearOptimisticUpdate(orderId);
-                        } else if (newStatus === "Processing") {
-                            addToast("Supply quantities have been deducted for this production run.", "success");
-                        }
+                        } else if (newStatus === "Processing") { addToast("Supply quantities have been deducted for this production run.", "success"); }
                     },
                 });
             },
         });
     };
-
     const openShippingModal = (order, mode = "ship") => {
         if (!canEditOrders) return;
         setShippingModal({
@@ -123,18 +75,7 @@ export default function useOrderManagerActions({
             error: "",
         });
     };
-
-    const closeShippingModal = () => setShippingModal(c => ({
-        ...c,
-        isOpen: false,
-        proofOfDelivery: null,
-        previewUrl: null,
-        existingProofUrl: null,
-        pickupPin: "",
-        processing: false,
-        error: "",
-    }));
-
+    const closeShippingModal = () => setShippingModal(c => ({ ...c, isOpen: false, proofOfDelivery: null, previewUrl: null, existingProofUrl: null, pickupPin: "", processing: false, error: "" }));
     const submitShipping = async () => {
         if (!canEditOrders) return;
         const formData = new FormData();
@@ -142,13 +83,10 @@ export default function useOrderManagerActions({
         if (shippingModal.trackingNumber) formData.append("tracking_number", shippingModal.trackingNumber);
         if (shippingModal.shippingNotes) formData.append("shipping_notes", shippingModal.shippingNotes);
         if (shippingModal.proofOfDelivery) {
-            const finalProof = shippingModal.proofOfDelivery instanceof File
-                ? await compressImage(shippingModal.proofOfDelivery, 1600, 1600, 0.85)
-                : shippingModal.proofOfDelivery;
+            const finalProof = shippingModal.proofOfDelivery instanceof File ? await compressImage(shippingModal.proofOfDelivery, 1600, 1600, 0.85) : shippingModal.proofOfDelivery;
             formData.append("proof_of_delivery", finalProof);
         }
         if (shippingModal.pickupPin) formData.append("pickup_pin", shippingModal.pickupPin);
-
         router.post(route("orders.update", shippingModal.orderId), formData, {
             preserveScroll: true,
             onStart: () => setShippingModal(c => ({ ...c, processing: true, error: "" })),
@@ -161,30 +99,16 @@ export default function useOrderManagerActions({
                 if (p.props?.flash?.error) {
                     setShippingModal(c => ({ ...c, error: p.props.flash.error }));
                     addToast(p.props.flash.error, "error");
-                } else {
-                    closeShippingModal();
-                    addToast("Order status updated successfully.", "success");
-                }
+                } else { closeShippingModal(); addToast("Order status updated successfully.", "success"); }
             },
             onFinish: () => setShippingModal(c => ({ ...c, processing: false })),
             forceFormData: true,
         });
     };
-
     const openDisputeModal = (order) => {
         if (!order.dispute) return;
-        setDisputeModalState({
-            isOpen: true,
-            disputeId: order.dispute.id,
-            orderId: order.id,
-            responseType: "accept",
-            sellerExplanation: "",
-            sellerProposedDescription: "",
-            processing: false,
-            error: "",
-        });
+        setDisputeModalState({ isOpen: true, disputeId: order.dispute.id, orderId: order.id, responseType: "accept", sellerExplanation: "", sellerProposedDescription: "", processing: false, error: "" });
     };
-
     const submitDisputeResponse = () => {
         if (!canEditOrders) return;
         const { disputeId, responseType, sellerExplanation, sellerProposedDescription } = disputeModalState;
@@ -211,19 +135,11 @@ export default function useOrderManagerActions({
             onFinish: () => setDisputeModalState(p => ({ ...p, processing: false })),
         });
     };
-
     const openReplacementModal = (orderId) => {
         if (canEditOrders) {
-            setReplacementModal({
-                isOpen: true,
-                orderId,
-                resolutionDescription: "",
-                error: "",
-                processing: false,
-            });
+            setReplacementModal({ isOpen: true, orderId, resolutionDescription: "", error: "", processing: false });
         }
     };
-
     const submitReplacementApproval = () => {
         if (!canEditOrders) return;
         const description = replacementModal.resolutionDescription.trim();
@@ -242,35 +158,25 @@ export default function useOrderManagerActions({
             onFinish: () => setReplacementModal(c => ({ ...c, processing: false })),
         });
     };
-
     const submitRefundApproval = (orderId) => {
         if (!canEditOrders || returnActionKey) return;
         setReturnActionKey(`${orderId}:refund`);
-        router.post(route("orders.approve-return", orderId), { action_type: "refund" }, {
-            preserveScroll: true,
-            onFinish: () => setReturnActionKey(null),
-        });
+        router.post(route("orders.approve-return", orderId), { action_type: "refund" }, { preserveScroll: true, onFinish: () => setReturnActionKey(null) });
     };
-
     const createLalamoveDelivery = (orderId) => {
         if (!canEditOrders) return;
         router.post(route("orders.lalamove.store", orderId), {}, {
             preserveScroll: true,
             onStart: () => setBookingOrderId(orderId),
-            onError: (errs) => {
-                addToast(errs.message || "Failed to create Lalamove delivery.", "error");
-            },
+            onError: (errs) => { addToast(errs.message || "Failed to create Lalamove delivery.", "error"); },
             onSuccess: (p) => {
                 if (p.props?.flash?.error) {
                     addToast(p.props.flash.error, "error");
-                } else if (p.props?.flash?.success) {
-                    addToast(p.props.flash.success, "success");
-                }
+                } else if (p.props?.flash?.success) { addToast(p.props.flash.success, "success"); }
             },
             onFinish: () => setBookingOrderId(null),
         });
     };
-
     const markAsPaidAction = (orderId) => {
         if (!canEditOrders) return;
         applyOptimisticUpdate(orderId, { payment_status: "paid", _pending: true });
@@ -282,13 +188,10 @@ export default function useOrderManagerActions({
                 addToast(errs?.payment_status || errs?.message || "Could not mark order as paid.", "error");
             },
             onSuccess: (page) => {
-                if (page?.props?.flash?.error) {
-                    clearOptimisticUpdate(orderId);
-                }
+                if (page?.props?.flash?.error) { clearOptimisticUpdate(orderId); }
             },
         });
     };
-
     const handleBulkFulfill = () => {
         if (!canEditOrders || selectedOrderIds.length === 0) return;
         setConfirmModal({
@@ -310,13 +213,11 @@ export default function useOrderManagerActions({
             },
         });
     };
-
     const handleBulkPrintLabels = () => {
         if (selectedOrderIds.length > 0) {
             window.open(route("orders.bulk-labels", { ids: selectedOrderIds.join(",") }), "_blank");
         }
     };
-
     const handleBulkPrintPackingSlips = () => {
         if (selectedOrderIds.length === 0) return;
         if (selectedOrderIds.length > 15) {
@@ -343,15 +244,12 @@ export default function useOrderManagerActions({
                     try {
                         const parsed = JSON.parse(await err.response.data.text());
                         message = parsed.message || parsed.errors?.order_ids?.[0] || message;
-                    } catch {
-                        // ignore parse error
-                    }
+                    } catch { /* noop */ }
                 }
                 addToast(message, "error");
             })
             .finally(() => setIsPrintingSlips(false));
     };
-
     return {
         bookingOrderId,
         confirmModal,

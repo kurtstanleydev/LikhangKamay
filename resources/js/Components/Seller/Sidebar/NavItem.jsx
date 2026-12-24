@@ -1,29 +1,19 @@
 import React, { memo, useEffect, useRef } from 'react';
 import { Link } from '@inertiajs/react';
 import useNetworkStatus from '@/hooks/useNetworkStatus';
-
 function NavItem({ href, icon: Icon, active, children, compact, onClick, isCollapsed, onMouseEnter, onMouseLeave, badge, prefetch }) {
     const itemRef = useRef(null);
     const { canPrefetch } = useNetworkStatus();
-
     useEffect(() => {
         if (active && itemRef.current) {
-            // Smoothly scroll the sidebar to show the active item
             itemRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         }
     }, [active]);
-
     const numBadge = Number(badge);
     const hasBadge = !isNaN(numBadge) ? numBadge > 0 : Boolean(badge);
     const badgeDisplay = !isNaN(numBadge) && numBadge > 99 ? '99+' : badge;
-
     return (
-        <div 
-            ref={itemRef}
-            onMouseEnter={onMouseEnter}
-            onMouseLeave={onMouseLeave}
-            className="w-full flex justify-center"
-        >
+        <div ref={itemRef} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} className="w-full flex justify-center">
             <Link
                 href={href}
                 prefetch={prefetch !== undefined ? prefetch : (canPrefetch ? 'hover' : false)}
@@ -36,14 +26,7 @@ function NavItem({ href, icon: Icon, active, children, compact, onClick, isColla
                 } ${active ? 'bg-clay-600 text-white shadow-sm' : 'text-gray-600 hover:bg-clay-50 hover:text-clay-700 active:bg-clay-100'}`}
                 title={isCollapsed && typeof children === 'string' ? (hasBadge ? `${children} (${badgeDisplay})` : children) : undefined}
             >
-                <div className="relative flex items-center justify-center shrink-0 w-5 h-5">
-                    <Icon size={compact ? 16 : 18} strokeWidth={2.5} className={active ? 'text-white' : 'text-gray-400 group-hover:text-clay-600'} />
-                    {isCollapsed && hasBadge && (
-                        <span className="absolute -top-1 -right-1 flex h-2 w-2">
-                            <span className="relative inline-flex rounded-full h-2 w-2 bg-clay-500 ring-2 ring-white" />
-                        </span>
-                    )}
-                </div>
+                <div className="relative flex items-center justify-center shrink-0 w-5 h-5"><Icon size={compact ? 16 : 18} strokeWidth={2.5} className={active ? 'text-white' : 'text-gray-400 group-hover:text-clay-600'} /> {isCollapsed && hasBadge && (<span className="absolute -top-1 -right-1 flex h-2 w-2"><span className="relative inline-flex rounded-full h-2 w-2 bg-clay-500 ring-2 ring-white" /></span>)}</div>
                 <span className={`overflow-hidden transition-[max-width,opacity,margin-left] duration-200 flex items-center whitespace-nowrap min-w-0 ${
                     isCollapsed ? 'max-w-0 opacity-0 ml-0 hidden' : 'max-w-xs opacity-100 ml-3 flex-1 justify-between'
                 }`}>
@@ -62,5 +45,4 @@ function NavItem({ href, icon: Icon, active, children, compact, onClick, isColla
         </div>
     );
 }
-
 export default memo(NavItem);

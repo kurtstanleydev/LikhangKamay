@@ -20,7 +20,6 @@
         .page-break {
             page-break-after: always;
         }
-        
         /* Header styles */
         .header-table {
             width: 100%;
@@ -66,7 +65,6 @@
             color: #78716c;
             margin: 2px 0 0 0;
         }
-
         /* Two column layout table */
         .info-table {
             width: 100%;
@@ -122,7 +120,6 @@
             color: #292524;
             line-height: 1.35;
         }
-
         /* Items table */
         .items-table {
             width: 100%;
@@ -160,7 +157,6 @@
         .subtotal {
             font-weight: bold;
         }
-
         /* Summary and sign-off row */
         .bottom-section-table {
             width: 100%;
@@ -177,7 +173,6 @@
         .totals-box {
             width: 45%;
         }
-
         /* Logistics Signature Fields */
         .logistics-card {
             border: 1px dashed #d6d3d1; /* stone-300 */
@@ -209,7 +204,6 @@
             border-bottom: 1px solid #d6d3d1;
             width: auto;
         }
-
         /* Totals */
         .totals-table {
             width: 100%;
@@ -234,7 +228,6 @@
             padding-top: 6px;
             background-color: #fafaf9;
         }
-
         /* Footer */
         .footer {
             text-align: center;
@@ -249,7 +242,6 @@
     </style>
 </head>
 <body>
-
 @foreach($orders as $index => $order)
     @php
         $totalWeight = $order->items->sum(function($item) {
@@ -274,7 +266,6 @@
             </td>
         </tr>
     </table>
-
     <!-- Info Grid -->
     <table class="info-table">
         <tr>
@@ -302,20 +293,17 @@
                     </table>
                 </div>
             </td>
-            
             <!-- Right Box: Shipping Address -->
             <td class="right-col">
                 <div class="box">
                     <h3>Shipping Information</h3>
                     <div class="shipping-address">
                         <strong style="font-size: 11px; color: #1c1917;">{{ $order->shipping_recipient_name ?? $order->customer_name }}</strong><br>
-                        
                         @if($order->shipping_contact_phone)
                             <span style="color: #78350f; font-weight: bold; font-size: 10px;">{{ $order->shipping_contact_phone }}</span><br>
                         @elseif($order->user && $order->user->phone)
                             <span style="color: #78350f; font-weight: bold; font-size: 10px;">{{ $order->user->phone }}</span><br>
                         @endif
-                        
                         <div style="margin-top: 3px; color: #44403c;">
                             @if($order->shipping_method === 'Pick Up')
                                 <span style="color: #b45309; font-weight: bold; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Customer Pick Up</span><br>
@@ -325,7 +313,6 @@
                                     @if($order->shipping_street_address)
                                         {{ $order->shipping_street_address }}<br>
                                     @endif
-                                    
                                     @if($order->shipping_barangay && $order->shipping_city)
                                         {{ $order->shipping_barangay }}, {{ $order->shipping_city }}<br>
                                     @elseif($order->shipping_barangay)
@@ -333,7 +320,6 @@
                                     @elseif($order->shipping_city)
                                         {{ $order->shipping_city }}<br>
                                     @endif
-                                    
                                     @if($order->shipping_region && $order->shipping_postal_code)
                                         {{ $order->shipping_region }} {{ $order->shipping_postal_code }}
                                     @else
@@ -351,7 +337,6 @@
             </td>
         </tr>
     </table>
-
     <!-- Items List -->
     <table class="items-table">
         <thead>
@@ -375,7 +360,6 @@
             @endforeach
         </tbody>
     </table>
-
     <!-- Bottom Section: Logistics Sign-off + Totals -->
     <table class="bottom-section-table">
         <tr>
@@ -401,7 +385,6 @@
                     </table>
                 </div>
             </td>
-
             <!-- Right Side: Totals -->
             <td class="totals-box">
                 @php
@@ -466,17 +449,14 @@
             </td>
         </tr>
     </table>
-
     <!-- Footer -->
     <div class="footer">
         Thank you for supporting hand-crafted art and local communities!<br>
         LikhangKamay Platform Dispatch Service &bull; Secure & Authentic
     </div>
-
     @if(!$loop->last)
         <div class="page-break"></div>
     @endif
 @endforeach
-
 </body>
 </html>

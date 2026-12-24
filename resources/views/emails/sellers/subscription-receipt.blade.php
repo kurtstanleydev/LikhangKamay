@@ -26,15 +26,12 @@
             <div style="text-align: center;">
                 <span style="display: inline-block; background-color: #FEF3C7; border: 1px solid #FDE68A; color: #92400E; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; margin: 12px 0 24px;">{{ $tierLabel ?? 'Artisan Tier' }} Plan</span>
             </div>
-
             <p style="margin-top: 0; margin-bottom: 16px; font-size: 15px; color: #5C524A; line-height: 1.6;">Hello <strong>{{ $user->name ?: ($userName ?? 'Artisan Partner') }}</strong>,</p>
             <p style="margin-top: 0; margin-bottom: 16px; font-size: 15px; color: #5C524A; line-height: 1.6;">Thank you for your investment in growing <strong>{{ $user->shop_name ?: ($shopName ?? 'your artisan studio') }}</strong>! Your subscription payment has been processed and your workspace features are immediately active.</p>
-
             <div style="background-color: #FFFDFB; border: 1px solid #E7E1D8; border-radius: 8px; padding: 24px; margin: 24px 0;">
                 <div style="font-family: Georgia, Times, serif; font-size: 18px; font-weight: bold; color: #2E2520; border-bottom: 1px solid #E7E1D8; padding-bottom: 12px; margin-bottom: 16px;">
                     Billing & Plan Details
                 </div>
-
                 <table style="width: 100%; border-collapse: collapse; font-size: 14px; color: #5C524A;">
                     <tr>
                         <td style="padding: 8px 0; border-bottom: 1px dashed #E7E1D8;">Subscribed Plan:</td>
@@ -61,7 +58,6 @@
                         <td align="right" style="padding-top: 16px; font-size: 18px; font-weight: bold; color: #A2582F;">₱{{ number_format($amountPaid ?? 0, 2) }}</td>
                     </tr>
                 </table>
-
                 @if(!empty($perks))
                 <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid #E7E1D8;">
                     <span style="font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; color: #8C827A; display: block; margin-bottom: 8px;">Active Privileges:</span>
@@ -73,11 +69,9 @@
                 </div>
                 @endif
             </div>
-
             <div style="text-align: center; margin: 32px 0 16px;">
                 <a href="{{ route('seller.subscription') }}" style="display: inline-block; background-color: #C2783F; color: #ffffff !important; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 28px; border-radius: 8px; text-align: center;">Manage Subscription</a>
             </div>
-
             <p style="font-size: 12px; color: #8C827A; text-align: center; margin-top: 16px;">
                 Your plan renews automatically unless cancelled in your billing settings. You can manage payment methods anytime from your Seller Workspace.
             </p>

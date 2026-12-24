@@ -6,23 +6,14 @@
  * @returns {Promise<boolean>}
  */
 export async function copyToClipboard(text) {
-    if (text === null || text === undefined) {
-        return false;
-    }
-
+    if (text === null || text === undefined) { return false; }
     const content = String(text);
-
-    // 1. Modern Clipboard API in Secure Context
     if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
         try {
             await navigator.clipboard.writeText(content);
             return true;
-        } catch {
-            // Fall through to legacy execCommand fallback if writeText rejects (e.g. lack of focus)
-        }
+        } catch { /* noop */ }
     }
-
-    // 2. Legacy fallback using document.execCommand('copy')
     if (typeof document !== 'undefined') {
         try {
             const textarea = document.createElement('textarea');
@@ -38,12 +29,8 @@ export async function copyToClipboard(text) {
             const success = document.execCommand('copy');
             document.body.removeChild(textarea);
             return Boolean(success);
-        } catch {
-            return false;
-        }
+        } catch { return false; }
     }
-
     return false;
 }
-
 export default copyToClipboard;

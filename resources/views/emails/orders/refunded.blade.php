@@ -27,7 +27,6 @@
             <p style="margin-top: 0; margin-bottom: 16px; font-size: 15px; color: #5C524A; text-align: left; line-height: 1.6;">
                 Your return/refund request for Order <strong>#{{ $order->order_number }}</strong> has been approved.
             </p>
-
             <div style="background-color: #FFFDFB; border: 1px solid #E7E1D8; border-radius: 8px; padding: 24px; margin: 24px 0; text-align: left;">
                 <div style="font-family: Georgia, Times, serif; font-size: 16px; font-weight: bold; color: #2E2520; border-bottom: 1px solid #E7E1D8; padding-bottom: 12px; margin-bottom: 16px;">Refund Details</div>
                 <table style="width: 100%; border-collapse: collapse; border-spacing: 0;">
@@ -41,11 +40,9 @@
                     </tr>
                 </table>
             </div>
-
             <p style="font-size: 14px; color: #5C524A; text-align: left; line-height: 1.6;">
                 The refunded amount has been processed and is being returned to your original payment method. If you have any questions or don't see the refund within 3-5 business days, feel free to contact the seller via chat.
             </p>
-
             <a href="{{ url('/my-orders') }}" style="display: inline-block; background-color: #C2783F; color: #ffffff !important; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 28px; border-radius: 8px; margin: 20px 0; text-align: center;">View My Orders</a>
         </div>
         <div style="background-color: #F7F4F0; border-top: 1px solid #E7E1D8; padding: 28px; text-align: center; font-size: 12px; color: #8C827A; line-height: 1.5;">

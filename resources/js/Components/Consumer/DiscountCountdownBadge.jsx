@@ -1,38 +1,25 @@
 import React, { useState, useEffect } from "react";
 import { Clock } from "lucide-react";
-
 export default function DiscountCountdownBadge({ endAt, compact = false }) {
     const [timeLeft, setTimeLeft] = useState(null);
-
     useEffect(() => {
         if (!endAt) return;
-
         const calculateTimeLeft = () => {
             const difference = new Date(endAt).getTime() - new Date().getTime();
-            if (difference <= 0) {
-                return null;
-            }
-
+            if (difference <= 0) { return null; }
             const days = Math.floor(difference / (1000 * 60 * 60 * 24));
             const hours = Math.floor((difference / (1000 * 60 * 60)) % 24);
             const minutes = Math.floor((difference / 1000 / 60) % 60);
             const seconds = Math.floor((difference / 1000) % 60);
-
             return { days, hours, minutes, seconds, totalMs: difference };
         };
-
         setTimeLeft(calculateTimeLeft());
         const timer = setInterval(() => {
             setTimeLeft(calculateTimeLeft());
         }, 1000);
-
         return () => clearInterval(timer);
     }, [endAt]);
-
-    if (!timeLeft) {
-        return null;
-    }
-
+    if (!timeLeft) { return null; }
     let label = "";
     if (compact) {
         if (timeLeft.days > 2) {
@@ -53,9 +40,7 @@ export default function DiscountCountdownBadge({ endAt, compact = false }) {
             label = `Ends in ${pad(timeLeft.hours)}:${pad(timeLeft.minutes)}:${pad(timeLeft.seconds)}`;
         }
     }
-
     const isUrgent = timeLeft.days === 0;
-
     return (
         <span className={`inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full shadow-sm transition-all whitespace-nowrap ${
             isUrgent 

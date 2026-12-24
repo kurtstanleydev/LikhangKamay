@@ -5,7 +5,6 @@ import { compareSelfieToId, computeDistance, distanceToMatchPercentage } from '@
 import FileUploadField from '@/Pages/Auth/Partials/FileUploadField';
 import KycFaceAndIdCheckCard from '@/Pages/Auth/Partials/KycFaceAndIdCheckCard';
 import { terminateTesseractWorker } from '@/utils/ocrWorker';
-
 export default function DocumentsStep({
     data = {},
     setData,
@@ -27,24 +26,20 @@ export default function DocumentsStep({
     kycVerificationMeta = null,
 }) {
     const [viewingDoc, setViewingDoc] = useState(null);
-
     React.useEffect(() => {
         return () => {
             terminateTesseractWorker().catch(() => {});
         };
     }, []);
-
     const shopName = data?.shop_name || auth?.user?.shop_name || '';
     const ownerName = auth?.user?.name || `${data?.first_name || ''} ${data?.last_name || ''}`.trim();
     const expectedTin = data?.tin || auth?.user?.tin || '';
     const ocrMeta = kycVerificationMeta?.ocr || existingDocuments?.ocr_meta || {};
-
     const handleSelfieCaptured = async (payload) => {
         const selfieDescriptor = payload?.descriptor || null;
         let nextScore = data?.face_match_score ?? kycVerificationMeta?.match_score ?? null;
         let nextIdDetected = data?.id_face_detected ?? kycVerificationMeta?.id_face_detected ?? null;
         let nextIdDescriptor = data?.id_face_descriptor || kycVerificationMeta?.id_face_descriptor || null;
-
         if (selfieDescriptor && nextIdDescriptor) {
             const dist = computeDistance(selfieDescriptor, nextIdDescriptor);
             nextScore = distanceToMatchPercentage(dist);
@@ -58,45 +53,21 @@ export default function DocumentsStep({
                 nextIdDescriptor = res.descriptor || null;
             }
         }
-
-        setData?.((prev) => ({
-            ...prev,
-            selfie_data_url: payload?.photoData || null,
-            face_descriptor: selfieDescriptor,
-            id_face_descriptor: nextIdDescriptor,
-            id_face_detected: nextIdDetected,
-            face_match_score: nextScore,
-        }));
+        setData?.((prev) => ({ ...prev, selfie_data_url: payload?.photoData || null, face_descriptor: selfieDescriptor, id_face_descriptor: nextIdDescriptor, id_face_detected: nextIdDetected, face_match_score: nextScore }));
     };
-
     const handleValidIdProcessed = (bioResult) => {
         if (!setData || !bioResult) return;
-        setData((prev) => ({
-            ...prev,
-            id_face_descriptor: bioResult.descriptor || null,
-            id_face_detected: bioResult.idFaceDetected,
-            face_match_score: bioResult.score ?? prev.face_match_score,
-            valid_id_camera_captured: Boolean(bioResult.cameraCaptured),
-        }));
+        setData((prev) => ({ ...prev, id_face_descriptor: bioResult.descriptor || null, id_face_detected: bioResult.idFaceDetected, face_match_score: bioResult.score ?? prev.face_match_score, valid_id_camera_captured: Boolean(bioResult.cameraCaptured) }));
     };
-
     return (
         <>
             <form onSubmit={submit} className="p-4 sm:p-8 md:p-10">
                 <div className="mb-5 sm:mb-6 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5 sm:gap-3">
-                        <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-clay-50 border border-clay-200 text-clay-700 shadow-xs shrink-0">
-                            <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={2} />
-                        </div>
-                        <div>
-                            <h2 className="text-base sm:text-lg font-bold text-stone-900 tracking-tight">Verification Documents</h2>
-                        </div>
+                    <div className="flex items-center gap-2.5 sm:gap-3"><div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-clay-50 border border-clay-200 text-clay-700 shadow-xs shrink-0"> <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={2} /></div>
+                        <div><h2 className="text-base sm:text-lg font-bold text-stone-900 tracking-tight">Verification Documents</h2></div>
                     </div>
-                    <span className="text-[11px] font-bold text-stone-400 uppercase tracking-wider sm:hidden">
-                        Step 2 of 3
-                    </span>
+                    <span className="text-[11px] font-bold text-stone-400 uppercase tracking-wider sm:hidden">Step 2 of 3</span>
                 </div>
-
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 items-stretch">
                     <FileUploadField
                         label="Business / Mayor's Permit"
@@ -177,7 +148,6 @@ export default function DocumentsStep({
                         onView={(doc) => setViewingDoc(doc)}
                     />
                 </div>
-
                 <KycFaceAndIdCheckCard
                     selfieDataUrl={data?.selfie_data_url}
                     kycSelfieUrl={kycSelfieUrl}
@@ -193,34 +163,15 @@ export default function DocumentsStep({
                     onSelfieCaptured={handleSelfieCaptured}
                     error={errors.selfie_data_url}
                 />
-
                 <div className="mt-8 sm:mt-10 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-stone-100 pt-5 sm:pt-6">
-                    <button
-                        type="button"
-                        onClick={() => setStep(1)}
-                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-stone-200 px-5 py-3 text-sm font-semibold text-stone-700 transition hover:bg-stone-50 active:bg-stone-100 cursor-pointer min-h-[44px]"
-                    >
+                    <button type="button" onClick={() => setStep(1)} className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-stone-200 px-5 py-3 text-sm font-semibold text-stone-700 transition hover:bg-stone-50 active:bg-stone-100 cursor-pointer min-h-[44px]">
                         <ArrowLeft size={16} />
                         <span>Back to Shop Info</span>
                     </button>
-
-                    <button
-                        type="submit"
-                        disabled={processing}
-                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-clay-600 px-7 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-clay-700 active:bg-clay-800 disabled:opacity-50 cursor-pointer min-h-[44px]"
-                    >
-                        <span>{processing ? 'Saving...' : 'Continue to Payments'}</span>
-                        <ArrowRight size={16} />
-                    </button>
+                    <button type="submit" disabled={processing} className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-clay-600 px-7 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-clay-700 active:bg-clay-800 disabled:opacity-50 cursor-pointer min-h-[44px]"><span>{processing ? 'Saving...' : 'Continue to Payments'}</span> <ArrowRight size={16} /></button>
                 </div>
             </form>
-
-            {/* Document Viewer Modal */}
-            <DocumentViewerModal
-                isOpen={Boolean(viewingDoc)}
-                onClose={() => setViewingDoc(null)}
-                doc={viewingDoc}
-            />
+            <DocumentViewerModal isOpen={Boolean(viewingDoc)} onClose={() => setViewingDoc(null)} doc={viewingDoc} />
         </>
     );
 }

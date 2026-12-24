@@ -1,15 +1,6 @@
 import { Package, Crown, Sparkles } from 'lucide-react';
-
 export const PLAN_CONFIG = {
-    free: {
-        label: 'Basic',
-        icon: Package,
-        bg: 'bg-stone-100',
-        border: 'border-stone-200',
-        text: 'text-stone-600',
-        iconColor: 'text-stone-700',
-        hoverBg: 'hover:bg-stone-200/80',
-    },
+    free: { label: 'Basic', icon: Package, bg: 'bg-stone-100', border: 'border-stone-200', text: 'text-stone-600', iconColor: 'text-stone-700', hoverBg: 'hover:bg-stone-200/80' },
     premium: {
         label: 'Premium',
         icon: Crown,
@@ -29,7 +20,6 @@ export const PLAN_CONFIG = {
         hoverBg: 'hover:from-violet-100/80 hover:to-indigo-100/80',
     },
 };
-
 export const PLANS = [
     {
         id: 'free',
@@ -44,13 +34,7 @@ export const PLANS = [
         lightBg: 'bg-stone-50',
         lightBorder: 'border-stone-200',
         lightText: 'text-stone-700',
-        features: [
-            'Up to 8 Active Products',
-            '3D Interactive Model Viewer',
-            'Courier Booking via Lalamove',
-            'Custom Bespoke Downpayments',
-            'Customer Reviews & Invoices',
-        ],
+        features: ['Up to 8 Active Products', '3D Interactive Model Viewer', 'Courier Booking via Lalamove', 'Custom Bespoke Downpayments', 'Customer Reviews & Invoices'],
     },
     {
         id: 'premium',
@@ -66,15 +50,7 @@ export const PLANS = [
         lightBorder: 'border-amber-200',
         lightText: 'text-amber-700',
         recommended: true,
-        features: [
-            'Up to 25 Active Products',
-            'In-House Driver Dispatch',
-            'Up to 3 Staff Accounts',
-            'Materials & Craft Recipes',
-            'Staff Attendance & Payroll',
-            'Automated Thank-You Messages',
-            'Analytics CSV/PDF Export',
-        ],
+        features: ['Up to 25 Active Products', 'In-House Driver Dispatch', 'Up to 3 Staff Accounts', 'Materials & Craft Recipes', 'Staff Attendance & Payroll', 'Automated Thank-You Messages', 'Analytics CSV/PDF Export'],
     },
     {
         id: 'super_premium',
@@ -89,14 +65,6 @@ export const PLANS = [
         lightBg: 'bg-violet-50',
         lightBorder: 'border-violet-200',
         lightText: 'text-violet-700',
-        features: [
-            'Up to 75 Active Products',
-            'B2B Supply Hub & Wholesale',
-            'Up to 15 Staff Accounts',
-            'Discounts & Promo Codes',
-            '5 Sponsored Spotlights / 30 Days',
-            'All Seller Modules Unlocked',
-            'Priority Artisan Placement',
-        ],
+        features: ['Up to 75 Active Products', 'B2B Supply Hub & Wholesale', 'Up to 15 Staff Accounts', 'Discounts & Promo Codes', '5 Sponsored Spotlights / 30 Days', 'All Seller Modules Unlocked', 'Priority Artisan Placement'],
     },
 ];

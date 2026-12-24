@@ -32,7 +32,6 @@
                 <p style="font-size: 13px; color: #5C524A;">
                     Your account remains active. Please review our marketplace guidelines to ensure compliance. Repeated policy violations may result in a temporary account suspension.
                 </p>
-
             @elseif($actionType === 'suspension')
                 <h1 style="font-family: Georgia, Times, serif; font-size: 20px; font-weight: normal; color: #B91C1C; margin-top: 0; margin-bottom: 16px;">Temporary Account Suspension</h1>
                 <p style="margin-top: 0; margin-bottom: 16px; font-size: 14px; color: #5C524A;">
@@ -51,7 +50,6 @@
                         Your shop module and clock-in access are paused until the suspension period ends.
                     @endif
                 </p>
-
             @elseif($actionType === 'ban')
                 <h1 style="font-family: Georgia, Times, serif; font-size: 20px; font-weight: normal; color: #7F1D1D; margin-top: 0; margin-bottom: 16px;">Account Deactivation Notice</h1>
                 <p style="margin-top: 0; margin-bottom: 16px; font-size: 14px; color: #5C524A;">
@@ -64,7 +62,6 @@
                 <p style="font-size: 13px; color: #5C524A;">
                     All associated active listings have been delisted. If you believe this action was taken in error, please contact platform support.
                 </p>
-
             @elseif($actionType === 'lift_suspension' || $actionType === 'unban')
                 <h1 style="font-family: Georgia, Times, serif; font-size: 20px; font-weight: normal; color: #166534; margin-top: 0; margin-bottom: 16px;">Account Access Restored</h1>
                 <p style="margin-top: 0; margin-bottom: 16px; font-size: 14px; color: #5C524A;">

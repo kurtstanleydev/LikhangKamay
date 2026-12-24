@@ -25,7 +25,6 @@
             <h1 style="font-family: Georgia, Times, serif; font-size: 24px; font-weight: normal; color: #A2582F; margin-top: 0; margin-bottom: 20px;">Congratulations! You're Approved!</h1>
             <p style="margin-top: 0; margin-bottom: 16px; font-size: 15px; color: #5C524A; text-align: left;">Hi <strong>{{ $artisan->name }}</strong>,</p>
             <p style="margin-top: 0; margin-bottom: 16px; font-size: 15px; color: #5C524A; text-align: left;">Great news! Your seller account for <strong>{{ $artisan->shop_name }}</strong> has been verified and approved by our team.</p>
-
             <div style="background-color: #F7F4F0; border: 1px solid #E7E1D8; border-radius: 8px; padding: 24px; margin: 24px 0; text-align: left;">
                 <div style="font-family: Georgia, Times, serif; font-weight: bold; color: #A2582F; margin-bottom: 12px; font-size: 16px;">What's Next?</div>
                 <ul style="margin: 0; padding-left: 20px; color: #5C524A; font-size: 14px; line-height: 1.6;">
@@ -35,9 +34,7 @@
                     <li>Manage your business with our ERP tools</li>
                 </ul>
             </div>
-
             <a href="{{ url('/dashboard') }}" style="display: inline-block; background-color: #C2783F; color: #ffffff !important; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 28px; border-radius: 8px; margin: 20px 0; text-align: center;">Go to Dashboard</a>
-
             <p style="font-size: 14px; color: #8C827A; margin-top: 24px;">
                 Welcome to the LikhangKamay family! We're excited to support your journey as an artisan seller.
             </p>

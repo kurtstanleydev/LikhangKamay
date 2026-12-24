@@ -30,7 +30,6 @@
                 <img src="{{ $logo }}" alt="{{ \App\Facades\Settings::get('platform_name', 'LikhangKamay') }}" class="h-14 w-auto object-contain">
                 <h1 class="serif text-2xl font-bold text-stone-900">{{ \App\Facades\Settings::get('platform_name', 'LikhangKamay') }}</h1>
             </div>
-
             <!-- Content -->
             <div class="space-y-4 w-full">
                 <div class="w-16 h-16 bg-clay-light text-clay rounded-full flex items-center justify-center border border-clay-light mx-auto">
@@ -39,12 +38,11 @@
                 <div class="space-y-2">
                     <h2 class="text-xl font-bold text-stone-900 tracking-tight">System Refinement in Progress</h2>
                     <p class="text-stone-500 text-xs font-medium leading-relaxed max-w-sm mx-auto">
-                        We are currently performing scheduled maintenance to refine the artisan experience. 
+                        We are currently performing scheduled maintenance to refine the artisan experience.
                         We will be back shortly with a better, more robust platform.
                     </p>
                 </div>
             </div>
-
             <!-- Meta Info Grid with Clean Separators -->
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 w-full pt-8 border-t border-stone-100 divide-y divide-stone-100 md:divide-y-0 md:divide-x divide-stone-100">
                 <div class="flex flex-col items-center gap-1 md:px-2">
@@ -64,13 +62,11 @@
                 </div>
             </div>
         </div>
-        
         <!-- Administrator Link -->
         <div class="pt-4 border-t border-stone-100">
             <a href="/login" class="text-[9px] font-bold text-stone-400 uppercase tracking-widest hover:text-clay transition-colors duration-250">Administrator Access</a>
         </div>
     </div>
-
     <!-- SEO Footnote -->
     <p class="mt-8 text-[10px] text-stone-400 font-medium tracking-wide">
         Thank you for your patience and for supporting local Filipino artisans.
