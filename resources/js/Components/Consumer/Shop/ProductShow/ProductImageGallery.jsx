@@ -43,7 +43,8 @@ export default function ProductImageGallery({ product, gallery, viewMode, setVie
         }
     }, [activeImageIndex, viewMode]);
     return (
-        <div className="p-3.5 sm:p-4 lg:col-span-5 lg:border-r lg:border-gray-100">
+        <div className="p-3.5 sm:p-4 lg:col-span-5 lg:border-r lg:border-gray-100 flex flex-col justify-between">
+            <div>
             <div className="relative aspect-square bg-gray-50 rounded-xl overflow-hidden mb-3">
                 {viewMode === 'image' && (
                     <button type="button" onClick={() => { setLightboxInitialMode('image'); setIsLightboxOpen(true); }} aria-label="Expand image in fullscreen lightbox" title="Expand image fullscreen" className="absolute top-3 left-3 z-20 flex items-center justify-center w-[38px] h-[38px] rounded-xl bg-stone-900/80 hover:bg-stone-900 text-white border border-white/10 shadow-md transition-all active:scale-95 cursor-pointer group">
@@ -123,13 +124,17 @@ export default function ProductImageGallery({ product, gallery, viewMode, setVie
                     </button>
                 )}
             </div>
-            <div className="flex items-center justify-end gap-2 mt-4 pt-4 border-t border-gray-100">
+            </div>
+            <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-gray-100">
+                <span className="text-[11px] font-medium text-stone-400">{gallery.length} photo{gallery.length !== 1 ? 's' : ''}{product.has3D ? ' · 3D view' : ''}</span>
+                <div className="flex items-center gap-2">
                 {auth?.user && (
                     <button onClick={() => setIsReporting(true)} aria-label="Report this product" className="flex items-center gap-1.5 h-11 px-4 lg:h-8 lg:px-3 rounded-full text-xs font-bold transition bg-gray-50 text-gray-400 hover:text-red-500">
                         <Flag size={14} /> Report
                     </button>
                 )}
                 <button onClick={handleWishlistToggle} aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'} className={`flex items-center gap-1.5 h-11 px-4 lg:h-8 lg:px-3 rounded-full text-xs font-bold transition ${ isWishlisted ? 'bg-red-50 text-red-500' : 'bg-gray-50 text-gray-400 hover:text-red-500' }`}><Heart size={14} className={isWishlisted ? 'fill-current' : ''} /> {wishlistLabel}</button>
+                </div>
             </div>
             <ProductImageLightboxModal
                 isOpen={isLightboxOpen}

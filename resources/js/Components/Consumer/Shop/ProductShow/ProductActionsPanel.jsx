@@ -4,7 +4,7 @@ export default function ProductActionsPanel({ product, quantity, setQuantity, is
     const isAdmin = auth?.user?.role === 'super_admin' || auth?.user?.role === 'admin';
     return (
         <div className="p-3.5 sm:p-5 lg:col-span-7 !pt-0">
-            <div className="mb-5 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
+            <div className="mb-3.5 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
                 <span className="text-xs font-bold text-gray-400 uppercase tracking-wide w-full sm:w-24 flex-shrink-0">Quantity</span>
                 <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
                     <div className="flex items-center">
@@ -29,7 +29,7 @@ export default function ProductActionsPanel({ product, quantity, setQuantity, is
                     <div className="flex items-center gap-2 sm:ml-3 flex-wrap"><span className="text-[11px] font-medium text-gray-500">{product.stock || 0} in stock</span></div>
                 </div>
             </div>
-            <div className="mb-6 hidden gap-3 sm:flex sm:flex-row">
+            <div className="mb-1 hidden gap-3 sm:flex sm:flex-row">
                 {isPendingArtisan ? (
                     <div className="flex w-full items-center justify-center rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-[13px] font-bold text-amber-700 shadow-sm">Purchasing is disabled while your shop application is under review.</div>
                 ) : isWorkshopInactive ? (
