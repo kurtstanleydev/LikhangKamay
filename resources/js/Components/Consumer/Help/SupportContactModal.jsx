@@ -147,7 +147,7 @@ export default function SupportContactModal({ show = false, initialPersona = 'bu
     };
     return (
         <Modal show={show} onClose={onClose} maxWidth="lg" bottomSheet={true} panelClassName="bg-white rounded-3xl sm:rounded-2xl shadow-xl overflow-hidden">
-            <div className="p-5 sm:p-6 space-y-4">
+            <div className="p-5 sm:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] space-y-4">
                 <div className="flex items-start justify-between gap-3 border-b border-stone-100 pb-3.5">
                     <div>
                         <div className="flex items-center gap-1.5 text-[10px] font-bold text-clay-700 uppercase tracking-widest"><ShieldCheck size={13} className="text-clay-600" /> <span>{persona === 'supplier' ? 'Supplier Help Desk' : persona === 'artisan' ? 'Artisan Merchant Desk' : 'Customer Support Channel'}</span></div>
