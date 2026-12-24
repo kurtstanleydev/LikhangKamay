@@ -1,16 +1,127 @@
-import React, { useState } from 'react';
+/* global route */
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from '@inertiajs/react';
-import { Star, Pin, Trash2, Pencil } from 'lucide-react';
+import { Star, Pin, Trash2, Pencil, Loader2, Camera } from 'lucide-react';
 import UserAvatar from '@/Components/UserAvatar';
 import WorkspaceEmptyState from '@/Components/WorkspaceEmptyState';
 import { compressImage } from '@/utils/imageCompressor';
 import { resolveImageUrl } from '@/lib/media';
 import ProductImageLightboxModal from './ProductImageLightboxModal';
 import { useToast } from '@/Components/ToastContext';
-export default function ProductReviewsSection({ product, productRating, auth, currentUserReview, canWriteReview, isPendingArtisan, submitReview, handleDeleteReview, processing, deletingReview, errors, data, setData, reviewPhotoPreviewUrls, currentReviewPhotos }) {
+
+const INITIAL_VISIBLE = 3;
+
+const ReviewCard = React.memo(function ReviewCard({ review, seller, onOpenGallery }) {
+    const [showFull, setShowFull] = useState(false);
+    const isLong = (review.comment?.length || 0) > 160;
+    return (
+        <div className={`border-b border-gray-100 pb-2 last:border-0 ${review.is_pinned ? 'bg-amber-50/40 px-2 py-1.5 rounded-lg border-l-2 border-l-amber-400' : ''}`}>
+            <div className="flex items-start gap-2">
+                <UserAvatar user={review.user} className="w-5 h-5 border border-gray-100 shrink-0 mt-0.5 text-[9px]" />
+                <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-tight">
+                        <span className="text-xs font-bold text-gray-900">{review.user?.name || 'Anonymous'}</span>
+                        <span className="inline-flex">{[1, 2, 3, 4, 5].map((s) => (<Star key={s} size={9} className={s <= review.rating ? 'fill-amber-400 text-amber-400' : 'text-gray-200'} />))}</span>
+                        <span className="text-[10px] text-gray-400">{new Date(review.created_at).toLocaleDateString('en-PH')}</span>
+                        {review.is_pinned && (<span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-amber-700 bg-amber-100/70 px-1.5 py-0.2 rounded uppercase tracking-wide"><Pin size={8} className="fill-amber-500 text-amber-500" /> Pinned</span>)}
+                    </div>
+                    <p className={`text-xs text-gray-700 mt-0.5 break-words leading-snug ${!showFull && isLong ? 'line-clamp-2' : ''}`}>{review.comment}</p>
+                    {isLong && (<button type="button" onClick={() => setShowFull((v) => !v)} className="text-[10px] font-semibold text-clay-600 hover:underline">{showFull ? 'Show less' : 'Read more'}</button>)}
+                    {review.photos && review.photos.length > 0 && (
+                        <div className="flex gap-1 mt-1 overflow-x-auto">
+                            {review.photos.map((photo, i) => (
+                                <button key={i} type="button" onClick={() => onOpenGallery(review, i)} className="w-10 h-10 shrink-0 rounded-md overflow-hidden border border-gray-100 hover:border-clay-500 cursor-pointer transition" title={`View photo ${i + 1} of ${review.photos.length}`}>
+                                    <img loading="lazy" decoding="async" src={resolveImageUrl(photo)} alt="Review Attachment" className="w-full h-full object-cover" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/images/placeholder.svg'; }} />
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                    {review.seller_reply && (
+                        <div className="mt-1.5 border-l-2 border-orange-200 bg-orange-50/30 pl-2.5 pr-2 py-1 rounded-r text-[11px] leading-snug text-stone-600">
+                            <span className="font-bold text-stone-800">{seller?.shop_name || seller?.name || 'Seller'}</span>
+                            <span className="mx-1 text-[9px] font-bold uppercase text-orange-600">Reply:</span>
+                            <span className="whitespace-pre-line">{review.seller_reply}</span>
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+});
+
+export default function ProductReviewsSection({ product, reviewsMeta = null, productRating, auth, currentUserReview, canWriteReview, isPendingArtisan, submitReview, handleDeleteReview, processing, deletingReview, errors, data, setData, reviewPhotoPreviewUrls, currentReviewPhotos }) {
     const [activeReviewGallery, setActiveReviewGallery] = useState({ open: false, photos: [], index: 0, title: '' });
     const [payloadError, setPayloadError] = useState(null);
+    const [reviews, setReviews] = useState(() => product.reviews || []);
+    const [page, setPage] = useState(reviewsMeta?.current_page || 1);
+    const [hasMore, setHasMore] = useState(Boolean(reviewsMeta?.has_more));
+    const [ratingFilter, setRatingFilter] = useState(null);
+    const [withPhotosOnly, setWithPhotosOnly] = useState(false);
+    const [expanded, setExpanded] = useState(false);
+    const [loadingReviews, setLoadingReviews] = useState(false);
+    const fetchAbortRef = useRef(null);
     const { addToast } = useToast() || {};
+
+    const totalReviews = reviewsMeta?.total ?? product.reviews_count ?? product.reviews?.length ?? 0;
+    const breakdown = reviewsMeta?.breakdown || null;
+    const visibleReviews = expanded ? reviews : reviews.slice(0, INITIAL_VISIBLE);
+    const hiddenLocalCount = expanded ? 0 : Math.max(0, reviews.length - INITIAL_VISIBLE);
+
+    const fetchReviewsPage = useCallback(async ({ nextPage, nextRating, nextWithPhotos, append }) => {
+        if (!product?.slug || !window.axios) return;
+        fetchAbortRef.current?.abort();
+        const controller = new window.AbortController();
+        fetchAbortRef.current = controller;
+        setLoadingReviews(true);
+        try {
+            const params = { page: nextPage, per_page: reviewsMeta?.per_page || 10 };
+            if (nextRating) params.rating = nextRating;
+            if (nextWithPhotos) params.with_photos = 1;
+            const res = await window.axios.get(route('product.reviews', product.slug), { params, signal: controller.signal });
+            const incoming = res.data?.reviews || [];
+            setReviews((prev) => {
+                if (!append) return incoming;
+                const seen = new Set(prev.map((r) => r.id));
+                return [...prev, ...incoming.filter((r) => !seen.has(r.id))];
+            });
+            setPage(res.data?.current_page || nextPage);
+            setHasMore(Boolean(res.data?.has_more));
+        } catch (err) {
+            if (!window.axios.isCancel?.(err) && err?.name !== 'CanceledError') {
+                addToast?.('Could not load more reviews right now.', 'error');
+            }
+        } finally {
+            if (fetchAbortRef.current === controller) setLoadingReviews(false);
+        }
+    }, [product?.slug, reviewsMeta?.per_page, addToast]);
+
+    const handleFilterChange = useCallback((nextRating, nextWithPhotos) => {
+        setRatingFilter(nextRating);
+        setWithPhotosOnly(nextWithPhotos);
+        if (!nextRating && !nextWithPhotos) {
+            setReviews(product.reviews || []);
+            setPage(reviewsMeta?.current_page || 1);
+            setHasMore(Boolean(reviewsMeta?.has_more));
+            return;
+        }
+        fetchReviewsPage({ nextPage: 1, nextRating, nextWithPhotos, append: false });
+    }, [product.reviews, reviewsMeta?.current_page, reviewsMeta?.has_more, fetchReviewsPage]);
+
+    const handleOpenGallery = useCallback((review, index) => {
+        const allPhotos = (review.photos || []).map((p) => resolveImageUrl(p));
+        setActiveReviewGallery({ open: true, photos: allPhotos, index, title: `Review by ${review.user?.name || 'Customer'}` });
+    }, []);
+
+    useEffect(() => {
+        setReviews(product.reviews || []);
+        setPage(reviewsMeta?.current_page || 1);
+        setHasMore(Boolean(reviewsMeta?.has_more));
+        setRatingFilter(null);
+        setWithPhotosOnly(false);
+        setExpanded(false);
+    }, [product.id, product.reviews, reviewsMeta?.current_page, reviewsMeta?.has_more]);
+
+    useEffect(() => () => fetchAbortRef.current?.abort(), []);
     const handleFormSubmit = (e) => {
         e.preventDefault();
         let totalPayloadBytes = 0;
@@ -30,74 +141,68 @@ export default function ProductReviewsSection({ product, productRating, auth, cu
         submitReview(e);
     };
     return (
-        <div className="mt-4 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:p-5">
-            <h2 className="text-base font-bold text-gray-900 mb-4 pb-3 border-b border-gray-100 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <span>Product Ratings ({product.reviews?.length || 0})</span>
-                <div className="flex items-center gap-2 bg-gray-50 px-3 py-1 rounded-lg"><span className="text-xl font-bold text-clay-600">{productRating}</span> <span className="text-xs text-gray-400 font-bold">/ 5</span></div>
-            </h2>
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-3 lg:gap-6">
-                <div className="lg:col-span-2 space-y-4">
-                    {product.reviews && product.reviews.length > 0 ? (
-                        [...product.reviews]
-                            .sort((a, b) => {
-                                if (a.is_pinned && !b.is_pinned) return -1;
-                                if (!a.is_pinned && b.is_pinned) return 1;
-                                return 0;
-                            })
-                            .slice(0, 5).map((review) => (
-                            <div key={review.id} className={`border-b border-gray-50 pb-3 last:border-0 ${review.is_pinned ? 'bg-amber-50/30 -mx-2 px-2 rounded-lg border-l-2 border-l-amber-400' : ''}`}>
-                                {review.is_pinned && (<div className="flex items-center gap-1.5 mb-2"><Pin size={10} className="text-amber-500 fill-amber-500" /> <span className="text-[9px] font-bold text-amber-600 uppercase tracking-wider">Pinned by Seller</span></div>)}
-                                <div className="flex items-start gap-2.5">
-                                    <UserAvatar user={review.user} className="w-7 h-7 border border-gray-100" />
-                                    <div className="flex-1 min-w-0">
-                                        <p className="text-xs font-bold text-gray-900">{review.user?.name || 'Anonymous'}</p>
-                                        <div className="flex items-center gap-1.5 mt-0.5">
-                                            <div className="flex">{[1, 2, 3, 4, 5].map(s => ( <Star key={s} size={10} className={s <= review.rating ? 'fill-amber-400 text-amber-400' : 'text-gray-200'} /> ))}</div>
-                                            <span className="text-[10px] text-gray-400">{new Date(review.created_at).toLocaleDateString('en-PH')}</span>
-                                        </div>
-                                        <p className="text-xs text-gray-700 mt-1.5">{review.comment}</p>
-                                        {review.photos && review.photos.length > 0 && (
-                                            <div className="flex gap-2 mt-2 overflow-x-auto pb-1 -mx-2 px-2">
-                                                {review.photos.map((photo, i) => {
-                                                    const photoUrl = resolveImageUrl(photo);
-                                                    return (
-                                                        <button 
-                                                            key={i} 
-                                                            type="button"
-                                                            onClick={() => {
-                                                                const allPhotos = review.photos.map(p => resolveImageUrl(p));
-                                                                setActiveReviewGallery({ open: true, photos: allPhotos, index: i, title: `Review by ${review.user?.name || 'Customer'}` });
-                                                            }}
-                                                            className="w-16 h-16 shrink-0 rounded-xl overflow-hidden border border-gray-100 hover:border-clay-500 hover:ring-2 hover:ring-clay-500/20 cursor-pointer transition shadow-2xs relative group"
-                                                            title={`View photo ${i + 1} of ${review.photos.length} in carousel`}
-                                                        >
-                                                            <img loading="lazy" decoding="async" src={photoUrl} alt="Review Attachment" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/images/placeholder.svg'; }} />
-                                                        </button>
-                                                    );
-                                                })}
-                                            </div>
-                                        )}
-                                        {review.seller_reply && (
-                                            <div className="mt-3 p-3.5 bg-orange-50/30 border border-orange-100/50 rounded-xl">
-                                                <div className="flex items-center gap-2 mb-2">
-                                                    <UserAvatar user={product.seller} className="w-7 h-7 shadow-sm text-[10px]" />
-                                                    <span className="text-[13px] font-bold text-stone-900">{product.seller?.shop_name || product.seller?.name || 'Seller'}</span>
-                                                    <span className="text-[9px] font-bold tracking-wider uppercase text-orange-600 bg-orange-50 px-1.5 py-0.5 rounded border border-orange-200 shadow-sm mt-0.5">SELLER REPLY</span>
-                                                </div>
-                                                <div className="text-[13px] text-stone-700 leading-relaxed whitespace-pre-line">{review.seller_reply}</div>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                        ))
-                    ) : (
-                        <div className="py-6"><WorkspaceEmptyState compact icon={Star} title="No reviews yet" description="Customer feedback will appear here after completed purchases." /></div>
+        <div className="mt-3 rounded-2xl border border-gray-100 bg-white p-3.5 shadow-sm sm:p-4">
+            <div className="mb-2.5 pb-2 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-sm font-bold text-gray-900">Product Ratings ({totalReviews.toLocaleString()})</h2>
+                    {totalReviews > 0 && (
+                        <div className="flex flex-wrap items-center gap-1">
+                            <button type="button" onClick={() => handleFilterChange(null, false)} className={`h-7 rounded-full px-2.5 text-[11px] font-semibold border transition ${!ratingFilter && !withPhotosOnly ? 'border-clay-600 bg-clay-600 text-white' : 'border-stone-200 bg-white text-stone-600 hover:border-clay-300'}`}>All ({totalReviews})</button>
+                            {[5, 4, 3, 2, 1].map((star) => {
+                                const count = breakdown ? breakdown[String(star)] ?? 0 : null;
+                                if (count === 0) return null;
+                                const active = ratingFilter === star;
+                                return (
+                                    <button key={star} type="button" onClick={() => handleFilterChange(active ? null : star, withPhotosOnly)} className={`inline-flex h-7 items-center gap-0.5 rounded-full px-2 text-[11px] font-semibold border transition ${active ? 'border-clay-600 bg-clay-600 text-white' : 'border-stone-200 bg-white text-stone-600 hover:border-clay-300'}`}>
+                                        {star}<Star size={10} className={active ? 'fill-white text-white' : 'fill-amber-400 text-amber-400'} />{count !== null ? ` (${count})` : ''}
+                                    </button>
+                                );
+                            })}
+                            <button type="button" onClick={() => handleFilterChange(ratingFilter, !withPhotosOnly)} className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold border transition ${withPhotosOnly ? 'border-clay-600 bg-clay-600 text-white' : 'border-stone-200 bg-white text-stone-600 hover:border-clay-300'}`}>
+                                <Camera size={11} /> Photos
+                            </button>
+                        </div>
                     )}
                 </div>
-                <div className="lg:col-span-1">
-                    <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
-                        <h3 className="text-xs font-bold text-gray-900 mb-3 uppercase tracking-wide">{currentUserReview ? 'Your Review' : 'Write a Review'}</h3>
+                <div className="flex items-center gap-1 bg-gray-50 px-2.5 py-0.5 rounded-lg"><span className="text-base font-bold text-clay-600">{productRating}</span> <span className="text-[11px] text-gray-400 font-bold">/ 5</span></div>
+            </div>
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-5">
+                <div className="lg:col-span-2">
+                    {visibleReviews.length > 0 ? (
+                        <>
+                            <div className={`space-y-2 ${expanded ? 'max-h-[420px] overflow-y-auto pr-1.5' : ''}`}>
+                                {visibleReviews.map((review) => (
+                                    <ReviewCard key={review.id} review={review} seller={product.seller} onOpenGallery={handleOpenGallery} />
+                                ))}
+                            </div>
+                            {(hiddenLocalCount > 0 || hasMore) && (
+                                <div className="pt-2 flex items-center justify-center gap-2">
+                                    {!expanded && hiddenLocalCount > 0 ? (
+                                        <button type="button" onClick={() => setExpanded(true)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-3.5 text-[11px] font-bold text-stone-700 transition hover:border-clay-300 hover:bg-clay-50 hover:text-clay-700">
+                                            Show more ({hasMore ? `${totalReviews - INITIAL_VISIBLE}+` : hiddenLocalCount})
+                                        </button>
+                                    ) : hasMore ? (
+                                        <button type="button" disabled={loadingReviews} onClick={() => fetchReviewsPage({ nextPage: page + 1, nextRating: ratingFilter, nextWithPhotos: withPhotosOnly, append: true })} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-3.5 text-[11px] font-bold text-stone-700 transition hover:border-clay-300 hover:bg-clay-50 hover:text-clay-700 disabled:opacity-50">
+                                            {loadingReviews ? <><Loader2 size={12} className="animate-spin" /> Loading...</> : 'Load more'}
+                                        </button>
+                                    ) : null}
+                                    {expanded && reviews.length > INITIAL_VISIBLE && (
+                                        <button type="button" onClick={() => setExpanded(false)} className="inline-flex h-8 items-center rounded-lg px-2.5 text-[11px] font-semibold text-stone-500 hover:text-stone-800">
+                                            Collapse
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+                        </>
+                    ) : loadingReviews ? (
+                        <div className="py-6 flex items-center justify-center gap-2 text-xs text-stone-500"><Loader2 size={14} className="animate-spin" /> Loading reviews...</div>
+                    ) : (
+                        <div className="py-4"><WorkspaceEmptyState compact icon={Star} title={ratingFilter || withPhotosOnly ? 'No matching reviews' : 'No reviews yet'} description={ratingFilter || withPhotosOnly ? 'Try clearing a filter to see all customer feedback.' : 'Customer feedback will appear here after completed purchases.'} /></div>
+                    )}
+                </div>
+                <div className="lg:col-span-1 lg:sticky lg:top-24 self-start">
+                    <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
+                        <h3 className="text-[11px] font-bold text-gray-900 mb-2 uppercase tracking-wide">{currentUserReview ? 'Your Review' : 'Write a Review'}</h3>
                         {auth?.user ? (
                             isPendingArtisan ? (
                                 <div className="rounded-xl border border-amber-100 bg-amber-50 px-3 py-3 text-[13px] leading-relaxed text-amber-700">Reviews are disabled for pending artisan accounts.</div>

@@ -17,11 +17,11 @@ import RecentlyViewedGrid from '@/Components/Consumer/Shop/ProductShow/RecentlyV
 import RelatedProductsGrid from '@/Components/Consumer/Shop/ProductShow/RelatedProductsGrid';
 import SellerAboutPanel from '@/Components/Consumer/Shop/ProductShow/SellerAboutPanel';
 import HeightComparisonModal from '@/Components/Consumer/Shop/ProductShow/HeightComparisonModal';
-export default function ProductShow({ product, relatedProducts = [], isWorkshopInactive = false, auth }) {
+export default function ProductShow({ product, reviewsMeta = null, currentUserReview: initialUserReview = null, relatedProducts = [], isWorkshopInactive = false, auth }) {
     const { addToast } = useToast();
     const [isHeightComparisonOpen, setIsHeightComparisonOpen] = useState(false);
     const productRating = normalizeRating(product?.rating);
-    const currentUserReview = auth?.user?.id ? product?.reviews?.find((review) => Number(review.user_id) === Number(auth.user.id)) || null : null;
+    const currentUserReview = initialUserReview ?? (auth?.user?.id ? product?.reviews?.find((review) => Number(review.user_id) === Number(auth.user.id)) || null : null);
     const canWriteReview = Boolean(currentUserReview || product.viewer_can_review);
     const currentReviewPhotos = (currentUserReview?.photos || []).map((photo) => resolveImageUrl(photo));
     const defaultQty = product?.is_b2b_supply && product?.moq ? Math.max(1, Number(product.moq)) : 1;
@@ -224,6 +224,7 @@ export default function ProductShow({ product, relatedProducts = [], isWorkshopI
                 <SellerAboutPanel product={product} auth={auth} handleChatSeller={handleChatSeller} chatRequirementMessage={chatRequirementMessage} />
                 <ProductReviewsSection 
                     product={product}
+                    reviewsMeta={reviewsMeta}
                     productRating={productRating}
                     auth={auth}
                     currentUserReview={currentUserReview}

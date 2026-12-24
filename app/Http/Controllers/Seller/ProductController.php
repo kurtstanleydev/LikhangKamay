@@ -289,7 +289,7 @@ class ProductController extends Controller {
         $resubmitProduct->execute($product, $validated);
         return back()->with('success', 'Product resubmitted for review successfully!');
     }
-    public function show(Product $product) {
+    protected function assertProductViewable(Product $product): void {
         $viewer = Auth::user();
         if ($product->is_b2b_supply) {
             $effectiveSeller = $viewer?->getEffectiveSeller() ?? $viewer;
@@ -298,7 +298,50 @@ class ProductController extends Controller {
         } elseif ($product->status !== 'Active') {
             if (!$viewer || Gate::denies('view', $product)) { abort(404); }
         }
-        $product->load(['user', 'discounts', 'reviews' => fn ($query) => $query->visibleToMarketplace()->with('user:id,name,avatar')]);
+    }
+    protected function visibleProductReviewsQuery(Product $product) {
+        return \App\Models\Review::query()
+            ->without('user')
+            ->select(['id', 'user_id', 'product_id', 'rating', 'comment', 'photos', 'seller_reply', 'is_pinned', 'created_at'])
+            ->where('product_id', $product->id)
+            ->visibleToMarketplace()
+            ->with('user:id,name,avatar')
+            ->orderByDesc('is_pinned')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+    }
+    public function show(Product $product) {
+        $this->assertProductViewable($product);
+        $viewer = Auth::user();
+        $product->load(['user', 'discounts']);
+        $perPage = 10;
+        $initialReviews = $this->visibleProductReviewsQuery($product)->limit($perPage + 1)->get();
+        $hasMoreReviews = $initialReviews->count() > $perPage;
+        $product->setRelation('reviews', $initialReviews->take($perPage)->values());
+
+        $ratingCounts = \App\Models\Review::query()
+            ->without('user')
+            ->where('product_id', $product->id)
+            ->visibleToMarketplace()
+            ->selectRaw('rating, COUNT(*) as cnt')
+            ->groupBy('rating')
+            ->pluck('cnt', 'rating');
+        $totalVisibleReviews = (int) $ratingCounts->sum();
+        $breakdown = [];
+        for ($star = 5; $star >= 1; $star--) {
+            $breakdown[(string) $star] = (int) ($ratingCounts[$star] ?? 0);
+        }
+
+        $currentUserReview = $viewer
+            ? \App\Models\Review::query()
+                ->without('user')
+                ->select(['id', 'user_id', 'product_id', 'rating', 'comment', 'photos', 'seller_reply', 'is_pinned', 'created_at'])
+                ->where('product_id', $product->id)
+                ->where('user_id', $viewer->id)
+                ->with('user:id,name,avatar')
+                ->first()
+            : null;
+
         $relatedProducts = $product->getRelatedProducts();
         $isWorkshopInactive = (bool) ($product->user?->isArtisan() && (
             !$product->user?->hasActiveSubscription()
@@ -309,9 +352,48 @@ class ProductController extends Controller {
         ));
         return Inertia::render('Consumer/Shop/ProductShow', [
             'product' => new ProductDetailResource($product),
+            'reviewsMeta' => [
+                'total' => $totalVisibleReviews,
+                'per_page' => $perPage,
+                'current_page' => 1,
+                'has_more' => $hasMoreReviews,
+                'breakdown' => $breakdown,
+            ],
+            'currentUserReview' => $currentUserReview ? ProductDetailResource::formatReview($currentUserReview) : null,
             'relatedProducts' => $relatedProducts,
             'isWorkshopInactive' => $isWorkshopInactive,
-            'auth' => ['user' => Auth::user()],
+            'auth' => ['user' => $viewer],
+        ]);
+    }
+    public function reviews(Request $request, Product $product) {
+        $this->assertProductViewable($product);
+        $perPage = min(max((int) $request->integer('per_page', 10), 1), 25);
+        $page = max((int) $request->integer('page', 1), 1);
+        $rating = $request->integer('rating');
+        $withPhotos = $request->boolean('with_photos');
+
+        $query = $this->visibleProductReviewsQuery($product);
+        if ($rating >= 1 && $rating <= 5) {
+            $query->where('rating', $rating);
+        }
+        if ($withPhotos) {
+            $driver = $query->getConnection()->getDriverName();
+            if ($driver === 'pgsql') {
+                $query->whereRaw("photos IS NOT NULL AND CAST(photos AS TEXT) NOT IN ('[]', 'null', '')");
+            } else {
+                $query->whereNotNull('photos')->where('photos', '!=', '[]')->where('photos', '!=', 'null')->where('photos', '!=', '');
+            }
+        }
+
+        $rows = $query->offset(($page - 1) * $perPage)->limit($perPage + 1)->get();
+        $hasMore = $rows->count() > $perPage;
+        $items = $rows->take($perPage)->map(fn ($r) => ProductDetailResource::formatReview($r))->values()->all();
+
+        return response()->json([
+            'reviews' => $items,
+            'current_page' => $page,
+            'per_page' => $perPage,
+            'has_more' => $hasMore,
         ]);
     }
 }

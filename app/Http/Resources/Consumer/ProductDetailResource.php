@@ -7,6 +7,30 @@ use App\Models\Order;
 use App\Models\Message;
 class ProductDetailResource extends JsonResource {
     public static $wrap = null;
+    public static function formatReview(\App\Models\Review $review): array {
+        $photoUrls = collect($review->photos ?? [])->map(fn ($p) => \App\Services\StorageUrl::url($p))->all();
+        $reviewer = $review->relationLoaded('user') ? $review->user : null;
+
+        return [
+            'id' => $review->id,
+            'user_id' => $review->user_id,
+            'product_id' => $review->product_id,
+            'rating' => (int) $review->rating,
+            'comment' => $review->comment,
+            'photos' => $photoUrls,
+            'photo_urls' => $photoUrls,
+            'seller_reply' => RichTextSanitizer::sanitize($review->seller_reply),
+            'is_pinned' => (bool) $review->is_pinned,
+            'created_at' => $review->created_at?->toIso8601String(),
+            'user' => $reviewer ? [
+                'id' => $reviewer->id,
+                'name' => $reviewer->name,
+                'avatar' => $reviewer->avatar,
+                'avatar_url' => $reviewer->avatar_url,
+            ] : null,
+        ];
+    }
+
     public function toArray(Request $request): array {
         $viewer = $request->user();
         $seller = $this->user;
@@ -36,10 +60,9 @@ class ProductDetailResource extends JsonResource {
             'model_url' => $this->model_3d_path ? \App\Services\StorageUrl::url($this->model_3d_path) : null,
             'image' => $this->img,
             'gallery_urls' => $this->gallery_urls,
-            'reviews' => $this->reviews->map(function ($review) {
-                $photoUrls = collect($review->photos ?? [])->map(fn($p) => \App\Services\StorageUrl::url($p))->all();
-                return array_merge($review->toArray(), ['photos' => $photoUrls, 'photo_urls' => $photoUrls, 'seller_reply' => RichTextSanitizer::sanitize($review->seller_reply), 'user' => $review->user ? $review->user->toArray() : null]);
-            })->toArray(),
+            'reviews' => $this->relationLoaded('reviews')
+                ? $this->reviews->map(fn ($review) => self::formatReview($review))->values()->all()
+                : [],
             'viewer_can_review' => $viewerCanReview,
             'viewer_can_chat_seller' => $viewerCanChatSeller,
             'discount_info' => $this->discount_info,

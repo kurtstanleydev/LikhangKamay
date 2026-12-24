@@ -30,6 +30,7 @@ Route::get('/', [\App\Http\Controllers\Consumer\CatalogController::class, 'home'
 Route::get('/shop', [\App\Http\Controllers\Consumer\CatalogController::class, 'index'])->middleware('throttle:marketplace.search')->name('shop.index');
 Route::get('/shop/{user:shop_slug}', [\App\Http\Controllers\Seller\ShopController::class, 'seller'])->name('shop.seller');
 Route::get('/product/{product}', [\App\Http\Controllers\Seller\ProductController::class, 'show'])->name('product.show');
+Route::get('/product/{product}/reviews', [\App\Http\Controllers\Seller\ProductController::class, 'reviews'])->middleware('throttle:marketplace.search')->name('product.reviews');
 Route::post('/products/validate-active', [\App\Http\Controllers\Consumer\CatalogController::class, 'validateActive'])->middleware('throttle:60,1')->name('products.validate-active');
 Route::post('/sponsorship-events/track', [\App\Http\Controllers\Seller\SponsorshipController::class, 'track'])->middleware('throttle:120,1')->name('sponsorships.track');
 Route::post('/validate-constraint', [\App\Http\Controllers\Compliance\ValidationController::class, 'validateConstraint'])->middleware('throttle:60,1')->name('api.validate-constraint');
