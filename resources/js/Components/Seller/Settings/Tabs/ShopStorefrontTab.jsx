@@ -4,7 +4,7 @@ import { useToast } from '@/Components/ToastContext';
 import { compressImage } from '@/utils/imageCompressor';
 import ProductCard from '@/Pages/Consumer/Shop/Partials/ProductCard';
 import MorphingSubmitButton from '@/Components/MorphingSubmitButton';
-import { Camera, Star, Pencil, MapPin, Calendar, Crown, Sparkles, Heart, CheckCircle2, AlertCircle, MessageSquare, Package } from 'lucide-react';
+import { Camera, Star, Pencil, MapPin, Calendar, Crown, Sparkles, Heart, CheckCircle2, AlertCircle, MessageSquare, Package, BadgeCheck } from 'lucide-react';
 import { resolveImageUrl } from '@/lib/media';
 const getImageUrl = (url, path) => {
     if (!url && !path) return null;
@@ -88,70 +88,113 @@ export default function ShopStorefrontTab({ sellerOwner, stats, products = [], p
     return (
         <form onSubmit={handleSubmit} className="space-y-6">
             <div className="flex items-center gap-2 text-xs text-stone-400 font-medium"><Pencil className="w-3.5 h-3.5" /> Click the banner or avatar to edit your buyer-facing storefront.</div>
-            <div className="bg-white rounded-[24px] border border-stone-200/80 overflow-hidden shadow-xs">
-                <div className="h-36 md:h-48 relative overflow-hidden bg-stone-100 group cursor-pointer" onClick={() => canEdit && bannerInputRef.current?.click()}>
-                    {bannerPreview ? (
-                        <img src={bannerPreview} alt="Shop Banner" className="w-full h-full object-cover" onError={() => setBannerPreview(null)} />
-                    ) : (
-                        <div className="absolute inset-0 bg-stone-800">
-                            <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_2px_2px,#fff_1px,transparent_0)] bg-[length:32px_32px]" />
-                            <div className="absolute top-0 right-0 w-96 h-96 bg-orange-500/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3" />
-                            <div className="absolute bottom-0 left-0 w-72 h-72 bg-orange-500/10 rounded-full blur-3xl translate-y-1/2 -translate-x-1/4" />
-                        </div>
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
+            <div className="bg-white rounded-2xl border border-stone-200/80 overflow-hidden shadow-sm">
+                <div className="h-40 sm:h-52 relative overflow-hidden bg-stone-900 group cursor-pointer" onClick={() => canEdit && bannerInputRef.current?.click()}>
+                    <img
+                        src={bannerPreview || '/images/help-center-banner.jpg'}
+                        alt="Shop Banner"
+                        className="w-full h-full object-cover object-center"
+                        onError={(e) => {
+                            if (bannerPreview) {
+                                setBannerPreview(null);
+                            } else {
+                                e.currentTarget.style.display = 'none';
+                            }
+                        }}
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-stone-950/55 via-stone-950/15 to-transparent" />
                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-all duration-300 flex items-center justify-center">
-                        <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center gap-2 text-white"><div className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center border border-white/30"> <Camera className="w-6 h-6" /></div>
+                        <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center gap-2 text-white">
+                            <div className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center border border-white/30">
+                                <Camera className="w-6 h-6" />
+                            </div>
                             <span className="text-sm font-semibold drop-shadow">Click to change banner</span>
-                            <span className="text-xs text-white/70">1200 × 300 recommended • max 4 MB</span>
+                            <span className="text-xs text-white/80">1200 × 300 recommended • max 4 MB</span>
                         </div>
                     </div>
                     <input ref={bannerInputRef} type="file" className="hidden" accept="image/jpeg,image/png,image/jpg" onChange={handleBannerChange} />
                 </div>
-                {errors.banner_image && (<p className="px-5 md:px-8 pt-2 text-xs text-rose-500 font-bold flex items-center gap-1"><AlertCircle className="w-3.5 h-3.5" /> {errors.banner_image}</p>)}
-                <div className="px-5 md:px-8 pb-6 flex flex-col md:flex-row items-center md:items-start gap-4 relative z-10 -mt-12">
-                    <div className="flex flex-col items-center">
-                        <div className="w-24 h-24 min-w-[6rem] min-h-[6rem] aspect-square rounded-full border-4 border-white bg-white shadow-md flex items-center justify-center overflow-hidden flex-none self-start relative z-20 group cursor-pointer" onClick={() => canEdit && avatarInputRef.current?.click()}>
-                            {avatarPreview ? (
-                                <img src={avatarPreview} alt={shopName} className="w-full h-full object-cover" onError={() => setAvatarPreview(null)} />
-                            ) : (
-                                <div className="w-full h-full bg-stone-100 text-stone-600 flex items-center justify-center text-3xl font-bold uppercase">{shopName.charAt(0)}</div>
-                            )}
-                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-all duration-300 flex items-center justify-center"><Camera className="w-6 h-6 text-white opacity-0 group-hover:opacity-100 transition-opacity" /></div>
-                            <input ref={avatarInputRef} type="file" className="hidden" accept="image/jpeg,image/png,image/jpg" onChange={handleAvatarChange} />
+                {errors.banner_image && (<p className="px-5 sm:px-8 pt-2 text-xs text-rose-500 font-bold flex items-center gap-1"><AlertCircle className="w-3.5 h-3.5" /> {errors.banner_image}</p>)}
+
+                <div className="px-5 sm:px-8 pb-6">
+                    <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 -mt-10 sm:-mt-12 relative z-10">
+                        <div className="flex items-end gap-4 min-w-0">
+                            <div className="flex flex-col items-center shrink-0">
+                                <div className="w-20 h-20 sm:w-24 sm:h-24 aspect-square rounded-full border-4 border-white bg-white shadow-md flex items-center justify-center overflow-hidden relative z-20 group cursor-pointer" onClick={() => canEdit && avatarInputRef.current?.click()}>
+                                    {avatarPreview ? (
+                                        <img src={avatarPreview} alt={shopName} className="w-full h-full object-cover" onError={() => setAvatarPreview(null)} />
+                                    ) : (
+                                        <div className="w-full h-full bg-clay-600 text-white flex items-center justify-center text-2xl sm:text-3xl font-bold uppercase">{shopName.charAt(0)}</div>
+                                    )}
+                                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-all duration-300 flex items-center justify-center"><Camera className="w-5 h-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" /></div>
+                                    <input ref={avatarInputRef} type="file" className="hidden" accept="image/jpeg,image/png,image/jpg" onChange={handleAvatarChange} />
+                                </div>
+                                {errors.avatar && (<p className="mt-1 text-xs text-rose-500 font-bold flex items-center gap-1 z-30"><AlertCircle className="w-3.5 h-3.5" /> {errors.avatar}</p>)}
+                            </div>
+
+                            <div className="pb-1 min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <h1 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-stone-900 truncate">
+                                        {shopName}
+                                    </h1>
+                                    {sellerOwner?.premium_tier === 'premium' && (<span title="Premium Artisan" className="inline-flex items-center justify-center rounded-full bg-amber-100 p-1 text-amber-600"><Crown size={14} strokeWidth={2.5} /></span>)}
+                                    {sellerOwner?.premium_tier === 'super_premium' && (<span title="Elite Artisan" className="inline-flex items-center justify-center rounded-full bg-violet-100 p-1 text-violet-600"><Sparkles size={14} strokeWidth={2.5} /></span>)}
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-clay-50 text-clay-700 border border-clay-200/80 px-2 py-0.5 rounded-full shrink-0">
+                                        <BadgeCheck size={12} className="text-clay-600" />
+                                        Verified Artisan
+                                    </span>
+                                </div>
+                                <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-500 font-medium">
+                                    <span className="inline-flex items-center gap-1"><MapPin size={13} className="text-stone-400" /> {location}</span>
+                                    <span className="inline-flex items-center gap-1"><Calendar size={13} className="text-stone-400" /> Joined {joinedAt}</span>
+                                </div>
+                            </div>
                         </div>
-                        {errors.avatar && (<p className="mt-1 text-xs text-rose-500 font-bold flex items-center gap-1 z-30"><AlertCircle className="w-3.5 h-3.5" /> {errors.avatar}</p>)}
+
+                        <div className="flex items-center gap-2 shrink-0 pb-1">
+                            <span className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 text-xs font-bold text-stone-600">
+                                <Heart size={14} />
+                                <span>Follow Shop</span>
+                            </span>
+                            <span className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-clay-600 text-white px-4 text-xs font-bold shadow-sm">
+                                <MessageSquare size={14} />
+                                <span>Chat</span>
+                            </span>
+                        </div>
                     </div>
-                    <div className="flex-1 flex flex-col md:flex-row justify-between w-full md:mt-12 gap-6">
-                        <div className="text-center md:text-left flex-1">
-                            <div className="mb-1.5 flex flex-col items-center gap-3 md:flex-row md:items-baseline">
-                                <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-stone-900 md:text-2xl">
-                                    {shopName}
-                                    {sellerOwner?.premium_tier === 'premium' && (<div title="Premium Artisan" className="flex items-center justify-center rounded-full bg-amber-100 p-1.5 text-amber-500 shadow-xs"><Crown size={16} strokeWidth={3} /></div>)}
-                                    {sellerOwner?.premium_tier === 'super_premium' && (<div title="Elite Artisan" className="flex items-center justify-center rounded-full bg-violet-100 p-1.5 text-violet-500 shadow-xs"><Sparkles size={16} strokeWidth={3} /></div>)}
-                                </h1>
-                                <span className="text-[10px] uppercase font-bold tracking-widest bg-orange-100 text-orange-700 px-2.5 py-0.5 rounded-full shrink-0">Verified Artisan</span>
-                                <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3 py-1 text-[11px] font-bold text-stone-600 shadow-xs"><Heart size={12} /> Follow Shop</span>
+
+                    <div className="mt-4 pt-4 border-t border-stone-100 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                        <div className="flex-1 max-w-2xl">
+                            <textarea
+                                value={data.bio}
+                                disabled={!canEdit}
+                                onChange={(e) => setData('bio', e.target.value)}
+                                placeholder="Write your artisan story - buyers love knowing the person behind the craft..."
+                                maxLength={500}
+                                rows={2}
+                                className="w-full text-stone-700 text-sm leading-relaxed bg-stone-50/70 border border-stone-200 hover:border-stone-300 focus:border-clay-500 focus:bg-white focus:outline-none rounded-xl px-3.5 py-2 transition-all resize-none placeholder-stone-400"
+                            />
+                            <div className="flex items-center justify-between mt-1">
+                                {errors.bio ? (<p className="text-xs text-red-500 flex items-center gap-1"><AlertCircle className="w-3 h-3" /> {errors.bio}</p>) : <span />}
+                                <p className="text-[10px] text-stone-400"><span className={bioLength > 450 ? 'text-orange-500 font-semibold' : ''}>{bioLength}</span>/500</p>
                             </div>
-                            <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 md:gap-4 text-[12px] text-stone-500 font-medium mb-3"><span className="flex items-center gap-1.5"><MapPin size={15} className="text-stone-400" /> {location}</span> <span className="flex items-center gap-1.5"><Calendar size={15} className="text-stone-400" /> Joined {joinedAt}</span></div>
-                            <div className="relative group/bio max-w-xl">
-                                <textarea
-                                    value={data.bio}
-                                    disabled={!canEdit}
-                                    onChange={(e) => setData('bio', e.target.value)}
-                                    placeholder="Write your artisan story - buyers love knowing the person behind the craft..."
-                                    maxLength={500}
-                                    rows={3}
-                                    className="w-full text-stone-700 text-[13px] leading-relaxed bg-stone-50/50 border border-stone-200 hover:border-stone-300 focus:border-clay-500 focus:bg-white focus:outline-none rounded-xl px-3 py-2 transition-all resize-none placeholder-stone-400"
-                                />
-                                <p className="text-right text-[10px] text-stone-400 mt-0.5 pr-0.5"><span className={bioLength > 450 ? 'text-orange-500 font-semibold' : ''}>{bioLength}</span>/500</p>
-                            </div>
-                            {errors.bio && (<p className="mt-1 text-xs text-red-500 flex items-center gap-1"><AlertCircle className="w-3 h-3" /> {errors.bio}</p>)}
                         </div>
-                        <div className="flex bg-stone-50 rounded-2xl border border-stone-200/80 p-1.5 self-center md:self-start overflow-hidden shrink-0">
-                            <div className="px-5 py-2 text-center border-r border-stone-200"><p className="text-[10px] text-stone-500 uppercase tracking-widest font-bold mb-0.5">Products</p> <p className="text-xl font-bold text-stone-900">{stats?.products ?? '-'}</p></div>
-                            <div className="px-5 py-2 text-center border-r border-stone-200"><p className="text-[10px] text-stone-500 uppercase tracking-widest font-bold mb-0.5">Sales</p> <p className="text-xl font-bold text-stone-900">{stats?.sales ?? '-'}</p></div>
-                            <div className="px-5 py-2 text-center"><p className="text-[10px] text-stone-500 uppercase tracking-widest font-bold mb-0.5">Rating</p> <div className="flex items-center justify-center gap-1 text-xl font-bold text-stone-900">{stats?.rating ?? '-'} <Star size={14} className="fill-amber-400 text-amber-400 -mt-0.5" /></div></div>
+
+                        <div className="inline-flex items-center divide-x divide-stone-200 bg-stone-50 border border-stone-200/80 rounded-xl shrink-0 self-start">
+                            <div className="px-4 py-2 text-center">
+                                <p className="text-base font-bold text-stone-900 leading-none tabular-nums">{stats?.products ?? '-'}</p>
+                                <p className="text-[10px] text-stone-500 font-semibold uppercase tracking-wider mt-1">Products</p>
+                            </div>
+                            <div className="px-4 py-2 text-center">
+                                <p className="text-base font-bold text-stone-900 leading-none tabular-nums">{stats?.sales ?? '-'}</p>
+                                <p className="text-[10px] text-stone-500 font-semibold uppercase tracking-wider mt-1">Sales</p>
+                            </div>
+                            <div className="px-4 py-2 text-center">
+                                <p className="text-base font-bold text-stone-900 leading-none inline-flex items-center gap-1 tabular-nums">
+                                    {stats?.rating ?? '-'} <Star size={12} className="fill-amber-400 text-amber-400" />
+                                </p>
+                                <p className="text-[10px] text-stone-500 font-semibold uppercase tracking-wider mt-1">Rating</p>
+                            </div>
                         </div>
                     </div>
                 </div>
