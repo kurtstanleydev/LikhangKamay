@@ -5,6 +5,14 @@ import path from 'path';
 
 export default defineConfig({
     server: {
+        watch: {
+            ignored: [
+                '**/vendor/**',
+                '**/storage/**',
+                '**/graphify-out/**',
+                '**/mobile_build/**',
+            ],
+        },
         headers: {
             'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
             'Pragma': 'no-cache',
