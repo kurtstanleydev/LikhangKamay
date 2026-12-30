@@ -1,10 +1,6 @@
 <div align="center">
 
-<img src="public/images/logo.png" alt="Likhang Kamay" width="92" />
-
-<h1>Likhang Kamay</h1>
-
-<p><em>You can't inspect stoneware glaze through a flat JPEG — and a Cavite pottery workshop shouldn't have to run on loose notebooks.</em></p>
+<img src=".github/readme-banner.svg" alt="Likhang Kamay — Cavite Clayworks ERP & 3D WebGL Marketplace" width="100%" />
 
 <p>
   <a href="https://likhang-kamay.vercel.app"><strong>Visit the Marketplace</strong></a>
