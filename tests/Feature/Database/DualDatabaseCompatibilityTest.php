@@ -181,6 +181,8 @@ class DualDatabaseCompatibilityTest extends TestCase {
         $this->assertFalse($hasTable);
     }
     public function test_db_verify_dual_command_executes_successfully(): void {
+        config(['database.connections.sqlite.database' => ':memory:']);
+        DB::purge('sqlite');
         $sqliteStatus = $this->verifier->verifyConnection('sqlite');
         $this->assertTrue($sqliteStatus['reachable']);
         $this->app->instance(DualDatabaseVerificationService::class, $this->makeOfflineVerifier());
