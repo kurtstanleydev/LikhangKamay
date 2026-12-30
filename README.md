@@ -18,9 +18,9 @@
 
 <table>
   <tr>
-    <td><img src="public/images/demo/products/vase-cover.png" alt="Handcrafted Ceramic Vase" width="220" /></td>
-    <td><img src="public/images/demo/products/bowl-cover.png" alt="Artisan Clay Bowl" width="220" /></td>
-    <td><img src="public/images/demo/products/mug-cover.png" alt="Handmade Pottery Mug" width="220" /></td>
+    <td><img src="public/images/demo/products/vase-cover.png" alt="Handcrafted Ceramic Vase" height="165" /></td>
+    <td><img src="public/images/demo/products/bowl-cover.png" alt="Artisan Clay Bowl" height="165" /></td>
+    <td><img src="public/images/demo/products/mug-cover.png" alt="Handmade Pottery Mug" height="165" /></td>
   </tr>
 </table>
 
